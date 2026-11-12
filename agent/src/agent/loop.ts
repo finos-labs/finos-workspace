@@ -56,7 +56,7 @@ import { WORKSPACE_BRIDGE_COMMANDS } from "../protocol/bridge-commands.ts";
 import { buildTurnMessages } from "./messages.ts";
 import { budgetModelData } from "./model-data.ts";
 import { injectFromReboot, injectSkill, injectWidgetData, mcpResultStatus, type RoundTripContext } from "./round-trip.ts";
-import { effectiveWidgetInputArgs, getCachedRows, getKeptWidgetData, widgetCacheKey } from "./row-cache.ts";
+import { effectiveWidgetInputArgs, getCachedRows, getKeptWidgetData, widgetCacheKey, widgetDataVersion } from "./row-cache.ts";
 import {
   formatToolInputRejectedStatus,
   formatToolResultStatus,
@@ -853,7 +853,11 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
 
       const seenFetchKeys = new Set<string>();
       for (const fetch of fetches) {
-        const key = widgetCacheKey(fetch.request.widget_uuid, fetch.cacheInputArgs);
+        const key = widgetCacheKey(
+          fetch.request.widget_uuid,
+          fetch.cacheInputArgs,
+          widgetDataVersion(allWidgets.find((widget) => widget.uuid === fetch.request.widget_uuid)),
+        );
         if (seenFetchKeys.has(key)) continue;
         seenFetchKeys.add(key);
         const cached = await getKeptWidgetData(conversationId, key);
