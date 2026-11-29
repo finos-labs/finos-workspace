@@ -35,16 +35,33 @@ function resolveRef(ref: string, root: JsonSchemaProp): JsonSchemaProp | undefin
   return node && typeof node === "object" && !Array.isArray(node) ? (node as JsonSchemaProp) : undefined;
 }
 
+type RefSchemas = Map<string, z.ZodTypeAny>;
+
+function refSchema(ref: string, root: JsonSchemaProp, refs: RefSchemas): z.ZodTypeAny | undefined {
+  const known = refs.get(ref);
+  if (known) return known;
+  const target = resolveRef(ref, root);
+  if (!target) return undefined;
+  let resolved: z.ZodTypeAny = z.unknown();
+  const placeholder = z.lazy(() => resolved);
+  refs.set(ref, placeholder);
+  const built = jsonSchemaToZod(target, root, refs);
+  resolved = built === placeholder ? z.unknown() : built;
+  refs.set(ref, resolved);
+  return resolved;
+}
+
 export function jsonSchemaToZod(
   prop: JsonSchemaProp,
   root: JsonSchemaProp = prop,
-  refs: ReadonlySet<string> = new Set(),
+  refs: RefSchemas = new Map(),
 ): z.ZodTypeAny {
   if (typeof prop.$ref === "string") {
-    const target = refs.has(prop.$ref) ? undefined : resolveRef(prop.$ref, root);
-    const { $ref, ...rest } = prop;
-    if (!target) return prop.description ? z.unknown().describe(prop.description) : z.unknown();
-    return jsonSchemaToZod({ ...target, ...rest }, root, new Set(refs).add($ref));
+    const { $ref, description, ...rest } = prop;
+    const shared = refSchema($ref, root, refs);
+    if (!shared) return description ? z.unknown().describe(description) : z.unknown();
+    const schema = Object.keys(rest).length ? jsonSchemaToZod({ ...resolveRef($ref, root), ...rest }, root, refs) : shared;
+    return description ? schema.describe(description) : schema;
   }
 
   if (prop.const !== undefined) {
@@ -92,7 +109,7 @@ export function jsonSchemaToZod(
 function buildUnion(
   schemas: JsonSchemaProp[],
   root: JsonSchemaProp,
-  refs: ReadonlySet<string>,
+  refs: RefSchemas,
   description?: string,
 ): z.ZodTypeAny {
   const zodSchemas = schemas.map((schema) => jsonSchemaToZod(schema, root, refs));
@@ -107,7 +124,7 @@ function buildSingleTypeSchema(
   type: string,
   prop: JsonSchemaProp,
   root: JsonSchemaProp,
-  refs: ReadonlySet<string>,
+  refs: RefSchemas,
 ): z.ZodTypeAny {
   switch (type) {
     case "string":
@@ -153,11 +170,12 @@ export function buildToolInputSchema(
   if (!inputSchema?.properties) return z.object(shape);
 
   const required = new Set(inputSchema.required ?? []);
+  const refs: RefSchemas = new Map();
 
   for (const [key, prop] of Object.entries(inputSchema.properties)) {
     if (key === "display_summary") continue;
     if (key.startsWith(INTERNAL_PARAM_PREFIX)) continue;
-    let zodProp = jsonSchemaToZod(prop as JsonSchemaProp, inputSchema as JsonSchemaProp);
+    let zodProp = jsonSchemaToZod(prop as JsonSchemaProp, inputSchema as JsonSchemaProp, refs);
     if (!required.has(key)) zodProp = zodProp.optional();
     shape[key] = zodProp;
   }
