@@ -9,6 +9,7 @@ export function sanitizeMcpToolName(name: string): string {
 }
 
 type JsonSchemaProp = Record<string, unknown> & {
+  $ref?: string;
   type?: string | string[];
   enum?: unknown[];
   anyOf?: JsonSchemaProp[];
@@ -22,7 +23,30 @@ type JsonSchemaProp = Record<string, unknown> & {
   required?: string[];
 };
 
-export function jsonSchemaToZod(prop: JsonSchemaProp): z.ZodTypeAny {
+function resolveRef(ref: string, root: JsonSchemaProp): JsonSchemaProp | undefined {
+  if (ref === "#") return root;
+  if (!ref.startsWith("#/")) return undefined;
+  let node: unknown = root;
+  for (const part of ref.slice(2).split("/")) {
+    const key = decodeURIComponent(part).replace(/~1/g, "/").replace(/~0/g, "~");
+    if (!node || typeof node !== "object" || !Object.hasOwn(node, key)) return undefined;
+    node = (node as Record<string, unknown>)[key];
+  }
+  return node && typeof node === "object" && !Array.isArray(node) ? (node as JsonSchemaProp) : undefined;
+}
+
+export function jsonSchemaToZod(
+  prop: JsonSchemaProp,
+  root: JsonSchemaProp = prop,
+  refs: ReadonlySet<string> = new Set(),
+): z.ZodTypeAny {
+  if (typeof prop.$ref === "string") {
+    const target = refs.has(prop.$ref) ? undefined : resolveRef(prop.$ref, root);
+    const { $ref, ...rest } = prop;
+    if (!target) return prop.description ? z.unknown().describe(prop.description) : z.unknown();
+    return jsonSchemaToZod({ ...target, ...rest }, root, new Set(refs).add($ref));
+  }
+
   if (prop.const !== undefined) {
     const literal = z.literal(prop.const as string | number | boolean);
     return prop.description ? literal.describe(prop.description) : literal;
@@ -43,10 +67,10 @@ export function jsonSchemaToZod(prop: JsonSchemaProp): z.ZodTypeAny {
   }
 
   if (Array.isArray(prop.anyOf) && prop.anyOf.length > 0) {
-    return buildUnion(prop.anyOf, prop.description);
+    return buildUnion(prop.anyOf, root, refs, prop.description);
   }
   if (Array.isArray(prop.oneOf) && prop.oneOf.length > 0) {
-    return buildUnion(prop.oneOf, prop.description);
+    return buildUnion(prop.oneOf, root, refs, prop.description);
   }
 
   const types = Array.isArray(prop.type) ? prop.type : prop.type ? [prop.type] : [];
@@ -54,9 +78,9 @@ export function jsonSchemaToZod(prop: JsonSchemaProp): z.ZodTypeAny {
   const nonNullTypes = types.filter((t) => t !== "null");
 
   const baseSchema = nonNullTypes.length > 1
-    ? buildUnion(nonNullTypes.map((t) => ({ ...prop, type: t, nullable: false } as JsonSchemaProp)))
+    ? buildUnion(nonNullTypes.map((t) => ({ ...prop, type: t, nullable: false } as JsonSchemaProp)), root, refs)
     : nonNullTypes.length === 1
-      ? buildSingleTypeSchema(nonNullTypes[0], prop)
+      ? buildSingleTypeSchema(nonNullTypes[0], prop, root, refs)
       : z.unknown();
 
   const withNullable = nullable ? baseSchema.nullable() : baseSchema;
@@ -65,8 +89,13 @@ export function jsonSchemaToZod(prop: JsonSchemaProp): z.ZodTypeAny {
     : withNullable;
 }
 
-function buildUnion(schemas: JsonSchemaProp[], description?: string): z.ZodTypeAny {
-  const zodSchemas = schemas.map(jsonSchemaToZod);
+function buildUnion(
+  schemas: JsonSchemaProp[],
+  root: JsonSchemaProp,
+  refs: ReadonlySet<string>,
+  description?: string,
+): z.ZodTypeAny {
+  const zodSchemas = schemas.map((schema) => jsonSchemaToZod(schema, root, refs));
   if (zodSchemas.length === 1) {
     return description ? zodSchemas[0].describe(description) : zodSchemas[0];
   }
@@ -74,7 +103,12 @@ function buildUnion(schemas: JsonSchemaProp[], description?: string): z.ZodTypeA
   return description ? union.describe(description) : union;
 }
 
-function buildSingleTypeSchema(type: string, prop: JsonSchemaProp): z.ZodTypeAny {
+function buildSingleTypeSchema(
+  type: string,
+  prop: JsonSchemaProp,
+  root: JsonSchemaProp,
+  refs: ReadonlySet<string>,
+): z.ZodTypeAny {
   switch (type) {
     case "string":
       return z.string();
@@ -86,13 +120,13 @@ function buildSingleTypeSchema(type: string, prop: JsonSchemaProp): z.ZodTypeAny
     case "null":
       return z.null();
     case "array":
-      return prop.items ? z.array(jsonSchemaToZod(prop.items)) : z.array(z.unknown());
+      return prop.items ? z.array(jsonSchemaToZod(prop.items, root, refs)) : z.array(z.unknown());
     case "object": {
       if (!prop.properties) return z.record(z.string(), z.unknown());
       const shape: Record<string, z.ZodTypeAny> = {};
       const required = new Set(prop.required ?? []);
       for (const [key, sub] of Object.entries(prop.properties)) {
-        let s = jsonSchemaToZod(sub);
+        let s = jsonSchemaToZod(sub, root, refs);
         if (!required.has(key)) s = s.optional();
         shape[key] = s;
       }
@@ -123,7 +157,7 @@ export function buildToolInputSchema(
   for (const [key, prop] of Object.entries(inputSchema.properties)) {
     if (key === "display_summary") continue;
     if (key.startsWith(INTERNAL_PARAM_PREFIX)) continue;
-    let zodProp = jsonSchemaToZod(prop as JsonSchemaProp);
+    let zodProp = jsonSchemaToZod(prop as JsonSchemaProp, inputSchema as JsonSchemaProp);
     if (!required.has(key)) zodProp = zodProp.optional();
     shape[key] = zodProp;
   }

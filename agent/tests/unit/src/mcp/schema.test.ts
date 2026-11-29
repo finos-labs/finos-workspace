@@ -1,9 +1,11 @@
 import { describe, it } from "node:test";
 import { expect } from "expect";
+import { asSchema } from "ai";
 import { z } from "zod";
 import {
   sanitizeMcpToolName,
   buildToolInputSchema,
+  mcpTool,
 } from "../../../../src/mcp/schema.ts";
 
 describe("sanitizeMcpToolName", () => {
@@ -282,6 +284,55 @@ describe("buildToolInputSchema — nullable", () => {
     expect(s.parse({ v: "x" })).toEqual({ v: "x" });
     expect(s.parse({ v: 1 })).toEqual({ v: 1 });
     expect(() => s.parse({ v: true })).toThrow();
+  });
+});
+
+describe("buildToolInputSchema — $ref", () => {
+  it("resolves a $ref to $defs or definitions of the input schema", () => {
+    const s = buildToolInputSchema({
+      $defs: { Point: { type: "object", required: ["x"], properties: { x: { type: "number" } } } },
+      definitions: { Name: { type: "string", enum: ["a", "b"] } },
+      properties: { point: { $ref: "#/$defs/Point" }, name: { $ref: "#/definitions/Name" } },
+      required: ["point", "name"],
+    });
+    expect(s.parse({ point: { x: 1 }, name: "a" })).toEqual({ point: { x: 1 }, name: "a" });
+    expect(() => s.parse({ point: { x: "1" }, name: "a" })).toThrow();
+    expect(() => s.parse({ point: { x: 1 }, name: "c" })).toThrow();
+  });
+
+  it("shows the model the type behind a $ref", () => {
+    const inputSchema = {
+      $defs: { Args: { type: "object", additionalProperties: true } },
+      properties: { ui_args: { $ref: "#/$defs/Args" } },
+    };
+    const shown = asSchema(mcpTool("Update a widget with refs", inputSchema).inputSchema).jsonSchema as {
+      properties: Record<string, { type?: unknown }>;
+    };
+    expect(shown.properties.ui_args.type).toBe("object");
+    expect(() => buildToolInputSchema(inputSchema).parse({ ui_args: "{}" })).toThrow();
+  });
+
+  it("keeps the description at the $ref and decodes escaped pointer parts", () => {
+    const s = buildToolInputSchema({
+      $defs: { "a/b~c": { type: "string", description: "inner" } },
+      properties: { v: { $ref: "#/$defs/a~1b~0c", description: "outer" } },
+      required: ["v"],
+    });
+    expect(s.shape.v.description).toBe("outer");
+    expect(s.parse({ v: "x" })).toEqual({ v: "x" });
+    expect(() => s.parse({ v: 1 })).toThrow();
+  });
+
+  it("stops at a $ref that points back into itself, and at one that does not resolve", () => {
+    const s = buildToolInputSchema({
+      $defs: { Node: { type: "object", properties: { name: { type: "string" }, child: { $ref: "#/$defs/Node" } } } },
+      properties: { tree: { $ref: "#/$defs/Node" }, other: { $ref: "#/$defs/Missing" }, remote: { $ref: "https://example.com/s.json" } },
+    });
+    expect(s.parse({ tree: { name: "a", child: { name: "b", child: { anything: 1 } } } })).toEqual({
+      tree: { name: "a", child: { name: "b", child: { anything: 1 } } },
+    });
+    expect(() => s.parse({ tree: { name: 1 } })).toThrow();
+    expect(s.parse({ other: 5, remote: "x" })).toEqual({ other: 5, remote: "x" });
   });
 });
 
