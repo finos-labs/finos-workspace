@@ -60,7 +60,7 @@ export function pluginArtifactSchema(catalog: readonly PluginArtifactEntry[]) {
 }
 
 export const pluginArtifactDescription =
-  "Show a plugin's component (a chart or another view) in the chat, filled with data you have: " +
+  "Show a plugin table, chart or other component in chat, filled with data you have: " +
   "pass `data` as the component's schema says, or rows from the loaded tables with `sql`/`from_table_id` and `rows_key`. " +
   "The user can add the card to a dashboard as a widget. Do not repeat the data in your answer.";
 
@@ -100,7 +100,12 @@ export function runPluginArtifact(args: PluginArtifactArgs, ctx: PluginArtifactC
   const data: Record<string, unknown> = { ...(args.data ?? {}) };
   if (fromTable || sql) {
     if (!args.rows_key) return "Error: `rows_key` says which property of data receives the rows.";
-    const read = readSourceRows({ sql, fromTableId: fromTable }, ctx.pendingTables);
+    const schema: Parameters<typeof jsonSchemaToZod>[0] = entry.data_schema;
+    const items = schema.properties?.[args.rows_key]?.items;
+    const columns = items?.type === "object" && items.properties && !items.anyOf && !items.oneOf
+      ? Object.keys(items.properties)
+      : undefined;
+    const read = readSourceRows({ sql, fromTableId: fromTable }, ctx.pendingTables, { maxBytes: MAX_DATA_BYTES, columns });
     if ("error" in read) return read.error;
     data[args.rows_key] = read.rows;
   } else if (args.rows_key) {

@@ -83,6 +83,12 @@ describe("runPluginArtifact", () => {
     expect(shown(context)[0].data).toEqual({ rows: [{ x: "jan", y: 3 }] });
   });
 
+  it("counts only declared SQL row fields toward the component size limit", () => {
+    const context = ctx([["sales", [{ x: "jan", y: 3, extra: "x".repeat(300_000) }]]]);
+    runPluginArtifact({ component: "chart-kit/bars", name: "S", from_table_id: "sales", rows_key: "rows" }, context);
+    expect(shown(context)[0].data).toEqual({ rows: [{ x: "jan", y: 3 }] });
+  });
+
   it("drops what the schema does not name, so only declared data reaches the page", () => {
     const context = ctx();
     runPluginArtifact(
