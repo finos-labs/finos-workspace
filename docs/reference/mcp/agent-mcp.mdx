@@ -47,7 +47,7 @@ The server registers <AgentCount what="backendTools" /> tools that it always has
 
 ### What the tools return
 
-**`web_search`** searches the web with DuckDuckGo and needs no key. It returns one text item that lists the results, each as a title, an address and a snippet, separated by lines of dashes, followed by one `citation` item for each result, which the agent turns into a source under the answer. This is the result of a search with one result:
+**`web_search`** searches DuckDuckGo. With shared retrieval models configured, a query-bound signature and opaque chat scope allow the server to rank titles and snippets before applying the requested result count. It returns one text item that lists the results, each as a title, an address and a snippet, separated by lines of dashes, followed by one `citation` item for each result, which the agent turns into a source under the answer. This is the result of a search with one result:
 
 ```json
 [
@@ -60,13 +60,13 @@ The server registers <AgentCount what="backendTools" /> tools that it always has
 
 **`inspect_webpage`** reads parts of a page that `fetch_webpage` kept, so the page is neither fetched again nor handed over whole. The `view` says what to read, and its description in the table above says what each view returns.
 
-Every view returns a bounded amount, and the `offset` continues where the last answer stopped.
+The `search` view returns relevant passages with text offsets. The `visual` view returns evidence from inline images and figures, or from an authorized image URL fetched into the chat. Each result cites its web source. Use `offset` to continue through the matches.
 
-**`query_documents`** searches the documents that are loaded into the chat by meaning. It returns the most relevant passages with their sources, and it can be restricted to some documents with `doc_ids`. A document is in the chat's store only after the agent has loaded it with `get_widget_data` for a file widget, so a search finds nothing in a file that was never loaded. **`list_documents`** lists the documents of the chat with each one's id, name and format. Indexed files also show their number of passages.
+**`query_documents`** searches the documents that are loaded into the chat by meaning. It returns the most relevant passages with their sources, and it can be restricted to some documents with `doc_ids`. The server accepts uploads or file references loaded through `get_widget_data`. Subsequent searches use the file ID from the chat index. **`list_documents`** lists the documents of the chat with each one's id, name and format. Indexed files also show their number of passages.
 
 ## Document search
 
-Listing documents reads attachment metadata. To enable search, configure an embedding model using `AGENT_EMBED_MODEL` in the form `<provider>:<model>`. An invalid setting disables search and the server logs the reason. The embedding provider can differ from the chat provider. [Agent configuration](../configuration/agent.mdx)
+Listing documents reads attachment metadata. A configured text encoder, image encoder, vision model or reranker enables search. These use deployment-level settings independent of each chat’s model selection. [Configure search and vision models](../../features/agent/enable-document-search.mdx)
 
 <AgentMcpTools group="documents" />
 

@@ -61,21 +61,21 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       readBy: BOTH,
       type: "secret",
       description:
-        "API key of OpenAI. With it, models written openai:<model> work, and so do OpenAI transcription models (agent) and embedding models (MCP server). Without a key, the models of that provider are not available.",
+        "API key of OpenAI. With it, models written openai:<model> work, and so do OpenAI transcription models (agent) and embedding models. Without a key, the models of that provider are not available.",
     },
     {
       name: "OPENAI_BASE_URL",
       readBy: BOTH,
       type: "url",
       default: "https://api.openai.com/v1",
-      description: "Base URL of the OpenAI API for models using the server's OpenAI key, including document vision and embedding models. Personal OpenAI keys use the public OpenAI API.",
+      description: "Base URL of the OpenAI API for models using the server's OpenAI key, including vision and embedding models. Personal OpenAI keys use the public OpenAI API.",
     },
     {
       name: "OPENROUTER_API_KEY",
       readBy: BOTH,
       type: "secret",
       description:
-        "API key of OpenRouter, which offers Claude, Gemini, DeepSeek and many other models. With it, models written openrouter:<model> work, and so do OpenRouter embedding models (MCP server).",
+        "API key of OpenRouter, which offers Claude, Gemini, DeepSeek and many other models. With it, models written openrouter:<model> work, and so do OpenRouter embedding models.",
     },
     {
       name: "GROQ_API_KEY",
@@ -88,7 +88,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       readBy: BOTH,
       type: "secret",
       description:
-        "API key of NVIDIA NIM at integrate.api.nvidia.com. With it, models written nvidia:<model> work, and so do NVIDIA speech models (agent) and embedding models (MCP server).",
+        "API key of NVIDIA NIM at integrate.api.nvidia.com. With it, models written nvidia:<model> work, and so do NVIDIA speech models (agent) and embedding models.",
     },
     {
       name: "OLLAMA_BASE_URL",
@@ -96,7 +96,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       type: "url",
       default: "http://localhost:11434/api",
       description:
-        "Address of the Ollama API, for models written ollama:<model> (agent) and Ollama embedding models (MCP server). In Docker, use host.docker.internal instead of localhost: inside a container, localhost is the container itself and cannot reach an Ollama on the host.",
+        "Address of the Ollama API, for models written ollama:<model> (agent) and Ollama embedding models. In Docker, use host.docker.internal instead of localhost: inside a container, localhost is the container itself and cannot reach an Ollama on the host.",
     },
     {
       name: "AGENT_TRANSCRIBE_MODEL",
@@ -108,34 +108,34 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
     },
     {
       name: "AGENT_EMBED_MODEL",
-      readBy: MCP,
+      readBy: BOTH,
       type: "model",
       providers: ["openai", "openrouter", "nvidia", "ollama"],
       description:
-        "The embedding model of document search, written <provider>:<model>. The provider needs its API key or, for Ollama, its address. Set it to enable query_documents. Listing attachments requires no embedding model.",
+        "Text encoder for file passages, widget discovery, conversation recall, web results and held-page searches. Use <provider>:<model> with the provider’s credentials or Ollama address. When unset, AGENT_IMAGE_EMBED_MODEL also encodes text if configured.",
     },
     {
-      name: "AGENT_DOCUMENT_VISION_MODEL",
+      name: "AGENT_VISION_MODEL",
       readBy: MCP,
       type: "model",
       providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
       description:
-        "Optional image-capable model for PDF search, written <provider>:<model>. The MCP server sends this provider rendered PDF pages and their nearby text for OCR and interpretation of charts, tables and figures. With no model set, it indexes native text and reports visual coverage.",
+        "Image-capable model for transcribing and interpreting uploaded images, rendered PDF pages and embedded figures with their surrounding text. Use <provider>:<model> and configure its credentials or Ollama address. Search can use the transcriptions independently of a text or image encoder.",
     },
     {
-      name: "AGENT_DOCUMENT_RERANK_MODEL",
-      readBy: MCP,
+      name: "AGENT_RERANK_MODEL",
+      readBy: BOTH,
       type: "model",
       providers: ["nvidia"],
-      description: "Optional NVIDIA reranking model for document search. It scores the question against candidate passage text, including extracted visual evidence. Requires NVIDIA_API_KEY. Changing the reranker takes effect on subsequent searches without rebuilding the index.",
+      description: "NVIDIA model that scores candidate file passages, visual transcriptions, widgets, earlier chat entries and web results against the search query. Requires NVIDIA_API_KEY. Changing it applies to the next search and preserves existing vectors.",
     },
     {
-      name: "AGENT_DOCUMENT_IMAGE_EMBED_MODEL",
-      readBy: MCP,
+      name: "AGENT_IMAGE_EMBED_MODEL",
+      readBy: BOTH,
       type: "model",
       providers: ["nvidia"],
       description:
-        "Embedding model for direct PDF image search. Set nvidia:nvidia/nemotron-3.5-embed-1b or another compatible NVIDIA multimodal embedding model and NVIDIA_API_KEY. The MCP server embeds rendered page pixels and compares them to questions embedded in the same model space. OCR is configured separately with AGENT_DOCUMENT_VISION_MODEL.",
+        "NVIDIA multimodal encoder for uploaded images, rendered PDF pages and embedded figures. Questions used for image search are encoded with the same model. Also supplies text embeddings when AGENT_EMBED_MODEL is unset. Requires NVIDIA_API_KEY.",
     },
     {
       name: "AGENT_INLINE_TOOL_CALLS",
@@ -292,7 +292,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       readBy: MCP,
       type: "integer",
       default: "20000",
-      description: "How many passages one user may embed and how many PDF pages they may send for visual extraction in an hour. Each passage or rendered page uses one unit of the shared allowance. A value that is not a positive number leaves the default.",
+      description: "How many passages one user may embed and how many images they may send for visual extraction in an hour. Each passage or image uses one unit of the shared allowance. A value that is not a positive number leaves the default.",
     },
     {
       name: "AGENT_SHUTDOWN_GRACE_SECONDS",

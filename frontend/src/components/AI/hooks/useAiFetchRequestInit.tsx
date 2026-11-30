@@ -212,7 +212,12 @@ export function useAiFetchRequestInit() {
         builtinDescriptor?.artifact_retrieval,
       );
       const { finalMessages, finalDashboardWidgets, mentionWidgets } =
-        await getFinalMessagesAndWidgets(targetAgent, chat, allDashboardWidgets);
+        await getFinalMessagesAndWidgets(
+          targetAgent,
+          chat,
+          allDashboardWidgets,
+          (targetAgent ?? selectedCopilot)?.id === "default-copilot" ? "none" : "all",
+        );
 
       const { expandedPrimaryWidgets, expandedSecondaryWidgets, expandedAllWidgets } =
         computeExpandedWidgets(
@@ -377,7 +382,14 @@ export function useAiFetchRequestInit() {
         builtinDescriptor?.artifact_retrieval,
       );
       const { finalMessages, finalDashboardWidgets, mentionWidgets } =
-        await getFinalMessagesAndWidgets(targetAgent, chat, allDashboardWidgets);
+        await getFinalMessagesAndWidgets(
+          targetAgent,
+          chat,
+          allDashboardWidgets,
+          (targetAgent ?? selectedCopilot)?.id === "default-copilot"
+            ? "current"
+            : "all",
+        );
 
       const { expandedPrimaryWidgets, expandedSecondaryWidgets, expandedAllWidgets } =
         computeExpandedWidgets(
@@ -622,7 +634,7 @@ export function getArtifactContext(
       artifactWidgets: [],
     };
   const artifactWidgets: CopilotWidget[] = artifacts
-    .filter((artifact) => artifact.type === "text" || artifact.type === "html")
+    .filter((artifact) => artifact.type !== "app")
     .map((artifact) => ({
       origin: "Workspace",
       widget_id: chatArtifactWidgetId(chat.uuid, artifact.uuid),

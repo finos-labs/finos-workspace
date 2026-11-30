@@ -41,13 +41,14 @@ import {
 } from "./tool-groups.ts";
 import { buildSystemPrompt } from "./prompt.ts";
 import { applyParamOverrides, type TieredWidget } from "../widgets/tiers.ts";
-import type { WidgetItem } from "../widgets/parse.ts";
+import { directRasterImage, type WidgetItem } from "../widgets/parse.ts";
 import { analyzeTable, sanitizeName, sqlSizeLimit, type TableInfo } from "../sql/loader.ts";
 import { linkedToolName, makeMcpTools, type McpToolsResult } from "../mcp/factory.ts";
 import { type McpCitation } from "../mcp/results.ts";
 import { readExtraState, type PendingToolCall } from "../protocol/extra-state.ts";
 import { WORKSPACE_SERVER_ID } from "../protocol/workspace-server.ts";
-import { attachmentMetadata, fileWidgetExtension, restoreFileDocuments } from "./file-docs.ts";
+import { documentFormat, isImageFormat } from "../protocol/document-formats.ts";
+import { attachmentMetadata, fileWidgetExtension, documentSearchHistory, restoreFileDocuments } from "./file-docs.ts";
 import { WORKSPACE_BRIDGE_COMMANDS } from "../protocol/bridge-commands.ts";
 import { buildTurnMessages } from "./messages.ts";
 import { budgetModelData } from "./model-data.ts";
@@ -60,7 +61,7 @@ import {
   formatWidgetDataLoadedStatuses,
   formatWidgetDataRequestStatuses,
 } from "./tool-status.ts";
-import { loadUploadedDocuments, buildDocumentsDecoration } from "./documents.ts";
+import { loadUploadedDocuments, buildDocumentsDecoration, searchableFormats } from "./documents.ts";
 import { prefetchUrls, urlCitationId } from "./url-prefetch.ts";
 import { splitContext } from "./context.ts";
 import { currentTurnStart, earlierEntries } from "./history.ts";
@@ -91,7 +92,7 @@ import {
   ZERO_USAGE_COUNTS,
   type UsageCounts,
 } from "../lib/token-usage.ts";
-import { signScope, signUrl } from "../lib/scope.ts";
+import { signScope, signUrl, webSearchProofInput, webSearchScope } from "../lib/scope.ts";
 import { addressesGiven, isFetchTool, isGivenAddress } from "./known-urls.ts";
 import { metrics } from "../lib/metrics.ts";
 import { redactString } from "../lib/redact.ts";
@@ -320,11 +321,12 @@ interface AgentRunOptions {
   suggestionsVia?: "inline" | "tool";
 }
 
-const READABLE_DOCUMENT_EXTENSIONS = new Set(["pdf", "docx"]);
-
-function hasReadableDocumentWidget(request: QueryRequest): boolean {
+function hasReadableDocumentWidget(request: QueryRequest, formats: ReadonlySet<string>): boolean {
   const widgets = [...(request.widgets?.primary ?? []), ...(request.widgets?.secondary ?? [])];
-  return widgets.some((w) => READABLE_DOCUMENT_EXTENSIONS.has(fileWidgetExtension(w) ?? "")) ||
+  return widgets.some((w) => {
+    const format = documentFormat(fileWidgetExtension(w) ?? w.widget_type);
+    return format && formats.has(format);
+  }) ||
     (request.documents?.length ?? 0) > 0;
 }
 
@@ -419,6 +421,16 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
   const agentTools = (request.tools ?? []) as AgentTool[];
   const mcpToolsResult: McpToolsResult | null =
     agentTools.length > 0 ? makeMcpTools(agentTools) : null;
+  const documentTools = mcpToolsResult?.entries.filter((entry) =>
+    entry.toolName === "query_documents" || entry.toolName.endsWith("_query_documents"),
+  ) ?? [];
+  const formatsByTool = new Map(documentTools.map((entry) => [
+    entry, searchableFormats(agentTools.find((tool) => tool.name === entry.toolName && tool.server_id === entry.serverId)),
+  ]));
+  const documentSearch = documentTools.find((entry) => formatsByTool.get(entry)?.has("png")) ??
+    documentTools.find((entry) => formatsByTool.get(entry)?.has("xlsx")) ?? documentTools[0];
+  const formats = documentSearch && formatsByTool.get(documentSearch);
+  const sourceHistory = documentSearch && documentSearchHistory(request.messages);
   const linkedTool = (widget: Widget) => linkedToolName(widget.mcp_tool, mcpToolsResult?.entries ?? []);
   const earlierMessages = earlierEntries(request.messages);
 
@@ -451,6 +463,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       else loadedSkillSlugs.delete(skill.slug);
     }
     for (const d of rebootExtra.documents_shipped ?? []) documentsShipped.add(d);
+    for (const id of sourceHistory?.retryIds ?? []) documentsShipped.delete(id);
   }
   const loadedGroups = new Set<string>(isRebootToolTurn ? (rebootExtra.loaded_tool_groups ?? []).filter((g) => typeof g === "string") : []);
 
@@ -506,9 +519,22 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       workspaceState,
       timezone: turnTimezone,
       disabledCapabilities,
+      searched: sourceHistory?.indexed,
       linkedTool,
     };
     const { messages, firstResultIndex } = buildTurnMessages(request, { ...promptOptions, loadedSkillSlugs });
+
+    for (const doc of pendingDocuments.values()) {
+      if (!isImageFormat(doc.format) || formats?.has(doc.format)) continue;
+      const image = await directRasterImage(doc.format, doc.content_b64, doc.url);
+      if (image) {
+        messages.push({ role: "user", content: [{ type: "text", text: doc.name }, image] });
+        mcpCitations.push({ id: doc.id, type: "document", uri: `agent-doc://${conversationId}/${doc.id}`, title: doc.name });
+      } else {
+        const reason = doc.format === "svg" ? "Reading SVG requires visual search." : "The image could not be read.";
+        messages.push({ role: "user", content: `${doc.name}: ${reason}` });
+      }
+    }
 
     const prefetched = disabledCapabilities.includes("FETCH_FROM_WEB") ? [] : await prefetchUrls(request.urls);
     for (const r of prefetched) {
@@ -522,6 +548,12 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     }
 
     const contextSections: string[] = [];
+    if (sourceHistory?.failures.size) {
+      const repeated = [...sourceHistory.failures].filter(([, attempts]) => attempts > 1).map(([id]) => id);
+      contextSections.push(repeated.length
+        ? `Repeated source processing failures for ${JSON.stringify(repeated)}. Report the returned reason and use any other available evidence. Do not request these sources again in this turn.`
+        : "A source failed to process. Reload a source only for an expired link or a missing index. For a retryable processing error, retry the search once directly using the same source ID. Report the returned reason if processing fails again.");
+    }
     if (prefetched.length > 0) {
       contextSections.push("## Fetched URLs\n");
       for (const r of prefetched) {
@@ -556,9 +588,8 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       pendingTables,
       conversationId,
       pendingDocuments,
-      documentSearchTool: mcpToolsResult?.entries.find(
-        (entry) => entry.sanitizedName === "query_documents" || entry.sanitizedName.endsWith("_query_documents"),
-      )?.sanitizedName,
+      documentSearchTool: documentSearch?.sanitizedName,
+      searchableFormats: formats,
     };
 
     const pendingCalls: PendingToolCall[] = [...(rebootExtra.pending_tool_calls ?? [])];
@@ -697,7 +728,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         if (seenFetchKeys.has(key)) continue;
         seenFetchKeys.add(key);
         const cached = await getKeptWidgetData(conversationId, key);
-        if (cached) {
+        if (cached && !cached.some((item) => item.documentFormat || (formats?.has("png") && item.parts?.length))) {
           cachedItems.push(...cached);
         } else {
           uncachedFetches.push(fetch);
@@ -765,8 +796,9 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
               const attachments = attachmentMetadata(request.widgets?.primary ?? [], pendingDocuments.values());
               if (attachments.length) params["x-agent-documents"] = attachments;
             } else {
-              restoreFileDocuments(request.messages, allWidgets, pendingDocuments);
-              const delta = buildDocumentsDecoration(pendingDocuments, documentsShipped);
+              const supported = formatsByTool.get(entry) ?? new Set<string>();
+              restoreFileDocuments(request.messages, allWidgets, pendingDocuments, supported);
+              const delta = buildDocumentsDecoration(pendingDocuments, documentsShipped, supported);
               if (delta) {
                 params["x-agent-documents"] = delta;
                 for (const doc of delta) documentsShipped.add(doc.id);
@@ -783,6 +815,13 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
             }
           }
 
+          if (scopeSecret && conversationId && typeof params.query === "string" && agentTools.some(t =>
+            t.server_id === entry.serverId && t.name === entry.toolName && t.input_schema?.properties?.["x-agent-search-sig"],
+          )) {
+            const scope = webSearchScope(scopeSecret, conversationId);
+            params["x-agent-search-scope"] = scope;
+            params["x-agent-search-sig"] = signScope(scopeSecret, webSearchProofInput(scope, params.query));
+          }
           if (isFetchTool(entry.toolName) && scopeSecret) {
             const url = params.url;
             if (typeof url === "string" && isGivenAddress(url, addressesGiven(request, prefetched.map((page) => page.overview)))) {
@@ -840,7 +879,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       }
     }
 
-    const searchTool = makeSearchWidgetsTool(tieredWidgets, linkedTool);
+    const searchTool = makeSearchWidgetsTool(tieredWidgets, linkedTool, conversationId);
     const createAppTool = makeCreateAppTool({ allWidgets, artifactQueue });
 
     for (let loopIdx = 0; loopIdx < MAX_LOOPS; loopIdx++) {
@@ -896,7 +935,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         ...nativeToolSet,
         ...(widgetDataToolEnabled && { get_widget_data: makeWidgetDataTool() }),
         get_skill_content: makeGetSkillContentTool(),
-        ...(earlierMessages.length > 0 && { recall_conversation: makeRecallConversationTool(earlierMessages) }),
+        ...(earlierMessages.length > 0 && { recall_conversation: makeRecallConversationTool(earlierMessages, conversationId) }),
         ...(suggestionsVia === "tool" &&
           promptSuggestionsEnabled && {
             suggest_followups: makeSuggestionsTool({
@@ -924,7 +963,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         if (
           (ctx.pendingDocuments?.size ?? 0) > 0 ||
           documentsShipped.size > 0 ||
-          hasReadableDocumentWidget(request)
+          hasReadableDocumentWidget(request, formats ?? new Set())
         ) {
           exposed.add("documents");
         }

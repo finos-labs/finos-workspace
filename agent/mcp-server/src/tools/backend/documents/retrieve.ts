@@ -1,111 +1,20 @@
-import { APICallError, embed, embedMany, cosineSimilarity, type EmbeddingModel } from "ai";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { createOllama } from "ollama-ai-provider-v2";
+import { APICallError, RetryError, embed, embedMany, cosineSimilarity } from "ai";
+import { getEmbeddingModel } from "../../../../../src/lib/text-embeddings.ts";
 import type { DocChunk } from "./chunk.ts";
-import { embeddingProfile, modelProfile, textEmbeddingModelId, type DocumentCheckpoint } from "./document-index.ts";
+import { embeddingProfile, modelProfile, rerankModelId, textEmbeddingModelId } from "../../../../../src/lib/retrieval-models.ts";
+import type { DocumentCheckpoint } from "./document-index.ts";
 import { listDocuments, type StoredDocument } from "./store.ts";
 import { embedImageQuery, imageEmbeddingModelId } from "./image-embeddings.ts";
-import { rerankCandidateCount, rerankDocuments } from "./rerank.ts";
+import { rerankCandidateCount, rerankPassages } from "../../../../../src/lib/rerank.ts";
 import { runInChild } from "../../../../../src/lib/isolate.ts";
 import { INGEST_TIMEOUT_MS } from "./limits.ts";
 import { getLogger } from "../../../lib/logger.ts";
 
 const logger = getLogger(["mcp", "documents", "retrieve"]);
 
-type EmbedKind = "query" | "passage";
+export { EMBEDDING_PROVIDER_NAMES, _resetEmbeddingModel, _setEmbeddingModelForTest, embeddingProblem, getEmbeddingModel } from "../../../../../src/lib/text-embeddings.ts";
 
 const EMBED_BATCH_SIZE = 256;
-
-function withInputType(kind: EmbedKind): typeof fetch {
-  return ((input: string | URL | Request, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body));
-    return fetch(input, {
-      ...init,
-      body: JSON.stringify({ ...body, input_type: kind, truncate: "NONE" }),
-    });
-  }) as typeof fetch;
-}
-
-interface EmbeddingProvider {
-  keyEnv?: string;
-  model: (modelId: string, kind: EmbedKind, apiKey: string) => EmbeddingModel;
-}
-
-const EMBEDDING_PROVIDERS: Record<string, EmbeddingProvider> = {
-  openai: {
-    keyEnv: "OPENAI_API_KEY",
-    model: (id, _kind, apiKey) => createOpenAI({ apiKey }).textEmbeddingModel(id),
-  },
-  openrouter: {
-    keyEnv: "OPENROUTER_API_KEY",
-    model: (id, _kind, apiKey) => createOpenRouter({ apiKey }).textEmbeddingModel(id),
-  },
-  nvidia: {
-    keyEnv: "NVIDIA_API_KEY",
-    model: (id, kind, apiKey) =>
-      createOpenAI({
-        apiKey,
-        baseURL: "https://integrate.api.nvidia.com/v1",
-        fetch: withInputType(kind),
-      }).textEmbeddingModel(id),
-  },
-  ollama: {
-    model: (id) =>
-      createOllama({ baseURL: process.env.OLLAMA_BASE_URL || "http://localhost:11434/api" }).textEmbeddingModel(id),
-  },
-};
-
-export const EMBEDDING_PROVIDER_NAMES = Object.keys(EMBEDDING_PROVIDERS);
-
-function splitModelId(raw: string): { provider: string; modelId: string } | null {
-  const colon = raw.indexOf(":");
-  if (colon <= 0 || colon === raw.length - 1) return null;
-  return { provider: raw.slice(0, colon), modelId: raw.slice(colon + 1) };
-}
-
-export function embeddingProblem(): string | null {
-  const raw = textEmbeddingModelId();
-  if (!raw) return "AGENT_EMBED_MODEL is not set: document search needs an embedding model, written <provider>:<model>.";
-  const parsed = splitModelId(raw);
-  const provider = parsed && EMBEDDING_PROVIDERS[parsed.provider];
-  if (!parsed || !provider) {
-    return `AGENT_EMBED_MODEL "${raw}" must be <provider>:<model> with a provider that embeds (${Object.keys(EMBEDDING_PROVIDERS).join(", ")}).`;
-  }
-  if (provider.keyEnv && !process.env[provider.keyEnv]) {
-    return `AGENT_EMBED_MODEL names ${parsed.provider}, which needs ${provider.keyEnv}.`;
-  }
-  return null;
-}
-
-const _embedModels: Partial<Record<EmbedKind, EmbeddingModel>> = {};
-let cachedEmbeddingProfile: string | undefined;
-
-export function getEmbeddingModel(kind: EmbedKind): EmbeddingModel {
-  const profile = embeddingProfile();
-  if (profile !== cachedEmbeddingProfile) {
-    _resetEmbeddingModel();
-    cachedEmbeddingProfile = profile;
-  }
-  const memoized = _embedModels[kind];
-  if (memoized) return memoized;
-  const problem = embeddingProblem();
-  if (problem) throw new Error(problem);
-  const { provider, modelId } = splitModelId(textEmbeddingModelId())!;
-  const { keyEnv, model } = EMBEDDING_PROVIDERS[provider];
-  return (_embedModels[kind] = model(modelId, kind, keyEnv ? process.env[keyEnv]! : ""));
-}
-
-export function _resetEmbeddingModel(): void {
-  delete _embedModels.query;
-  delete _embedModels.passage;
-}
-
-export function _setEmbeddingModelForTest(model: EmbeddingModel): void {
-  cachedEmbeddingProfile = embeddingProfile();
-  _embedModels.query = model;
-  _embedModels.passage = model;
-}
 
 interface EmbedOptions {
   checkpoint?: DocumentCheckpoint;
@@ -163,7 +72,7 @@ export async function embedDocumentPassages(chunks: DocChunk[], options: EmbedOp
       }
       const [chunk] = batch;
       const limit = Math.max(1, Math.floor(chunk.tokens / 2));
-      const input = { id: chunk.docId, pages: [{ text: chunk.text, page: chunk.page }], startIndex: 0,
+      const input = { id: chunk.docId, pages: [{ text: chunk.text, page: chunk.page, figure: chunk.figure }], startIndex: 0,
         options: { targetTokens: limit, maxTokens: limit, overlapTokens: 0 } };
       const parts = await runInChild<typeof input, DocChunk[]>(new URL("./chunk.ts", import.meta.url).pathname, input,
         { timeoutMs: INGEST_TIMEOUT_MS, label: "split embedding passage", logger });
@@ -207,18 +116,32 @@ export async function retrieve(
   query: string,
   options: { topK: number; docIds?: string[]; signal?: AbortSignal; onWarning?: (warning: string) => void },
 ): Promise<RetrievedChunk[]> {
-  const startedAt = Date.now();
   const ids = new Set(options.docIds);
   const docs = listDocuments(conversationId).filter(doc => !ids.size || ids.has(doc.id));
+  return retrieveFromDocuments(conversationId, query, docs, options);
+}
+
+export async function retrieveFromDocuments(
+  conversationId: string, query: string, docs: StoredDocument[],
+  options: { topK: number; rerankLimit?: number; signal?: AbortSignal; onWarning?: (warning: string) => void },
+): Promise<RetrievedChunk[]> {
+  const startedAt = Date.now();
   const imageModel = imageEmbeddingModelId();
   const hasText = docs.some(doc => doc.chunks.length);
   const hasImages = !!imageModel && docs.some(doc => doc.pageEmbeddings?.length);
   if (!hasText && !hasImages) return [];
 
-  const textVector = hasText ? (await embed({
-    model: getEmbeddingModel("query"), value: query, abortSignal: options.signal,
-    providerOptions: { ollama: { truncate: false } },
-  })).embedding : undefined;
+  let textVector: number[] | undefined;
+  if (docs.some(doc => doc.embeddings.length)) {
+    try {
+      textVector = (await embed({ model: getEmbeddingModel("query"), value: query, abortSignal: options.signal,
+        providerOptions: { ollama: { truncate: false } } })).embedding;
+    } catch (error) {
+      options.signal?.throwIfAborted();
+      if (!APICallError.isInstance(error) && !RetryError.isInstance(error)) throw error;
+      options.onWarning?.("The text encoder could not embed the question. Passage search is using word matches.");
+    }
+  }
   let imageVector: number[] | undefined;
   if (hasImages) {
     try {
@@ -226,15 +149,23 @@ export async function retrieve(
         ? textVector : await embedImageQuery(query, options.signal);
     } catch (error) {
       options.signal?.throwIfAborted();
-      if (!textVector) throw error;
+      if (!hasText) throw error;
       options.onWarning?.("Page-image retrieval was unavailable. Results cover searchable text and transcriptions.");
     }
   }
   const text: RetrievedChunk[] = [];
   const image: RetrievedChunk[] = [];
   const profile = embeddingProfile();
+  const terms = new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu));
   for (const doc of docs) {
-    if (textVector && doc.chunks.length) {
+    if (doc.lexical || !textVector) {
+      for (const chunk of doc.chunks) {
+        const words = new Set(chunk.text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+        let matches = 0;
+        for (const term of terms) if (words.has(term)) matches++;
+        text.push({ chunk, doc, score: matches / Math.max(terms.size, 1) });
+      }
+    } else if (textVector && doc.chunks.length) {
       if (doc.embeddingProfile && doc.embeddingProfile !== profile) throw new Error("Reload the document to use the current embedding model.");
       for (const [i, chunk] of doc.chunks.entries()) {
         if (doc.embeddings[i].length !== textVector.length) throw new Error("Reload the document to rebuild its incompatible passage vectors.");
@@ -246,8 +177,9 @@ export async function retrieve(
   if (imageVector) {
     const evidence = new Map<string, DocChunk>();
     for (const { chunk, doc } of text) {
-      if (chunk.page === undefined) continue;
-      const key = pageKey(doc.id, chunk.page);
+      const ordinal = chunk.page ?? chunk.figure;
+      if (ordinal === undefined) continue;
+      const key = pageKey(doc.id, ordinal);
       const best = evidence.get(key);
       if (!best || (chunk.kind === "visual" && best.kind !== "visual")) evidence.set(key, chunk);
     }
@@ -257,18 +189,23 @@ export async function retrieve(
           throw new Error("Reload the document to rebuild its incompatible page-image vectors.");
         }
         const passage = evidence.get(pageKey(doc.id, item.page));
+        const isPage = doc.format === "pdf";
+        const location = isPage ? `page ${item.page}` : `figure ${item.page}`;
         const chunk = passage ?? {
-          id: `${doc.id}:image:${item.page}`, docId: doc.id, index: item.page - 1, page: item.page, tokens: 0,
-          text: `Page image matched on page ${item.page}. ${item.context || "No transcribed text is available for this page."}`,
+          id: `${doc.id}:image:${item.page}`, docId: doc.id, index: item.page - 1, ...(isPage ? { page: item.page } : { figure: item.page }), tokens: 0,
+          text: `${isPage ? "Page image" : "Image"} matched on ${location}. ${item.context || "No transcribed text is available."}`,
         };
         image.push({ doc, chunk, score: cosineSimilarity(imageVector, item.embedding), imageOnly: !passage && !item.context.trim() });
       }
     }
     image.sort((a, b) => b.score - a.score);
   }
-  const candidates = combineRanks(text, image).slice(0, rerankCandidateCount(options.topK));
+  const all = combineRanks(text, image);
+  const size = !textVector && !imageVector && rerankModelId()
+    ? all.length : options.rerankLimit ?? rerankCandidateCount(options.topK);
+  const candidates = all.slice(0, size);
   const passages = candidates.filter(hit => !hit.imageOnly);
-  const { rankings, warning } = await rerankDocuments(query, passages.map(hit => hit.chunk.text), options.signal);
+  const { rankings, warning } = await rerankPassages(query, passages.map(hit => hit.chunk.text), options.signal);
   if (warning) options.onWarning?.(warning);
   let next = 0;
   const hasUnscoredImages = passages.length !== candidates.length && rankings.some(item => item.score !== undefined);
@@ -278,6 +215,7 @@ export async function retrieve(
     const score = hasUnscoredImages ? 1 / (position + 1) : rank?.score ?? hit.score;
     return { ...hit, score };
   });
+  if (hits.length < options.topK) hits.push(...all.slice(candidates.length, options.topK));
   logger.info("Retrieved", {
     conversationId, passages: text.length, images: image.length, returned: hits.length, ms: Date.now() - startedAt,
   });

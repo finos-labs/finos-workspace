@@ -376,7 +376,7 @@ export function hasDocument(conversationId: string, docId: string): boolean {
 
 export function* iterChunks(
   conversationId: string,
-): Generator<{ chunk: DocChunk; doc: StoredDocument; embedding: number[] }> {
+): Generator<{ chunk: DocChunk; doc: StoredDocument; embedding: number[] | undefined }> {
   const s = stores.get(conversationId);
   if (!s) return;
   touch(s);

@@ -183,7 +183,8 @@ describe("_imageMediaType", () => {
     expect(_imageMediaType("jpg")).toBe("image/jpeg");
     expect(_imageMediaType("jpeg")).toBe("image/jpeg");
     expect(_imageMediaType("")).toBe("image/jpeg");
-    expect(_imageMediaType("gif")).toBe("image/jpeg");
+    expect(_imageMediaType("gif")).toBe("image/gif");
+    expect(_imageMediaType("webp")).toBe("image/webp");
   });
 });
 

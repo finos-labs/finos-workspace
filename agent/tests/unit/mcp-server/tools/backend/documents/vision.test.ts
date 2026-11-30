@@ -4,7 +4,7 @@ import { documentExtractionProfile, readAndChunkIsolated } from "../../../../../
 import type { SavedVisualPage } from "../../../../../../mcp-server/src/tools/backend/documents/document-index.ts";
 import { makePdf } from "../../../../../helpers/make-pdf.ts";
 
-const VISION = "AGENT_DOCUMENT_VISION_MODEL";
+const VISION = "AGENT_VISION_MODEL";
 const originalModel = process.env[VISION];
 const originalKey = process.env.NVIDIA_API_KEY;
 const originalFetch = globalThis.fetch;
@@ -74,13 +74,13 @@ describe("visual PDF evidence", () => {
     const nativeProfile = documentExtractionProfile("docx");
     const visualProfile = documentExtractionProfile("pdf");
     delete process.env[VISION];
-    expect(documentExtractionProfile("docx")).toBe(nativeProfile);
+    expect(documentExtractionProfile("docx")).not.toBe(nativeProfile);
     expect(documentExtractionProfile("pdf")).not.toBe(visualProfile);
     const result = await ingest([chart]);
     expect(result.warnings?.join(" ")).toContain("Visual extraction is disabled");
     expect(result.chunks[0].text).toContain("Quarterly returns");
     expect(capture).toHaveLength(0);
-    await expect(ingest([{ ...chart, text: "" }])).rejects.toThrow("AGENT_DOCUMENT_VISION_MODEL");
+    await expect(ingest([{ ...chart, text: "" }])).rejects.toThrow("AGENT_VISION_MODEL");
     expect(capture).toHaveLength(0);
   });
 

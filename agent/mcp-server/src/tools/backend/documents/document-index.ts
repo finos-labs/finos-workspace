@@ -11,6 +11,9 @@ import { getRedisClient } from "../../../lib/redis.ts";
 import type { DocChunk } from "./chunk.ts";
 import { MAX_CHUNKS_PER_DOC } from "./limits.ts";
 
+import { embeddingProfile } from "../../../../../src/lib/retrieval-models.ts";
+export { embeddingProfile, modelProfile } from "../../../../../src/lib/retrieval-models.ts";
+
 const logger = getLogger(["mcp", "documents", "index"]);
 export const INDEX_TTL_SECONDS = 30 * 24 * 3600;
 const LEASE_MS = 45_000;
@@ -19,6 +22,7 @@ const holdsLease = "redis.call('get', KEYS[1]) == ARGV[1]";
 export interface DocumentPassages {
   chunks: DocChunk[];
   embeddings: number[][];
+  lexical?: true;
   pageEmbeddings?: PageEmbedding[];
   imageEmbeddingProfile?: string;
   warnings?: string[];
@@ -60,7 +64,7 @@ const local = createBoundedCache<string, DocumentPassages>({
   maxEntries: 300,
   maxWeight: 128 * 1024 * 1024,
   weigh: ({ chunks, embeddings, pageEmbeddings = [] }) =>
-    chunks.reduce((n, c, i) => n + 128 + c.text.length * 2 + embeddings[i].length * 8, 0) +
+    chunks.reduce((n, c, i) => n + 128 + c.text.length * 2 + (embeddings[i]?.length ?? 0) * 8, 0) +
     pageEmbeddings.reduce((n, p) => n + 128 + p.context.length * 2 + p.embedding.length * 8, 0),
 });
 const pending = new Map<string, { promise: Promise<DocumentPassages>; signal?: AbortSignal }>();
@@ -78,23 +82,6 @@ export async function documentRedis(): Promise<Redis | null> {
   }
   await connection;
   return redis;
-}
-
-export function modelProfile(model: string): string {
-  const endpoints: Record<string, string | undefined> = {
-    ollama: process.env.OLLAMA_BASE_URL || "http://localhost:11434/api",
-    openai: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
-  };
-  const endpoint = endpoints[model.split(":", 1)[0]] ?? "";
-  return createHash("sha256").update(JSON.stringify([model, endpoint])).digest("hex");
-}
-
-export function textEmbeddingModelId(): string {
-  return process.env.AGENT_EMBED_MODEL?.trim() || process.env.AGENT_DOCUMENT_IMAGE_EMBED_MODEL?.trim() || "";
-}
-
-export function embeddingProfile(): string {
-  return "complete-passages-v2:" + modelProfile(textEmbeddingModelId());
 }
 
 function indexNamespace(conversationId: string): string {
@@ -253,7 +240,11 @@ function decodeVectors(vectors: string[]): number[][] {
 
 function validateIndex(value: DocumentPassages): void {
   const pages = value.pageEmbeddings ?? [];
-  if (value.chunks.length || value.embeddings.length || !pages.length) validateVectors(value.embeddings, value.chunks.length);
+  if (value.lexical === true) {
+    if (!value.chunks.length || value.chunks.length > MAX_CHUNKS_PER_DOC || value.embeddings.length) throw new Error("Invalid lexical passage index.");
+  } else if (value.chunks.length || value.embeddings.length || !pages.length) {
+    validateVectors(value.embeddings, value.chunks.length);
+  }
   if (pages.length) {
     if (!value.imageEmbeddingProfile || new Set(pages.map((p) => p.page)).size !== pages.length ||
         pages.some((p) => !Number.isSafeInteger(p.page) || p.page < 1 || typeof p.context !== "string")) {
@@ -263,9 +254,9 @@ function validateIndex(value: DocumentPassages): void {
   }
 }
 
-function serialize({ chunks, embeddings, pageEmbeddings, imageEmbeddingProfile, warnings, retryable }: DocumentPassages): string {
+function serialize({ chunks, embeddings, lexical, pageEmbeddings, imageEmbeddingProfile, warnings, retryable }: DocumentPassages): string {
   const images = pageEmbeddings?.map(({ page, context, embedding }) => ({ page, context, vector: encodeVectors([embedding])[0] }));
-  return JSON.stringify({ chunks, vectors: encodeVectors(embeddings), images, imageEmbeddingProfile, warnings, retryable });
+  return JSON.stringify({ chunks, lexical, vectors: encodeVectors(embeddings), images, imageEmbeddingProfile, warnings, retryable });
 }
 
 function deserialize(raw: string): DocumentPassages {
@@ -274,7 +265,7 @@ function deserialize(raw: string): DocumentPassages {
   } = JSON.parse(raw);
   const embeddings = decodeVectors(record.vectors);
   const pageEmbeddings = record.images?.map(({ page, context, vector }) => ({ page, context, embedding: decodeVectors([vector])[0] }));
-  const value = { chunks: record.chunks, embeddings, pageEmbeddings, imageEmbeddingProfile: record.imageEmbeddingProfile, warnings: record.warnings, retryable: record.retryable };
+  const value = { chunks: record.chunks, embeddings, lexical: record.lexical, pageEmbeddings, imageEmbeddingProfile: record.imageEmbeddingProfile, warnings: record.warnings, retryable: record.retryable };
   validateIndex(value);
   return value;
 }

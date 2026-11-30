@@ -1,10 +1,10 @@
+import { DOCUMENT_FORMATS } from "../../../../../src/protocol/document-formats.ts";
 import { z } from "zod";
 import { fetchClientUrl } from "../../../../../src/lib/safe-fetch.ts";
 
 const MAX_DOC_BYTES = 25 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 60_000;
 
-const DOCUMENT_FORMATS = ["pdf", "docx", "txt", "md", "html"] as const;
 type DocumentFormat = (typeof DOCUMENT_FORMATS)[number];
 
 export interface ShippedDocument {

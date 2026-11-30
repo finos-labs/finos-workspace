@@ -7,6 +7,8 @@ import { holdPage, pageIdFor } from "../../lib/page-store.ts";
 import { conversationIdSchema, scopeProblem, scopeSigSchema } from "../../lib/scope-check.ts";
 import { urlProblem, urlSigSchema } from "../../lib/url-check.ts";
 
+import { visualSearchAvailable } from "./documents/query-documents.ts";
+
 const logger = getLogger(["mcp", "fetch-webpage"]);
 
 export const fetchWebpageSchema = {
@@ -39,12 +41,23 @@ export async function fetchWebpageHandler(args: {
   const problem = urlProblem(url, signature);
   if (problem) return { content: [textItem(problem)] };
   try {
-    const { page, status } = await fetchPage(url);
+    const chat = chatToHold(args);
+    const { page, status } = await fetchPage(url, !!chat && visualSearchAvailable());
+    const id = await pageIdFor(url);
+    if (page.image && chat) {
+      const title = new URL(page.url).pathname.split("/").filter(Boolean).at(-1) || hostOf(page.url);
+      const held = holdPage(chat, {
+        id, requestedUrl: url, url: page.url, title, contentType: page.contentType ?? "", image: page.image,
+        source: "", markdown: "", fetchedAt: Date.now(),
+      });
+      return { content: [
+        textItem(held ? `Image: ${title}. page_id: ${id}. Use inspect_webpage with view=visual and a question about the image.` : "The image exceeds this chat's page store capacity."),
+        webCitationItem({ url, title }),
+      ] };
+    }
     const overview = await describePage(page, logger);
     const title = overview.title || hostOf(url);
 
-    const chat = chatToHold(args);
-    const id = await pageIdFor(url);
     const held =
       chat !== null &&
       holdPage(chat, {
@@ -79,4 +92,4 @@ export async function fetchWebpageHandler(args: {
 }
 
 export const fetchWebpageDescription =
-  "Fetch a web page. Returns an overview with the title, outline, contents and opening text, plus a page_id when the page is kept for this chat.";
+  "Fetch a web page or a supported image URL. Returns an overview with the title, outline, contents and opening text, plus a page_id when the page is kept for this chat.";

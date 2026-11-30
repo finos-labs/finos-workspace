@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { get } from "lodash";
 import { useCallback } from "react";
 import { useParams } from "react-router-dom";
@@ -57,6 +58,7 @@ import {
   type RequestProblem,
 } from "~/lib/utils/widgetRequest";
 import { widgetRows } from "~/lib/widgetRowsRegistry";
+import { fileAnswerOf } from "~/plugins/fileAnswer";
 import { resolveVizHandler } from "~/plugins/registry";
 import { buildHtmlWidget, buildNoteWidget } from "./buildWidget";
 import { useShallowAppWidgetsStore } from "./useGetAppWidgets";
@@ -167,6 +169,7 @@ async function parseResponseBody(
   widgetType?: WidgetT["type"],
 ): Promise<unknown> {
   const contentType = response.headers.get("content-type") || "";
+  if (binaryFileFormat(contentType)) return fileAnswerOf(response, response.url);
   const isHtml =
     widgetType === "html" ||
     contentType.includes("text/html") ||
@@ -298,12 +301,21 @@ export function useFunctionCall() {
           const chat = useCopilotStore.getState().getChat(chatUuid);
           const artifact = chat && findChatArtifactWidget(chat, dataSource.id);
           finalResults.push(
-            artifact
-              ? convertToCopilotData(artifact.content)
-              : {
+            !artifact
+              ? {
                   error_type: CopilotErrorType.NOT_FOUND,
                   content: "Chat artifact not found",
-                },
+                }
+              : artifact.type === "plugin"
+                ? pluginArtifactData(artifact)
+                : {
+                    items: [
+                      {
+                        content: artifact.content,
+                        data_format: { data_type: "object", parse_as: artifact.type },
+                      },
+                    ],
+                  },
           );
           continue;
         }
@@ -987,11 +999,25 @@ export function parseUrlExpiration(url: string, defaultTtlSeconds: number): numb
 
 async function getFileReference(uuid: string): Promise<DataUrl> {
   const ttl = 3600;
-  const response = await getPreSignedUrl(uuid, ttl);
-  const reference = response.pre_signed_url;
+  const response = await getPreSignedUrl(uuid, ttl).catch((error: unknown) => {
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    throw new CopilotError(
+      CopilotErrorType.GATEWAY_ERROR,
+      status
+        ? `The file service returned HTTP ${status} when creating the attachment's download link.`
+        : "The file service could not be reached to create the attachment's download link.",
+    );
+  });
+  const reference = response?.pre_signed_url;
+  const filename = response?.original_file_name;
+  const extension =
+    typeof filename === "string" && filename.split(".").pop()?.toLowerCase();
+  if (typeof reference !== "string" || !reference || !extension)
+    throw new CopilotError(
+      CopilotErrorType.GATEWAY_ERROR,
+      "The file service returned an incomplete download link or filename for this attachment.",
+    );
   const expiration = parseUrlExpiration(reference, ttl);
-  const extension = response.original_file_name.split(".").pop()?.toLowerCase();
-  if (!(reference && extension)) throw new Error("Failed to get required data");
   return {
     url: reference,
     data_format: {
@@ -1046,7 +1072,73 @@ export async function getWidgetsParamOptions(
   return result.data;
 }
 
+function pluginArtifactData(
+  artifact: Extract<ArtifactT, { type: "plugin" }>,
+): CopilotDataT {
+  const source = convertToCopilotData(artifact.data);
+  if (
+    !isTruthyRecord(artifact.data) ||
+    Array.isArray(artifact.data.rowData) ||
+    source.items.length !== 1
+  )
+    return source;
+  const item = source.items[0];
+  if (!("content" in item) || ("data_format" in item && item.data_format))
+    return source;
+  if (!("file" in artifact.data))
+    return {
+      items: [
+        {
+          content: JSON.stringify({ data: artifact.data, config: artifact.config }),
+          data_format: { data_type: "object", parse_as: "text" },
+        },
+      ],
+    };
+  return source;
+}
+
+function binaryFileFormat(mime: string) {
+  const contentType = mime.split(";")[0].trim().toLowerCase();
+  if (contentType === "image/svg+xml") return "svg";
+  if (contentType === "application/pdf") return "pdf";
+  if (
+    contentType ===
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  )
+    return "docx";
+  if (
+    contentType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  )
+    return "xlsx";
+  return (["png", "jpeg", "gif", "webp"] as const).find(
+    (format) => contentType === `image/${format}`,
+  );
+}
+
 export function convertToCopilotData(data: unknown): CopilotDataT {
+  if (isTruthyRecord(data) && isTruthyRecord(data.file)) {
+    const { name, mime, base64 } = data.file;
+    const format = typeof mime === "string" && binaryFileFormat(mime);
+    if (format && typeof base64 === "string") {
+      return {
+        items: [
+          {
+            content: base64,
+            data_format: {
+              data_type: format,
+              ...(typeof name === "string" && { filename: name }),
+            },
+          },
+        ],
+      };
+    }
+    if (typeof mime === "string" && typeof base64 === "string")
+      return { items: [{ content: `The plugin returned a file of type ${mime}.` }] };
+  }
+  if (isTruthyRecord(data) && Array.isArray(data.items)) {
+    const parsed = CopilotDataSchema.safeParse(data);
+    if (parsed.success) return parsed.data;
+  }
   let items: unknown;
   let extra_citations: unknown = [];
 

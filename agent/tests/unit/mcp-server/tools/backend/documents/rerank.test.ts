@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { rerankCandidateCount, rerankDocuments } from "../../../../../../mcp-server/src/tools/backend/documents/rerank.ts";
+import { rerankCandidateCount, rerankPassages } from "../../../../../../src/lib/rerank.ts";
 
 const model = "nvidia/nemotron-3.5-rerank-8b";
-const priorModel = process.env.AGENT_DOCUMENT_RERANK_MODEL;
+const priorModel = process.env.AGENT_RERANK_MODEL;
 const priorKey = process.env.NVIDIA_API_KEY;
 const priorFetch = globalThis.fetch;
 const passages = ["A table about costs", "A chart about growth", "Supply volumes"];
 
 beforeEach(() => {
-  process.env.AGENT_DOCUMENT_RERANK_MODEL = "nvidia:" + model;
+  process.env.AGENT_RERANK_MODEL = "nvidia:" + model;
   process.env.NVIDIA_API_KEY = "test-only";
 });
 afterEach(() => {
-  if (priorModel === undefined) delete process.env.AGENT_DOCUMENT_RERANK_MODEL;
-  else process.env.AGENT_DOCUMENT_RERANK_MODEL = priorModel;
+  if (priorModel === undefined) delete process.env.AGENT_RERANK_MODEL;
+  else process.env.AGENT_RERANK_MODEL = priorModel;
   if (priorKey === undefined) delete process.env.NVIDIA_API_KEY;
   else process.env.NVIDIA_API_KEY = priorKey;
   globalThis.fetch = priorFetch;
@@ -29,13 +29,13 @@ describe("document reranking", () => {
       assert.deepEqual(JSON.parse(String(init?.body)), { model, query: { text: "growth" }, passages: passages.map(text => ({ text })) });
       return Response.json({ rankings: [{ index: 2, logit: -10 }, { index: 0, logit: -3 }, { index: 1, logit: 4 }] });
     };
-    assert.deepEqual(await rerankDocuments("growth", passages), { rankings: [{ index: 1, score: 4 }, { index: 0, score: -3 }, { index: 2, score: -10 }] });
+    assert.deepEqual(await rerankPassages("growth", passages), { rankings: [{ index: 1, score: 4 }, { index: 0, score: -3 }, { index: 2, score: -10 }] });
   });
 
   it("keeps all candidates in their original order and reports a missing or repeated index", async () => {
     for (const rankings of [[{ index: 1, logit: 4 }], [0, 1, 1].map(index => ({ index, logit: 1 })), [1, 2, 3].map(index => ({ index, logit: 1 }))]) {
       globalThis.fetch = async () => Response.json({ rankings });
-      const result = await rerankDocuments("growth", passages);
+      const result = await rerankPassages("growth", passages);
       assert.match(result.warning ?? "", /incomplete ranking/);
       assert.deepEqual(result.rankings, [{ index: 0 }, { index: 1 }, { index: 2 }]);
     }
@@ -43,7 +43,7 @@ describe("document reranking", () => {
 
   it("preserves retrieval results when the provider is unavailable", async () => {
     globalThis.fetch = async () => new Response(null, { status: 503 });
-    const result = await rerankDocuments("growth", passages);
+    const result = await rerankPassages("growth", passages);
     assert.match(result.warning ?? "", /HTTP 503/);
     assert.deepEqual(result.rankings, [{ index: 0 }, { index: 1 }, { index: 2 }]);
   });
@@ -54,17 +54,17 @@ describe("document reranking", () => {
       controller.abort(new Error("cancelled"));
       throw controller.signal.reason;
     };
-    await assert.rejects(rerankDocuments("growth", passages, controller.signal), /cancelled/);
+    await assert.rejects(rerankPassages("growth", passages, controller.signal), /cancelled/);
   });
 
   it("makes no requests when reranking is disabled or misconfigured", async () => {
     let calls = 0;
     globalThis.fetch = async () => { calls++; throw new Error("unexpected fetch"); };
-    delete process.env.AGENT_DOCUMENT_RERANK_MODEL;
+    delete process.env.AGENT_RERANK_MODEL;
     assert.equal(rerankCandidateCount(5), 5);
-    assert.equal((await rerankDocuments("growth", passages)).warning, undefined);
-    process.env.AGENT_DOCUMENT_RERANK_MODEL = "nvidia:../../bogus";
-    assert.ok((await rerankDocuments("growth", passages)).warning);
+    assert.equal((await rerankPassages("growth", passages)).warning, undefined);
+    process.env.AGENT_RERANK_MODEL = "nvidia:../../bogus";
+    assert.ok((await rerankPassages("growth", passages)).warning);
     assert.equal(calls, 0);
   });
 });

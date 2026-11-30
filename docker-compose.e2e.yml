@@ -33,6 +33,10 @@ services:
 
   agent-mcp:
     environment:
+      AGENT_EMBED_MODEL: ""
+      AGENT_IMAGE_EMBED_MODEL: ""
+      AGENT_RERANK_MODEL: ""
+      AGENT_VISION_MODEL: ""
       WORKSPACE_ORIGIN: ${WEB_URL:-https://localhost:3000}
       WORKSPACE_PUBLIC_URL: ${API_URL:-https://localhost:8000}
 
@@ -58,6 +62,8 @@ services:
       DEFAULT_MODEL: ollama:stub
       OLLAMA_BASE_URL: http://stub-model:11434/api
       AGENT_EMBED_MODEL: ""
+      AGENT_IMAGE_EMBED_MODEL: ""
+      AGENT_RERANK_MODEL: ""
     depends_on:
       stub-model:
         condition: service_healthy

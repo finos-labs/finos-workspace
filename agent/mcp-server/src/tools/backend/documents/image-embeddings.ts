@@ -1,20 +1,18 @@
 import { z } from "zod";
 import type { VisualPage } from "./pdf-visuals.ts";
 
+import { imageEmbeddingModelId } from "../../../../../src/lib/retrieval-models.ts";
+export { imageEmbeddingModelId } from "../../../../../src/lib/retrieval-models.ts";
 const responseSchema = z.object({
   data: z.tuple([z.object({ embedding: z.array(z.number()).nonempty().refine(vector => vector.some(value => value !== 0)) })]),
 });
 
-export function imageEmbeddingModelId(): string {
-  return process.env.AGENT_DOCUMENT_IMAGE_EMBED_MODEL?.trim() ?? "";
-}
-
 export function imageEmbeddingProblem(): string | undefined {
   const model = imageEmbeddingModelId();
   if (!model.startsWith("nvidia:") || !model.slice("nvidia:".length).trim()) {
-    return "AGENT_DOCUMENT_IMAGE_EMBED_MODEL requires an image-capable embedding model written nvidia:<model>.";
+    return "AGENT_IMAGE_EMBED_MODEL requires an image-capable embedding model written nvidia:<model>.";
   }
-  if (!process.env.NVIDIA_API_KEY) return "The configured document image embedding model requires NVIDIA_API_KEY.";
+  if (!process.env.NVIDIA_API_KEY) return "The configured image embedding model requires NVIDIA_API_KEY.";
 }
 
 async function embedInput(input: string, image: boolean, signal?: AbortSignal): Promise<number[]> {
@@ -37,10 +35,10 @@ async function embedInput(input: string, image: boolean, signal?: AbortSignal): 
   });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`The document image embedding provider returned HTTP ${response.status}.`);
+    throw new Error(`The image embedding provider returned HTTP ${response.status}.`);
   }
   const parsed = responseSchema.safeParse(await response.json());
-  if (!parsed.success) throw new Error("The document image embedding provider returned an invalid vector.");
+  if (!parsed.success) throw new Error("The image embedding provider returned an invalid vector.");
   return parsed.data.data[0].embedding;
 }
 

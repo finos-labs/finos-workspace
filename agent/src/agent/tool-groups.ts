@@ -77,8 +77,8 @@ function describeDocumentGroup(tools: readonly string[]): { summary: string; not
     notes.push(`- Answer filename questions from visible attachment metadata. For the complete inventory, ${list} returns names, IDs and formats before any file contents are fetched.`);
   }
   if (search) {
-    actions.push("search a loaded PDF/DOCX/TXT/MD/HTML by question, with pages");
-    notes.push(`- ${search} searches by question. Pass a file widget's uuid in doc_ids and use get_widget_data on first access. Search uploads and indexed files directly on follow-ups. Every passage it returns is tagged with its page when the source is a PDF. Cite that page. For charts and figures, include the caption, units and relevant context. A page-image match locates a figure. Report values only from its retrieved text or visual transcription. Distinguish printed values from visual estimates and disclose extraction gaps that affect the answer.`);
+    actions.push("search loaded files, artifacts and indexed images by question");
+    notes.push(`- ${search} searches by question. On follow-ups, call it immediately with the existing source ID in doc_ids. Use get_widget_data for a new source or when the index reports a missing or stale ID, then retry the search once with the returned source ID. Every passage it returns is tagged with its page when the source is a PDF. Cite that page. For charts and figures, include the caption, units and relevant context. A page-image match locates a figure. Report values only from its retrieved text or visual transcription. Distinguish printed values from visual estimates and disclose extraction gaps that affect the answer.`);
   }
   return {
     summary: actions.join(", or "),
@@ -102,7 +102,7 @@ function describeWebGroup(tools: readonly string[]): { summary: string; notes: s
   }
   if (inspect) {
     if (!fetch) actions.push("inspect a page already held in this chat");
-    notes.push(`${inspect} uses an existing page_id to read specific text, links, tables, embedded JSON or source.`);
+    notes.push(`${inspect} uses an existing page_id. Use search for passages about a question, find for a literal phrase, visual for image content or inline figures and captions, or read specific text, links, tables, embedded JSON or source.`);
   }
   return { summary: actions.join(", or "), notes: `- ${notes.join(" ")} Cite what you use.` };
 }
@@ -199,7 +199,7 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
   },
   {
     id: "documents",
-    summary: "search a loaded PDF/DOCX/TXT/MD/HTML by question, with pages",
+    summary: "search loaded files, artifacts and indexed images by question",
     notes: "",
     describe: describeDocumentGroup,
     names: ["query_documents", "list_documents"],

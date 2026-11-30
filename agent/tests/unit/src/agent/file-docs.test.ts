@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { expect } from "expect";
-import { extractFileTierDocs } from "../../../../src/agent/file-docs.ts";
+import { DOCUMENT_FORMATS } from "../../../../src/protocol/document-formats.ts";
+import { widgetDocuments } from "../../../../src/agent/file-docs.ts";
 import { buildDocumentsDecoration } from "../../../../src/agent/documents.ts";
 import type { ToolMessage, Widget } from "../../../../src/protocol/types.ts";
 
@@ -21,7 +22,9 @@ const loaded = (uuids: string[], items: Record<string, unknown>[]): ToolMessage 
   data: items.map((item) => ({ items: [item] })),
 });
 
-describe("extractFileTierDocs", () => {
+const extractFileTierDocs = (message: ToolMessage, widgets: Widget[]) => [...widgetDocuments(message, widgets, new Set(DOCUMENT_FORMATS)).values()];
+
+describe("widgetDocuments", () => {
   it("passes a file on by its link, and fetches nothing", async () => {
     const realFetch = globalThis.fetch;
     let fetched = 0;
@@ -66,9 +69,9 @@ describe("extractFileTierDocs", () => {
     expect(huge).toEqual([]);
   });
 
-  it("leaves out what is not a file widget, and formats the document search does not read", async () => {
+  it("includes documents from dashboard widgets and leaves tabular inputs to SQL", async () => {
     const notFile: Widget = { ...widget("w1", "Table", "pdf"), widget_id: "prices" };
-    expect(await extractFileTierDocs(loaded(["w1"], [{ url: "http://x/a.pdf", data_format: { data_type: "pdf" } }]), [notFile])).toEqual([]);
+    expect(await extractFileTierDocs(loaded(["w1"], [{ url: "http://x/a.pdf", data_format: { data_type: "pdf" } }]), [notFile])).toEqual([{ id: "w1", name: "Table", format: "pdf", url: "http://x/a.pdf" }]);
     expect(await extractFileTierDocs(loaded(["w1"], [{ url: "http://x/a.csv", data_format: { data_type: "csv" } }]), [widget("w1", "T", "csv")])).toEqual([]);
   });
 });

@@ -28,7 +28,7 @@ Built on Node + Hono + the Vercel AI SDK + the Model Context Protocol. Node runs
 - [Node.js](https://nodejs.org) 26, with the npm it ships
 - The FINOS Workspace — needed to use the agent from its UI (the repository's `docker-compose.yml` runs both)
 - At least one LLM provider key: `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, or `NVIDIA_API_KEY` — or a local [Ollama](https://ollama.com) endpoint via `OLLAMA_BASE_URL`
-- Optional, for some of the MCP server's tools: `AGENT_EMBED_MODEL` as `<provider>:<model>` with that provider's key (document search). Web search uses DuckDuckGo and needs no key
+- Optional shared search models: `AGENT_EMBED_MODEL` (text), `AGENT_IMAGE_EMBED_MODEL` (pixels), `AGENT_VISION_MODEL` (transcription) and `AGENT_RERANK_MODEL` (candidate relevance). Each takes a `<provider>:<model>` ID. [Configure search and vision models](../docs/features/agent/enable-document-search.mdx)
 
 ### Run it
 
@@ -135,10 +135,10 @@ Stateless / heavy / cold-start capabilities, exposed over Streamable HTTP MCP. N
 
 | Tool | Backend | Notes |
 |---|---|---|
-| `web_search` | DuckDuckGo (HTML endpoint, no key) | The capability **SEARCH_WEB** (see "The web tools", below). Returns text + web citations via `$agent_kind`. DuckDuckGo can answer a burst of queries with a human-check page; the tool then says so and the model can retry later |
+| `web_search` | DuckDuckGo (HTML endpoint, no key) | The capability **SEARCH_WEB** (see "The web tools", below). Ranks result titles and snippets when configured, then returns the requested number of results with web citations via `$agent_kind`. DuckDuckGo can answer a burst of queries with a human-check page; the tool then says so and the model can retry later |
 | `fetch_webpage` | `fetchClientUrl` + a DOM in a child process | The capability **FETCH_FROM_WEB**. Fetches a page and holds it for the chat; returns an **overview** (title, description, outline, what it contains, embedded JSON, the first 3,000 characters of its text) and a `page_id`, never the whole page |
-| `inspect_webpage` | the held page, read in a child process | Part of **FETCH_FROM_WEB**. Reads a held page by `page_id`, a bounded amount per call: `text` (readable text as markdown, from an offset), `find` (a literal phrase, with its offset and the text around it), `select` (elements by CSS selector), `links`, `tables` (returned as tables the agent loads for SQL), `data` (JSON the page embeds: JSON-LD, `__NEXT_DATA__`; by path), `raw` (the HTML source, from an offset or around a phrase) |
-| `query_documents` | Embeddings from `AGENT_EMBED_MODEL` + in-memory/Redis store | RAG search over uploaded docs (PDF per page, DOCX, TXT/MD/HTML); the files come by signed link or as bytes; each hit is tagged with its page and the tool reports every page with its score; gated by `AGENT_EMBED_MODEL` and its provider's key |
+| `inspect_webpage` | the held page, read in a child process | Part of **FETCH_FROM_WEB**. Reads a held page by `page_id`, a bounded amount per call: `text` (readable text as markdown, from an offset), `find` (a literal phrase and its offset), `search` (ranked passages and their offsets), `visual` (OCR, chart context and pixel matches for inline figures or images fetched by URL), `select` (elements by CSS selector), `links`, `tables` (returned as tables the agent loads for SQL), `data` (JSON the page embeds: JSON-LD, `__NEXT_DATA__`; by path), `raw` (the HTML source, from an offset or around a phrase) |
+| `query_documents` | Shared search models and a Redis or in-memory index | Searches text, visual transcriptions and image vectors across uploads and file-backed widget or artifact data. Returns relevant passages with PDF page or file citations. A usable encoder, vision model or reranker enables search |
 | `list_documents` | same store | Inventory of attached and indexed documents in the conversation |
 
 ### Repo layout
@@ -280,7 +280,7 @@ Helpers in [`mcp-server/src/lib/typed.ts`](./mcp-server/src/lib/typed.ts): `text
 
 ### Decoration (`x-agent-*`)
 
-Some agent-side data has to ride along with an MCP call without the LLM seeing it. The document-RAG tools (`query_documents` / `list_documents`) use it:
+Some agent-side data has to ride along with an MCP call without the LLM seeing it. The agent signs requests for model-assisted web search with a query-bound `x-agent-search-sig` and sends an opaque `x-agent-search-scope` to tools that advertise this support. The file search tools (`query_documents` / `list_documents`) use the following fields:
 
 - `x-agent-conversation-id` — the FINOS Workspace's `X-Trace-Id`; keys the per-chat document store
 - `x-agent-documents` — document IDs, names and formats for listing. A search also gets the signed link or inline content for each document awaiting indexing
@@ -508,7 +508,10 @@ COMPANION_TOOLS_ENABLED # "true" registers the 18 Path-B workspace bridge tools 
 AGENT_FETCH_ANY_URL      # "true" lets fetch_webpage fetch any address; by default only one the agent signed (see Hardening)
 AGENT_INGEST_CHUNKS_PER_HOUR  # Chunks one user may have embedded in an hour (default 20000)
 REDIS_URL               # Optional — persists the document-RAG store across restarts (in-memory if unset)
-AGENT_EMBED_MODEL        # Required for query_documents, no default: <provider>:<model> (openai, openrouter, nvidia or ollama), plus that provider's key
+AGENT_EMBED_MODEL        # Text encoder for files, widgets, conversation recall and web searches
+AGENT_IMAGE_EMBED_MODEL  # Image encoder and optional shared text encoder (NVIDIA)
+AGENT_VISION_MODEL       # OCR and interpretation of images and figures
+AGENT_RERANK_MODEL       # Relevance scores for candidate text (NVIDIA)
 MCP_PUBLIC_BASE_URL     # Optional — public base URL advertised to the bridge
 MCP_BRIDGE_COMMAND_TIMEOUT_MS  # Optional — Path B bridge command timeout (ms)
 MCP_PORT                # MCP server port (default 8787)
@@ -556,8 +559,9 @@ With the default `AGENT_AUTH=workspace` the agent needs `WORKSPACE_API_URL`, `WO
 **A user is told a limit is reached, or that their role does not allow a model.**
 Both come from the FINOS Workspace, not from the agent: the daily limits and the models are what the user's roles grant (a role's limits and Copilot access), and the tools are what the roles grant together with the servers of the user's backends and the servers the user added, less the web tools none of their roles allows (see "The web tools"). The agent only enforces them, and says so in the chat in the API's own words.
 
-**Which embedding model does document RAG use?**
-The MCP server lists document metadata without an embedding model. Its `query_documents` tool embeds your uploaded docs with the model you name in `AGENT_EMBED_MODEL` to build the per-conversation vector store. Embeddings are a separate model call from chat, so the variable names its own model, written `<provider>:<model>` like `DEFAULT_MODEL`, and needs that provider's key. The providers that embed are `openai`, `openrouter`, `nvidia` and `ollama` (Groq has no embeddings API). It does not have to be the provider of your chat model. When the embedding configuration is missing, the server logs the reason and leaves search disabled. NVIDIA models are called as the retrieval models they are, with the stored text as `passage` and the question as `query`.
+**Which models does search use?**
+
+`AGENT_EMBED_MODEL` encodes text for file search, widget discovery, conversation recall, web results and held-page passage search. `AGENT_IMAGE_EMBED_MODEL` encodes pictures and supplies the text encoder when no separate text model is configured. File search compares each query in the vector space of its respective encoder. `AGENT_VISION_MODEL` transcribes image evidence, including captions, chart values and units. `AGENT_RERANK_MODEL` scores candidate text at query time. Exact widget IDs, numbered conversation entries, SQL queries and literal page finds retain their existing lookup behavior. [Configure search and vision models](../docs/features/agent/enable-document-search.mdx)
 
 **"No AI providers configured" on startup.**
 Set at least one of `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, or `NVIDIA_API_KEY`, or point `OLLAMA_BASE_URL` at a running Ollama.

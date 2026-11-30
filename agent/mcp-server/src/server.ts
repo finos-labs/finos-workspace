@@ -6,7 +6,7 @@ import { renderMetrics } from "../../src/lib/metrics.ts";
 import { configureFetchPolicy } from "../../src/lib/safe-fetch.ts";
 import { createMcpApp } from "./app.ts";
 import { scopeSecretProblem } from "./lib/scope-check.ts";
-import { embeddingProblem } from "./tools/backend/documents/retrieve.ts";
+import { documentSearchAvailable } from "./tools/backend/documents/query-documents.ts";
 
 const logger = getLogger(["mcp", "server"]);
 
@@ -43,10 +43,9 @@ if (workspacePublicUrl) {
 }
 
 
-const embedProblem = embeddingProblem();
-const docRagEnabled = embedProblem === null;
+const docRagEnabled = documentSearchAvailable();
 if (!docRagEnabled) {
-  logger.warn(`${embedProblem} query_documents disabled (embeddings unavailable)`);
+  logger.warn("query_documents disabled. Configure a retrieval or vision model and its provider credentials.");
 }
 
 const companionToolsEnabled = process.env.COMPANION_TOOLS_ENABLED === "true";

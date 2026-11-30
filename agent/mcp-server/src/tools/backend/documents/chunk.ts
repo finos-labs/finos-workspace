@@ -8,6 +8,7 @@ export interface DocChunk {
   docId: string;
   index: number;
   page?: number;
+  figure?: number;
   text: string;
   tokens: number;
   kind?: "visual";
@@ -143,6 +144,7 @@ export function chunkDocument(
   const all: DocChunk[] = [];
   for (const p of pages) {
     const pageChunks = chunkOnePage(p.text, p.page, docId, startIndex + all.length, opts);
+    if (p.figure !== undefined) for (const chunk of pageChunks) chunk.figure = p.figure;
     all.push(...pageChunks);
   }
   return all;

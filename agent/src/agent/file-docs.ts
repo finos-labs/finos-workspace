@@ -2,9 +2,11 @@ import type {
   Message,
   ToolMessage,
   UploadedDocument,
-  UploadedDocumentFormat,
   Widget,
 } from "../protocol/types.ts";
+import { documentSearchOutcome } from "../mcp/results.ts";
+import { createHash } from "node:crypto";
+import { documentFormat, itemDocumentFormat } from "../protocol/document-formats.ts";
 import { asWidgetDataMessage, isWidgetDataMcpResult } from "./workspace-widget-data.ts";
 import { currentTurnStart } from "./history.ts";
 import { MAX_DOC_BYTES } from "./documents.ts";
@@ -33,86 +35,105 @@ export function attachmentMetadata(primary: Widget[], loaded: Iterable<UploadedD
   return [...files.values()];
 }
 
-function detectFormat(
-  dataType: string | undefined,
-  url: string | undefined,
-): UploadedDocumentFormat | null {
-  const dt = dataType?.toLowerCase();
-  if (dt === "pdf") return "pdf";
-  if (dt === "docx") return "docx";
-  if (dt === "txt") return "txt";
-  if (dt === "md" || dt === "markdown") return "md";
-  if (dt === "html" || dt === "htm") return "html";
-  if (url) {
-    let lower = url.toLowerCase();
-    try {
-      lower = new URL(url).pathname.toLowerCase();
-    } catch {
-    }
-    if (lower.endsWith(".pdf")) return "pdf";
-    if (lower.endsWith(".docx")) return "docx";
-    if (lower.endsWith(".txt")) return "txt";
-    if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "md";
-    if (lower.endsWith(".html") || lower.endsWith(".htm")) return "html";
-  }
-  return null;
+export function widgetDocumentSource(widgetUuid: string, inputArgs: Record<string, unknown>): string {
+  const args = Object.entries(inputArgs)
+    .filter(([, value]) => value != null && value !== "")
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (!args.length) return widgetUuid;
+  return `${widgetUuid}::data:${createHash("sha256").update(JSON.stringify(args)).digest("hex")}`;
 }
 
-export function extractFileTierDocs(
+export type WidgetDataItem = ToolMessage["data"][number]["items"][number];
+
+function widgetTextFormat(widget: Widget, item: WidgetDataItem) {
+  if (item.data_format?.data_type !== "object") return undefined;
+  const parsed = item.data_format.parse_as;
+  if (parsed !== "text" && parsed !== "html") return undefined;
+  if (parsed === "html" || widget.widget_type === "html") return "html";
+  if (widget.widget_type === "markdown") return "md";
+  if (widget.origin !== "Workspace" || !widget.widget_id.startsWith("chat-artifact:")) return undefined;
+  if (widget.widget_type === "text") return "md";
+  if (widget.widget_type === "plugin") return "txt";
+  return undefined;
+}
+
+export function widgetDocuments(
   toolMsg: ToolMessage,
   allWidgets: Widget[],
-): UploadedDocument[] {
-  const queries =
-    (toolMsg.input_arguments?.data_sources as Array<{ widget_uuid: string }>) ??
-    [];
-  if (!toolMsg.data || toolMsg.data.length === 0) return [];
-
-  const out: UploadedDocument[] = [];
-  for (let i = 0; i < toolMsg.data.length; i++) {
-    const uuid = queries[i]?.widget_uuid;
-    if (!uuid) continue;
-    const widget = allWidgets.find((w) => w.uuid === uuid);
+  formats: ReadonlySet<string>,
+): Map<WidgetDataItem, UploadedDocument> {
+  const documents = new Map<WidgetDataItem, UploadedDocument>();
+  const queries = toolMsg.input_arguments?.data_sources;
+  if (!Array.isArray(queries)) return documents;
+  for (const [index, entry] of (toolMsg.data ?? []).entries()) {
+    const query = queries[index];
+    const widget = allWidgets.find((w) => (w.uuid ?? w.widget_id) === query?.widget_uuid);
     if (!widget) continue;
-    if (!widget.widget_id.startsWith("file-")) continue;
-
-    for (const rawItem of toolMsg.data[i].items ?? []) {
-      const item = rawItem as Record<string, unknown>;
-      const dataFormat = item.data_format as Record<string, string> | undefined;
-      const url = typeof item.url === "string" ? item.url : undefined;
-      const format = detectFormat(dataFormat?.data_type, url);
-      if (!format) continue;
-
+    const uuid = widget.uuid ?? widget.widget_id;
+    const inputArgs = Object.fromEntries(widget.params.map((param) => [param.name, param.current_value ?? param.default_value]));
+    const source = widgetDocumentSource(uuid, { ...inputArgs, ...query.input_args });
+    const items = entry.items ?? [];
+    for (const [i, item] of items.entries()) {
+      const dt = item.data_format?.data_type;
+      const textFormat = widgetTextFormat(widget, item);
+      const format = textFormat ?? itemDocumentFormat(dt, item.url) ??
+        (widget.widget_id.startsWith("file-") ? documentFormat(fileWidgetExtension(widget)) : undefined);
+      if (!format || !formats.has(format)) continue;
+      const id = items.length > 1 ? `${source}::item:${i + 1}` : source;
+      const name = items.length > 1 ? `${widget.name} (${i + 1})` : widget.name;
       if (typeof item.content === "string" && item.content) {
-        const bytes = Buffer.byteLength(item.content, "base64");
+        const bytes = Buffer.byteLength(item.content, textFormat ? "utf8" : "base64");
         if (bytes > MAX_DOC_BYTES) {
-          logger.warn(`File-tier doc ${widget.uuid} oversize — skipping`, { bytes });
+          logger.warn("Widget source exceeds file size limit", { widgetUuid: uuid, bytes });
           continue;
         }
-        out.push({ id: widget.uuid!, name: widget.name, format, content_b64: item.content });
-        logger.debug("File-tier doc captured", { widgetUuid: widget.uuid, format, bytes });
-      } else if (url) {
-        out.push({ id: widget.uuid!, name: widget.name, format, url });
-        logger.debug("File-tier doc referenced", { widgetUuid: widget.uuid, format });
+        const content_b64 = textFormat ? Buffer.from(item.content).toString("base64") : item.content;
+        documents.set(item, { id, name, format, content_b64 });
+      } else if (item.url) {
+        documents.set(item, { id, name, format, url: item.url });
       }
     }
   }
-  return out;
+  return documents;
+}
+
+export function documentSearchHistory(messages: Message[]) {
+  const indexed = new Set<string>();
+  const failures = new Map<string, number>();
+  let retryIds = new Set<string>();
+  for (const message of messages) {
+    if (message.role === "human") failures.clear();
+    if (message.role !== "tool" || message.function !== "execute_agent_tool") continue;
+    const name = message.input_arguments.tool_name;
+    if (typeof name !== "string" || (name !== "query_documents" && !name.endsWith("_query_documents"))) continue;
+    const outcome = documentSearchOutcome(message);
+    for (const id of outcome.failed) {
+      indexed.delete(id);
+      failures.set(id, (failures.get(id) ?? 0) + 1);
+    }
+    for (const id of outcome.indexed) {
+      indexed.add(id);
+      failures.delete(id);
+    }
+    if (message === messages.at(-1)) retryIds = outcome.failed;
+  }
+  return { indexed, failures, retryIds };
 }
 
 export function restoreFileDocuments(
   messages: Message[],
   allWidgets: Widget[],
   pending: Map<string, UploadedDocument>,
+  formats: ReadonlySet<string>,
 ): void {
-  const fileWidgets = allWidgets.filter((widget) => widget.widget_id.startsWith("file-"));
-  if (!fileWidgets.length) return;
+  if (!allWidgets.length) return;
   const start = currentTurnStart(messages);
   for (let i = messages.length - 2; i >= start; i--) {
     const message = messages[i];
     if (message.role !== "tool") continue;
-    const result = isWidgetDataMcpResult(message) ? asWidgetDataMessage(message, fileWidgets) : message;
+    const result = isWidgetDataMcpResult(message) ? asWidgetDataMessage(message, allWidgets) : message;
     if (result?.function !== "get_widget_data") continue;
-    for (const doc of extractFileTierDocs(result, fileWidgets)) {
+    for (const doc of widgetDocuments(result, allWidgets, formats).values()) {
       if (!pending.has(doc.id)) pending.set(doc.id, doc);
     }
   }

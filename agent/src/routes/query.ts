@@ -1,3 +1,4 @@
+import { DOCUMENT_FORMATS } from "../protocol/document-formats.ts";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AgentTool, QueryRequest, SSEEvent, WorkspaceState } from "../protocol/types.ts";
@@ -183,7 +184,7 @@ export const QueryRequestSchema = z.object({
       z.object({
         id: z.string().max(200).describe("The id of the document."),
         name: z.string().max(500).describe("The file name."),
-        format: z.enum(["pdf", "docx", "txt", "md", "html"]).describe("The format of the file."),
+        format: z.enum([...DOCUMENT_FORMATS, "jpg"]).transform((format) => format === "jpg" ? "jpeg" : format).describe("The format of the file."),
         content_b64: z.string().max(35_000_000).optional().describe("The content of the file, in base64. A document has this or url."),
         url: z.string().max(4_000).optional().describe("The link of the file. A document has this or content_b64."),
       }).refine((d) => !!d.content_b64 || !!d.url, {

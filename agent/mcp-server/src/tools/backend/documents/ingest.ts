@@ -1,7 +1,8 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IsolationError, runInChild } from "../../../../../src/lib/isolate.ts";
+import { visionModelId } from "./vision.ts";
 import { getLogger } from "../../../lib/logger.ts";
 import type { DocChunk } from "./chunk.ts";
 import { modelProfile, type DocumentCheckpoint, type PageEmbedding, type SavedVisualPage } from "./document-index.ts";
@@ -29,17 +30,14 @@ interface IngestResult {
 
 type BeforeVision = (pages: number, indexEntries: number) => void;
 
-function visionModelId(): string {
-  return process.env.AGENT_DOCUMENT_VISION_MODEL?.trim() ?? "";
-}
-
-export function documentVisionProfile(): string {
-  return "pdf-visual-v2:" + modelProfile(visionModelId());
+export function documentVisionProfile(format = "pdf"): string {
+  const prefix = format === "pdf" ? "pdf-visual-v2:" : format + "-figures-v1:";
+  return prefix + modelProfile(visionModelId());
 }
 
 export function documentExtractionProfile(format: string): string {
-  if (format !== "pdf") return "native-v1";
-  const visualProfile = documentVisionProfile();
+  if (format === "txt") return "native-v1";
+  const visualProfile = documentVisionProfile(format);
   return imageEmbeddingModelId() ? visualProfile + ":" + modelProfile(imageEmbeddingModelId()) : visualProfile;
 }
 
@@ -63,33 +61,33 @@ interface PageIssue {
 }
 
 async function* renderVisualBatches(
-  base64: string,
+  input: IngestChildInput,
   pending: VisualCandidate[],
   signal?: AbortSignal,
 ): AsyncGenerator<RenderBatchOutput> {
   signal?.throwIfAborted();
-  const dir = await mkdtemp(join(tmpdir(), "workspace-pdf-"));
-  try {
-    const filePath = join(dir, "source.pdf");
-    await writeFile(filePath, base64, { encoding: "base64", mode: 0o600, signal });
-    const batchSize = 2;
-    for (let i = 0; i < pending.length; i += batchSize) {
-      signal?.throwIfAborted();
-      const renderPages = pending.slice(i, i + batchSize);
-      let batch: RenderBatchOutput;
-      try {
-        batch = await runInChild<RenderBatchInput, RenderBatchOutput>(
-          CHILD, { filePath, renderPages }, { timeoutMs: INGEST_TIMEOUT_MS, label: "document render", logger },
-        );
-      } catch (error) {
-        if (error instanceof IsolationError && error.kind === "busy") throw error;
-        batch = { visualPages: [], failedVisualPages: renderPages.map(p => p.page) };
-      }
-      signal?.throwIfAborted();
-      yield batch;
+  if (!input.assetDir) throw new Error("Missing visual asset directory.");
+  const filePath = input.format === "pdf" ? join(input.assetDir, "source.pdf") : undefined;
+  if (filePath) await writeFile(filePath, input.base64, { encoding: "base64", mode: 0o600, signal });
+  const batchSize = input.format === "pdf" ? 2 : 1;
+  for (let i = 0; i < pending.length; i += batchSize) {
+    signal?.throwIfAborted();
+    const renderPages = pending.slice(i, i + batchSize);
+    const figure = renderPages[0];
+    let batch: RenderBatchOutput;
+    try {
+      if (renderPages.length === 1 && figure.sourceKey && /^[a-f0-9]{64}$/.test(figure.sourceKey) && (figure.sourceType === "image/png" || figure.sourceType === "image/jpeg")) {
+        const imageBase64 = await readFile(join(input.assetDir, figure.sourceKey), { encoding: "base64", signal });
+        batch = { visualPages: [{ ...figure, imageBase64, mediaType: figure.sourceType }], failedVisualPages: [] };
+      } else batch = await runInChild<RenderBatchInput, RenderBatchOutput>(
+        CHILD, { filePath, assetDir: input.assetDir, renderPages }, { timeoutMs: INGEST_TIMEOUT_MS, label: "document render", logger },
+      );
+    } catch (error) {
+      if (error instanceof IsolationError && error.kind === "busy") throw error;
+      batch = { visualPages: [], failedVisualPages: renderPages.map(p => p.page) };
     }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
+    signal?.throwIfAborted();
+    yield batch;
   }
 }
 
@@ -105,15 +103,17 @@ async function extractVisualEvidence(
 ): Promise<void> {
   const candidates = native.visualCandidates ?? [];
   if (!candidates.length) return;
+  const locations = input.format === "pdf" ? "PDF pages" : "figures";
   const imageModel = imageEmbeddingModelId();
+  if (imageModel && candidates.length > MAX_CHUNKS_PER_DOC) throw new Error(`The image index exceeds ${MAX_CHUNKS_PER_DOC} vectors.`);
   if (!modelId && !imageModel) {
-    warnings.push(`Visual extraction is disabled. PDF pages ${pageRanges(candidates.map(p => p.page))} contain graphics or scans. Set AGENT_DOCUMENT_VISION_MODEL for transcription or AGENT_DOCUMENT_IMAGE_EMBED_MODEL for direct image search.`);
+    warnings.push(`Visual extraction is disabled. ${locations} ${pageRanges(candidates.map(p => p.page))} contain graphics or scans. Set AGENT_VISION_MODEL for transcription or AGENT_IMAGE_EMBED_MODEL for direct image search.`);
     return;
   }
 
   const saved = modelId ? await checkpoint?.getPages() ?? new Map<number, SavedVisualPage>() : new Map<number, SavedVisualPage>();
   const imageProfile = modelProfile(imageModel);
-  const pageProfile = "jpeg-v2:" + imageProfile;
+  const pageProfile = (input.format === "pdf" ? "jpeg-v2:" : input.format + "-figures-v1:") + imageProfile;
   const images = (imageModel ? await checkpoint?.getPageEmbeddings?.(candidates.map(p => p.page), pageProfile) : undefined) ?? new Map<number, number[]>();
   const issues: PageIssue = { failed: [], incomplete: [], retryLimited: [] };
   const renderFailures: number[] = [];
@@ -125,19 +125,19 @@ async function extractVisualEvidence(
     warnings.push(imageProblem);
     result.retryable = true;
   }
-  let readBatch: ReturnType<typeof import("./vision.ts").createVisualReader> | undefined;
+  let readBatch: Awaited<ReturnType<typeof import("./vision.ts").createVisualReader>> | undefined;
   if (modelId && candidates.some(p => !saved.has(p.page))) {
     const { createVisualReader } = await import("./vision.ts");
     try {
-      readBatch = createVisualReader(modelId);
+      readBatch = await createVisualReader(modelId);
     } catch {
-      warnings.push("The configured PDF vision model is unavailable. Check AGENT_DOCUMENT_VISION_MODEL and its provider credentials.");
+      warnings.push("The configured vision model is unavailable. Check AGENT_VISION_MODEL and its provider credentials.");
       result.retryable = true;
     }
   }
   const pending = candidates.filter(({ page }) => (readBatch && !saved.has(page)) || (imageModel && !imageProblem && !images.has(page)));
   if (pending.length) {
-    for await (const batch of renderVisualBatches(input.base64, pending, signal)) {
+    for await (const batch of renderVisualBatches(input, pending, signal)) {
       renderFailures.push(...batch.failedVisualPages);
       if (imageModel && !imageProblem) {
         const missing = batch.visualPages.filter(p => !images.has(p.page));
@@ -170,14 +170,14 @@ async function extractVisualEvidence(
     });
   }
   if (imageFailures.length) {
-    warnings.push(`The image embedding provider could not index PDF pages ${pageRanges(imageFailures)}.`);
+    warnings.push(`The image embedding provider could not index ${locations} ${pageRanges(imageFailures)}.`);
     result.retryable = true;
   }
 
-  if (renderFailures.length) warnings.push(`The server could not render PDF pages ${pageRanges(renderFailures)}.`);
-  if (issues.failed.length) warnings.push(`The vision provider could not read PDF pages ${pageRanges(issues.failed)}.`);
-  if (issues.incomplete.length) warnings.push(`Visual evidence reached its output limit on PDF pages ${pageRanges(issues.incomplete)}.`);
-  if (issues.retryLimited.length) warnings.push(`The document processing allowance prevented a retry on PDF pages ${pageRanges(issues.retryLimited)}.`);
+  if (renderFailures.length) warnings.push(`The server could not render ${locations} ${pageRanges(renderFailures)}.`);
+  if (issues.failed.length) warnings.push(`The vision provider could not read ${locations} ${pageRanges(issues.failed)}.`);
+  if (issues.incomplete.length) warnings.push(`Visual evidence reached its output limit on ${locations} ${pageRanges(issues.incomplete)}.`);
+  if (issues.retryLimited.length) warnings.push(`The document processing allowance prevented a retry on ${locations} ${pageRanges(issues.retryLimited)}.`);
   if (renderFailures.length || issues.failed.length || issues.incomplete.length || issues.retryLimited.length) result.retryable = true;
 
   const evidence: ExtractedPage[] = [];
@@ -188,10 +188,10 @@ async function extractVisualEvidence(
     if (outcome?.text) {
       result.totalChars += outcome.text.length;
       if (result.totalChars > MAX_EXTRACTED_CHARS) throw new Error(`The extracted text exceeds ${MAX_EXTRACTED_CHARS} characters.`);
-      evidence.push({ page, text: outcome.text });
+      evidence.push({ ...(input.format === "pdf" ? { page } : { figure: page }), text: outcome.text });
     }
   }
-  if (unreadable.length) warnings.push(`The vision model reported illegible content on PDF pages ${pageRanges(unreadable)}.`);
+  if (unreadable.length) warnings.push(`The vision model reported illegible content on ${locations} ${pageRanges(unreadable)}.`);
   if (evidence.length) {
     signal?.throwIfAborted();
     const extra = await runInChild<{ id: string; pages: ExtractedPage[]; startIndex: number }, DocChunk[]>(
@@ -203,7 +203,7 @@ async function extractVisualEvidence(
   }
 }
 
-export async function readAndChunkIsolated(
+async function readSource(
   input: IngestChildInput,
   beforeVision?: BeforeVision,
   checkpoint?: VisualProcessingCheckpoint,
@@ -230,11 +230,28 @@ export async function readAndChunkIsolated(
   const result: IngestResult = { chunks: parsed.chunks, totalChars: parsed.totalChars };
   const warnings: string[] = [];
   if (parsed.failedVisualPages?.length) {
-    warnings.push(`The server could not inspect PDF pages ${pageRanges(parsed.failedVisualPages)}.`);
+    const locations = input.format === "pdf" ? "PDF pages" : "figures";
+    warnings.push(`The server could not inspect ${locations} ${pageRanges(parsed.failedVisualPages)}.`);
     result.retryable = true;
   }
   await extractVisualEvidence(input, parsed, visionModelId(), result, warnings, beforeVision, checkpoint, signal);
-  if (!result.chunks.length && !result.pageEmbeddings?.length) throw new Error(`There is no readable text or visual evidence to search. ${warnings.join(" ")}`.trim());
+  if (!input.figuresOnly && !result.chunks.length && !result.pageEmbeddings?.length) throw new Error(`There is no readable text or visual evidence to search. ${warnings.join(" ")}`.trim());
   if (warnings.length) result.warnings = warnings;
   return result;
+}
+
+export async function readAndChunkIsolated(
+  input: IngestChildInput,
+  beforeVision?: BeforeVision,
+  checkpoint?: VisualProcessingCheckpoint,
+  signal?: AbortSignal,
+): Promise<IngestResult> {
+  signal?.throwIfAborted();
+  if (input.format === "txt" || (!visionModelId() && !imageEmbeddingModelId())) return readSource(input, beforeVision, checkpoint, signal);
+  const assetDir = await mkdtemp(join(tmpdir(), "workspace-visuals-"));
+  try {
+    return await readSource({ ...input, assetDir }, beforeVision, checkpoint, signal);
+  } finally {
+    await rm(assetDir, { recursive: true, force: true });
+  }
 }

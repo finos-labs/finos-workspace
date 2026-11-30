@@ -20,7 +20,7 @@ import { cacheWidgetItemsFromReboot, forgetRows, rememberRows } from "./row-cach
 import { formatWidgetDataLoadedStatuses } from "./tool-status.ts";
 import { mcpDisplayName } from "./mcp-display.ts";
 import { extractSkillContent } from "./tools/skills.ts";
-import { extractFileTierDocs } from "./file-docs.ts";
+import { widgetDocuments } from "./file-docs.ts";
 import { getLogger } from "../lib/logger.ts";
 import { clipForModel, MAX_INLINE_TEXT_CHARS, MAX_TOOL_RESULT_CHARS } from "./clip.ts";
 import { jsonPreview } from "./row-preview.ts";
@@ -504,6 +504,7 @@ export interface RoundTripContext {
   conversationId: string;
   pendingDocuments?: Map<string, UploadedDocument>;
   documentSearchTool?: string;
+  searchableFormats?: ReadonlySet<string>;
 }
 
 function resolveInputArgs(widget: Widget): Record<string, unknown> {
@@ -746,8 +747,8 @@ export async function injectWidgetData(
           `--- ${item.name} (uuid: ${item.uuid}) [FILE: ${item.documentFormat}] ---\n` +
           (ctx.documentSearchTool
             ? `This ${item.documentFormat.toUpperCase()} file is loaded for searching; its text is not shown to you here. ` +
-              `Read it with ${ctx.documentSearchTool}, passing the question and doc_ids ["${item.uuid}"] to search only this file. ` +
-              `Each result says which page it is on: give the page with what you took from it. ` +
+              `Read it with ${ctx.documentSearchTool}, passing the question and doc_ids ["${item.documentId ?? item.uuid}"] to search this source. ` +
+              (item.documentFormat === "pdf" ? "Each result says which page it is on: give the page with what you took from it. " : "") +
               `Search again with other words when a result does not answer the question.`
             : `This ${item.documentFormat.toUpperCase()} file cannot be read: document search is not available here. ` +
               `Tell the user so; do not guess what is in it.`),
@@ -890,9 +891,10 @@ export async function* injectFromReboot(
         };
       }
 
+      const documents = widgetDocuments(toolMsg, ctx.allWidgets, ctx.searchableFormats ?? new Set());
       let widgetItems: WidgetItem[];
       try {
-        widgetItems = await cacheWidgetItemsFromReboot(toolMsg, ctx.allWidgets, ctx.conversationId);
+        widgetItems = await cacheWidgetItemsFromReboot(toolMsg, ctx.allWidgets, ctx.conversationId, documents);
       } catch (error) {
         if (!(error instanceof WidgetFileReadError)) throw error;
         const sources = requestedDataSources(toolMsg).filter((source) => source.widget_uuid === error.widgetUuid);
@@ -900,19 +902,7 @@ export async function* injectFromReboot(
         yield reasoningStep(error.message, "WARNING");
         return { terminal: true, terminalMessage: error.message };
       }
-      let fileDocs: UploadedDocument[] = [];
-      if (ctx.pendingDocuments) {
-        fileDocs = extractFileTierDocs(toolMsg, ctx.allWidgets);
-        for (const doc of fileDocs) {
-          ctx.pendingDocuments.set(doc.id, doc);
-        }
-        if (fileDocs.length > 0) {
-          logger.debug("File-tier docs added to pendingDocuments", {
-            added: fileDocs.length,
-            total: ctx.pendingDocuments.size,
-          });
-        }
-      }
+      for (const doc of documents.values()) ctx.pendingDocuments?.set(doc.id, doc);
       if (widgetItems.length > 0) {
         const knownTables = new Set(ctx.tables.map((table) => table.tableName));
         const preparedTables = await injectWidgetData(widgetItems, ctx);
@@ -924,7 +914,7 @@ export async function* injectFromReboot(
         for (const status of statuses) {
           yield reasoningStep(status.message, status.eventType ?? "INFO", status.details, status.artifacts);
         }
-      } else if (toolMsg.function === "get_widget_data" && fileDocs.length === 0) {
+      } else if (toolMsg.function === "get_widget_data" && documents.size === 0) {
         const removedTables = await invalidateEmptyWidgetFetchTables(toolMsg, ctx);
         const payload = stringifyToolData(toolMsg.data, 4_000);
         const staleTableNote = removedTables.length > 0

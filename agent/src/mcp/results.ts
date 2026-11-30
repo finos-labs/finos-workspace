@@ -30,7 +30,7 @@ type AgentTypedItem =
   | { $agent_kind: "artifact"; artifact: CopilotArtifact }
   | { $agent_kind: "citation"; citation: WebCitationData | DocumentCitationData }
   | { $agent_kind: "sqlite_table"; name: string; rows: Record<string, unknown>[] }
-  | { $agent_kind: "error"; error: { code: string; message: string; retryable?: boolean } }
+  | { $agent_kind: "error"; error: { code: string; message: string; retryable?: boolean; documentId?: string } }
   | { $agent_kind: "model_context"; summary: string };
 
 const KIND_NAMES: Record<AgentTypedItem["$agent_kind"], true> = {
@@ -362,6 +362,36 @@ function visitResult(
       }
     }
   }
+}
+
+export function documentSearchOutcome(message: ToolMessage): { indexed: Set<string>; failed: Set<string> } {
+  const indexed = new Set<string>();
+  const failed = new Set<string>();
+  let callFailed = false;
+  visitResult(message, () => {}, (item) => {
+    if (item.$agent_kind === "citation" && item.citation?.type === "document" && typeof item.citation.id === "string") {
+      indexed.add(item.citation.id);
+    }
+    if (item.$agent_kind === "error" && item.error) {
+      if (typeof item.error.documentId === "string") failed.add(item.error.documentId);
+      else callFailed = true;
+    }
+  });
+  if (callFailed) {
+    const params = message.input_arguments?.parameters;
+    if (isRecord(params)) {
+      if (Array.isArray(params.doc_ids)) {
+        for (const id of params.doc_ids) if (typeof id === "string") failed.add(id);
+      }
+      if (Array.isArray(params["x-agent-documents"])) {
+        for (const doc of params["x-agent-documents"]) if (isRecord(doc) && typeof doc.id === "string") failed.add(doc.id);
+      }
+    }
+    if (!failed.size && Array.isArray(message.extra_state?.documents_shipped)) {
+      for (const id of message.extra_state.documents_shipped) if (typeof id === "string") failed.add(id);
+    }
+  }
+  return { indexed, failed };
 }
 
 export async function processMcpResult(

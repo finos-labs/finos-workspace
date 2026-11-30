@@ -182,7 +182,14 @@ describe("useFunctionCall", () => {
         input_args: {},
       };
       const [data] = await result.current.getWidgetData([source]);
-      expect(data).toMatchObject({ items: [{ content: "<p>Report</p>" }] });
+      expect(data).toMatchObject({
+        items: [
+          {
+            content: "<p>Report</p>",
+            data_format: { data_type: "object", parse_as: "html" },
+          },
+        ],
+      });
       mockGetCurrentChat.mockReturnValue({
         uuid: "chat-2",
         artifacts: [{ uuid: "old", type: "text", content: "Different chat" }],
@@ -197,6 +204,49 @@ describe("useFunctionCall", () => {
       expect(background).toMatchObject({ items: [{ content: "<p>Report</p>" }] });
       expect(mockGetChat).toHaveBeenLastCalledWith("chat-1");
       expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("retains a WebP widget response as image bytes", async () => {
+      mockGetAppWidget.mockReturnValue({
+        widgetId: "figure",
+        name: "Figure",
+        type: "html",
+        endpoint: "https://reference-backend.test/figure",
+      });
+      vi.mocked(fetch).mockResolvedValue(
+        new Response(new Uint8Array([0, 127, 255]), {
+          headers: { "content-type": "image/webp" },
+        }),
+      );
+      const { result } = renderUseFunctionCall();
+      const [source] = await result.current.getWidgetData([
+        { origin: "Reference Backend", id: "figure", input_args: {} },
+      ]);
+      expect(source).toMatchObject({
+        items: [{ content: "AH//", data_format: { data_type: "webp" } }],
+      });
+    });
+
+    it("loads a plugin image artifact from its own chat", async () => {
+      mockGetCurrentChat.mockReturnValue({
+        uuid: "chat-1",
+        artifacts: [
+          {
+            uuid: "figure",
+            type: "plugin",
+            data: { file: { name: "plot.gif", mime: "image/gif", base64: "R0lG" } },
+          },
+        ],
+      });
+      const { result } = renderUseFunctionCall();
+      const [source] = await result.current.getWidgetData([
+        { origin: "Workspace", id: "chat-artifact:chat-1:figure", input_args: {} },
+      ]);
+      expect(source).toMatchObject({
+        items: [
+          { content: "R0lG", data_format: { data_type: "gif", filename: "plot.gif" } },
+        ],
+      });
     });
 
     it("uses cached non-empty HTML string data", async () => {
@@ -419,6 +469,35 @@ describe("useFunctionCall", () => {
       });
       expect(fetch).not.toHaveBeenCalled();
       usePluginRegistryStore.getState().clear();
+    });
+
+    it.each([
+      [
+        () => mockGetPreSignedUrl.mockResolvedValueOnce({}),
+        "incomplete download link or filename",
+      ],
+      [
+        () =>
+          mockGetPreSignedUrl.mockRejectedValueOnce({
+            isAxiosError: true,
+            response: { status: 503 },
+          }),
+        "HTTP 503",
+      ],
+    ] as const)("reports the file service failure for an unreadable attachment", async (setup, message) => {
+      setup();
+      const { result } = renderUseFunctionCall();
+      const [source] = await result.current.getWidgetData([
+        {
+          origin: "the backend",
+          id: "file-891acdc9-d893-47b8-82ce-4ff573db84a2",
+          input_args: {},
+        },
+      ]);
+      expect(source).toMatchObject({
+        error_type: "gateway_error",
+        content: expect.stringContaining(message),
+      });
     });
 
     it("resolves dropped-file widgets from the widget id, not the composer store", async () => {
@@ -1598,6 +1677,13 @@ describe("useFunctionCall", () => {
 });
 
 describe("convertToCopilotData pattern", () => {
+  it("keeps the media type of wrapped widget data items", () => {
+    const data = {
+      items: [{ url: "https://files.test/chart", data_format: { data_type: "webp" } }],
+    };
+    expect(convertToCopilotData(data)).toEqual(data);
+  });
+
   it("should convert array data", () => {
     const data = [{ value: 1 }, { value: 2 }];
     const jsonString = JSON.stringify(data);

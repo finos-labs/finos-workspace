@@ -1,3 +1,4 @@
+import { widgetDocumentSource } from "../agent/file-docs.ts";
 import type { Citation, Widget } from "./types.ts";
 import type { DocumentCitation, McpCitation } from "../mcp/results.ts";
 
@@ -21,6 +22,7 @@ export async function buildAllCitations(
       answer,
     ),
     widgets,
+    [...intermediateCitations, ...widgetCits],
   );
   const otherCits = buildMcpCitations(mcpCitations.filter((c) => c.type !== "document"));
   return preferCitationsWithPages(dedupeCitations([...intermediateCitations, ...widgetCits, ...documentCits, ...otherCits]));
@@ -88,11 +90,23 @@ async function fileWidgetCitation(widget: Widget, widgetUuid: string, page?: num
 export async function buildDocumentCitations(
   documentCitations: DocumentCitation[],
   widgets: Widget[],
+  known: Citation[] = [],
 ): Promise<Citation[]> {
   const out: Citation[] = [];
   for (const c of documentCitations) {
-    const widget = widgets.find((w) => w.uuid === c.id);
-    if (widget) out.push(await fileWidgetCitation(widget, c.id, c.page));
+    const widget = widgets.find((w) => (w.uuid ?? w.widget_id) === c.id) ??
+      widgets.find((w) => c.id.startsWith(`${w.uuid ?? w.widget_id}::data:`) || c.id.startsWith(`${w.uuid ?? w.widget_id}::item:`));
+    if (widget?.widget_id.startsWith("file-")) out.push(await fileWidgetCitation(widget, widget.uuid ?? widget.widget_id, c.page));
+    else if (widget) {
+      const uuid = widget.uuid ?? widget.widget_id;
+      const existing = known.find(({ source_info }) => {
+        if (source_info.type !== "widget" || source_info.metadata.widget_uuid !== uuid) return false;
+        const source = widgetDocumentSource(uuid, source_info.metadata.input_args);
+        return c.id === source || c.id.startsWith(`${source}::item:`);
+      });
+      if (existing) out.push(existing);
+      else out.push(...await buildWidgetCitations(new Map([[uuid, { widget, inputArgs: {} }]])));
+    }
     else out.push(...buildMcpCitations([c]));
   }
   return out;

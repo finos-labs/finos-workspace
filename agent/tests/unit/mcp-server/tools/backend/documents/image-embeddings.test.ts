@@ -5,7 +5,7 @@ import { readAndChunkIsolated, documentExtractionProfile, documentVisionProfile 
 import { documentCheckpoint } from "../../../../../../mcp-server/src/tools/backend/documents/document-index.ts";
 import { makePdf } from "../../../../../helpers/make-pdf.ts";
 
-const keys = ["NVIDIA_API_KEY", "AGENT_DOCUMENT_VISION_MODEL", "AGENT_DOCUMENT_IMAGE_EMBED_MODEL"] as const;
+const keys = ["NVIDIA_API_KEY", "AGENT_VISION_MODEL", "AGENT_IMAGE_EMBED_MODEL"] as const;
 const originalEnv = new Map(keys.map(key => [key, process.env[key]]));
 const originalFetch = globalThis.fetch;
 const model = "nvidia/nemotron-3.5-embed-1b";
@@ -13,8 +13,8 @@ const graphic = { text: "", graphics: "0 0.3 1 rg 100 200 100 180 re f" };
 
 beforeEach(() => {
   process.env.NVIDIA_API_KEY = "test-only";
-  delete process.env.AGENT_DOCUMENT_VISION_MODEL;
-  process.env.AGENT_DOCUMENT_IMAGE_EMBED_MODEL = "nvidia:" + model;
+  delete process.env.AGENT_VISION_MODEL;
+  process.env.AGENT_IMAGE_EMBED_MODEL = "nvidia:" + model;
 });
 
 afterEach(() => {
@@ -76,7 +76,7 @@ describe("direct PDF image vectors", () => {
   });
 
   it("finishes a missing image vector without repeating a successful visual transcription", async () => {
-    process.env.AGENT_DOCUMENT_VISION_MODEL = "nvidia:synthetic/vision";
+    process.env.AGENT_VISION_MODEL = "nvidia:synthetic/vision";
     let transcriptionCalls = 0;
     let imageCalls = 0;
     globalThis.fetch = async (url) => {
@@ -107,7 +107,7 @@ describe("direct PDF image vectors", () => {
   it("invalidates PDF indexes when their image vector space changes", () => {
     const pdf = documentExtractionProfile("pdf");
     const txt = documentExtractionProfile("txt");
-    process.env.AGENT_DOCUMENT_IMAGE_EMBED_MODEL = "nvidia:other-multimodal";
+    process.env.AGENT_IMAGE_EMBED_MODEL = "nvidia:other-multimodal";
     expect(documentExtractionProfile("pdf")).not.toBe(pdf);
     expect(documentExtractionProfile("txt")).toBe(txt);
   });

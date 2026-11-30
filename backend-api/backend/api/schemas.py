@@ -50,6 +50,8 @@ ExtensionType = Literal[
     "jpg",
     "jpeg",
     "gif",
+    "svg",
+    "webp",
     "xls",
     "xlsx",
     "txt",

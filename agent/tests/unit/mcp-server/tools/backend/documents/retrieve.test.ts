@@ -135,9 +135,9 @@ it("combines matching page images and passages, then uses the reranker's order a
   try {
     const model = "nvidia:synthetic/multimodal";
     process.env.AGENT_EMBED_MODEL = model;
-    process.env.AGENT_DOCUMENT_IMAGE_EMBED_MODEL = model;
+    process.env.AGENT_IMAGE_EMBED_MODEL = model;
     process.env.NVIDIA_API_KEY = "test-only";
-    delete process.env.AGENT_DOCUMENT_RERANK_MODEL;
+    delete process.env.AGENT_RERANK_MODEL;
     _setEmbeddingModelForTest(makeMock({ costs: [1, 0] }));
     const chunks = [
       { id: "file:0", docId: "file", index: 0, page: 1, text: "Budget", tokens: 1 },
@@ -149,7 +149,7 @@ it("combines matching page images and passages, then uses the reranker's order a
     });
     const fused = await retrieve("scope", "costs", { topK: 2 });
     expect(fused.map(h => h.chunk.page)).toEqual([13, 1]);
-    process.env.AGENT_DOCUMENT_RERANK_MODEL = "nvidia:synthetic/reranker";
+    process.env.AGENT_RERANK_MODEL = "nvidia:synthetic/reranker";
     globalThis.fetch = async (_url, init) => {
       expect(JSON.parse(String(init?.body)).passages).toEqual([{ text: "East cost chart" }, { text: "Budget" }]);
       return Response.json({ rankings: [{ index: 1, logit: -1 }, { index: 0, logit: -3 }] });
@@ -157,7 +157,7 @@ it("combines matching page images and passages, then uses the reranker's order a
     const ranked = await retrieve("scope", "costs", { topK: 1 });
     expect(ranked.map(h => [h.chunk.page, h.score])).toEqual([[1, -1]]);
   } finally {
-    for (const key of ["AGENT_EMBED_MODEL", "AGENT_DOCUMENT_IMAGE_EMBED_MODEL", "NVIDIA_API_KEY", "AGENT_DOCUMENT_RERANK_MODEL"]) {
+    for (const key of ["AGENT_EMBED_MODEL", "AGENT_IMAGE_EMBED_MODEL", "NVIDIA_API_KEY", "AGENT_RERANK_MODEL"]) {
       if (env[key] === undefined) delete process.env[key];
       else process.env[key] = env[key];
     }
@@ -170,8 +170,8 @@ it("retrieves a scan by pixels alone and preserves its visual rank without text 
   const fetch = globalThis.fetch;
   try {
     const model = "nvidia:synthetic/image-encoder";
-    process.env.AGENT_DOCUMENT_IMAGE_EMBED_MODEL = model;
-    process.env.AGENT_DOCUMENT_RERANK_MODEL = "nvidia:synthetic/reranker";
+    process.env.AGENT_IMAGE_EMBED_MODEL = model;
+    process.env.AGENT_RERANK_MODEL = "nvidia:synthetic/reranker";
     process.env.NVIDIA_API_KEY = "test-only";
     const requests: string[] = [];
     globalThis.fetch = async (url, init) => {
@@ -189,7 +189,7 @@ it("retrieves a scan by pixels alone and preserves its visual rank without text 
     expect(match.chunk.text).toContain("No transcribed text");
     expect(requests).toEqual(["https://integrate.api.nvidia.com/v1/embeddings"]);
   } finally {
-    for (const key of ["AGENT_DOCUMENT_IMAGE_EMBED_MODEL", "AGENT_DOCUMENT_RERANK_MODEL", "NVIDIA_API_KEY"]) {
+    for (const key of ["AGENT_IMAGE_EMBED_MODEL", "AGENT_RERANK_MODEL", "NVIDIA_API_KEY"]) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }

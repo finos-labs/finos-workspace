@@ -11,8 +11,8 @@ export function findChatArtifactWidget(
   widgetId: string,
 ) {
   return chat.artifacts?.find(
-    (artifact): artifact is ArtifactType<"text" | "html"> =>
-      (artifact.type === "html" || artifact.type === "text") &&
+    (artifact): artifact is ArtifactType<"text" | "html" | "plugin"> =>
+      artifact.type !== "app" &&
       chatArtifactWidgetId(chat.uuid, artifact.uuid) === widgetId,
   );
 }

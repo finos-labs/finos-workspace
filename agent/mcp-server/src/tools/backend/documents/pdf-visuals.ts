@@ -4,14 +4,18 @@ import type { ExtractedPage } from "./extract.ts";
 
 const MAX_IMAGE_EDGE = 1_800;
 
+export type ImageMediaType = "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+
 export interface VisualCandidate {
+  sourceKey?: string;
+  sourceType?: ImageMediaType | "image/svg+xml";
   page: number;
   context: string;
 }
 
 export interface VisualPage extends VisualCandidate {
   imageBase64: string;
-  mediaType: "image/jpeg";
+  mediaType: ImageMediaType;
 }
 
 export interface PdfVisuals {

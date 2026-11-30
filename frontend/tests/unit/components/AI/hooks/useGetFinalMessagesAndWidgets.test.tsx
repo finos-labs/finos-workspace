@@ -137,6 +137,37 @@ describe("useGetFinalMessagesAndWidgets", () => {
     expect(mockRemoveMessages).not.toHaveBeenCalled();
   });
 
+  it("renews only current-turn links on a built-in agent continuation", async () => {
+    const expired = (id: string) => ({
+      role: "tool",
+      function: "get_widget_data",
+      timestamp: 1,
+      input_arguments: {
+        data_sources: [{ origin: "the backend", id, widget_uuid: id, input_args: {} }],
+      },
+      extra_state: { loaded_tool_groups: ["documents"] },
+      data: [{ items: [{ url: "https://files.test/expired", expiration: 1 }] }],
+    });
+    mockGetCurrentChat.mockReturnValue({
+      uuid: "chat-1",
+      messages: [
+        expired("old"),
+        { role: "human", content: "Follow-up", timestamp: 2 },
+        expired("current"),
+      ],
+    });
+    mockGetWidgetData.mockResolvedValue([
+      { items: [{ url: "https://files.test/fresh" }] },
+    ]);
+    const { result } = renderHook(() => useGetFinalMessagesAndWidgets());
+    await result.current(undefined, undefined, undefined, "current");
+    expect(mockGetWidgetData).toHaveBeenCalledTimes(1);
+    expect(mockGetWidgetData).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: "current" })],
+      "chat-1",
+    );
+  });
+
   it("strips attached files from human messages sent to the backend", async () => {
     mockGetCurrentChat.mockReturnValue({
       uuid: "chat-1",

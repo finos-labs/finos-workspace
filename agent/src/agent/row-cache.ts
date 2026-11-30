@@ -1,3 +1,5 @@
+import type { WidgetDataItem } from "./file-docs.ts";
+import type { UploadedDocument } from "../protocol/types.ts";
 import { getLogger } from "../lib/logger.ts";
 import type { Store } from "../lib/store.ts";
 import type { Widget, ToolMessage } from "../protocol/types.ts";
@@ -212,8 +214,9 @@ export async function cacheWidgetItemsFromReboot(
   toolMsg: ToolMessage,
   allWidgets: Widget[],
   scope: string,
+  documents?: ReadonlyMap<WidgetDataItem, UploadedDocument>,
 ): Promise<WidgetItem[]> {
-  const items = await extractWidgetItems(toolMsg, allWidgets);
+  const items = await extractWidgetItems(toolMsg, allWidgets, documents);
   const byKey = new Map<string, WidgetItem[]>();
   for (const item of items) {
     const inputArgs = item.widget ? effectiveWidgetInputArgs(item.widget, item.inputArgs) : item.inputArgs;
@@ -222,6 +225,9 @@ export async function cacheWidgetItemsFromReboot(
     if (batch) batch.push(item);
     else byKey.set(key, [item]);
   }
-  for (const [key, batch] of byKey) await keepWidgetData(scope, key, batch);
+  for (const [key, batch] of byKey) {
+    if (batch.some((item) => item.documentFormat || item.parts?.length)) continue;
+    await keepWidgetData(scope, key, batch);
+  }
   return items;
 }

@@ -49,6 +49,7 @@ export function useGetFinalMessagesAndWidgets() {
       targetAgent?: Copilot,
       chat: Chat = getCurrentChat(),
       allDashboardWidgets = getCopilotWidgets(targetAgent)?.allDashboardWidgets,
+      renewLinks: "all" | "current" | "none" = "all",
     ) => {
       const { uuid: chatUuid, messages: chatMessages } = chat;
       const unreachableUuids = new Set<string>();
@@ -160,7 +161,9 @@ export function useGetFinalMessagesAndWidgets() {
         }
         return message;
       };
-      const processToolMessage = async (message: ToolMessage) => {
+      const history = chatMessages.filter((message) => message.role !== "system");
+      const lastQuestion = history.findLastIndex((message) => message.role === "human");
+      const processToolMessage = async (message: ToolMessage, index: number) => {
         if (!AVAILABLE_FUNCTIONS.includes(message.function)) {
           messagesToRemove.add(message.timestamp);
           return null;
@@ -175,7 +178,11 @@ export function useGetFinalMessagesAndWidgets() {
             if (!allDashboardWidgets?.some((dW) => dW?.uuid === uuid))
               unreachableUuids.add(uuid);
           }
-          await renewExpiredDataSources(message);
+          if (
+            renewLinks === "all" ||
+            (renewLinks === "current" && index > lastQuestion)
+          )
+            await renewExpiredDataSources(message);
           return {
             role: "tool",
             function: message.function,
@@ -202,17 +209,16 @@ export function useGetFinalMessagesAndWidgets() {
 
       const finalMessages = (
         await Promise.all(
-          chatMessages
-            .filter((message) => message.role !== "system")
-            .map(async (message, index, arr) => {
-              if (message.role === "human") return processHumanMessage(message);
-              if (message.role === "ai") {
-                const nextMessage = arr[index + 1];
-                return processAiMessage(message, nextMessage);
-              }
-              if (message.role === "tool") return await processToolMessage(message);
-              return null;
-            }),
+          history.map(async (message, index, arr) => {
+            if (message.role === "human") return processHumanMessage(message);
+            if (message.role === "ai") {
+              const nextMessage = arr[index + 1];
+              return processAiMessage(message, nextMessage);
+            }
+            if (message.role === "tool")
+              return await processToolMessage(message, index);
+            return null;
+          }),
         )
       ).filter(Boolean) as Message[];
 
