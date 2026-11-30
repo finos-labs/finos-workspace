@@ -46,7 +46,7 @@ if (workspacePublicUrl) {
 const embedProblem = embeddingProblem();
 const docRagEnabled = embedProblem === null;
 if (!docRagEnabled) {
-  logger.warn(`${embedProblem} query_documents/list_documents disabled (embeddings unavailable)`);
+  logger.warn(`${embedProblem} query_documents disabled (embeddings unavailable)`);
 }
 
 const companionToolsEnabled = process.env.COMPANION_TOOLS_ENABLED === "true";

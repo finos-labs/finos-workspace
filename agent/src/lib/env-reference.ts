@@ -64,6 +64,13 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
         "API key of OpenAI. With it, models written openai:<model> work, and so do OpenAI transcription models (agent) and embedding models (MCP server). Without a key, the models of that provider are not available.",
     },
     {
+      name: "OPENAI_BASE_URL",
+      readBy: BOTH,
+      type: "url",
+      default: "https://api.openai.com/v1",
+      description: "Base URL of the OpenAI API for models using the server's OpenAI key, including document vision and embedding models. Personal OpenAI keys use the public OpenAI API.",
+    },
+    {
       name: "OPENROUTER_API_KEY",
       readBy: BOTH,
       type: "secret",
@@ -72,7 +79,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
     },
     {
       name: "GROQ_API_KEY",
-      readBy: AGENT,
+      readBy: BOTH,
       type: "secret",
       description: "API key of Groq. With it, models written groq:<model> work, and so do Groq transcription models.",
     },
@@ -105,7 +112,30 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       type: "model",
       providers: ["openai", "openrouter", "nvidia", "ollama"],
       description:
-        "The embedding model of document search, written <provider>:<model>. The provider needs its API key or, for Ollama, its address. There is no default: unset, the tools query_documents and list_documents are turned off.",
+        "The embedding model of document search, written <provider>:<model>. The provider needs its API key or, for Ollama, its address. Set it to enable query_documents. Listing attachments requires no embedding model.",
+    },
+    {
+      name: "AGENT_DOCUMENT_VISION_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
+      description:
+        "Optional image-capable model for PDF search, written <provider>:<model>. The MCP server sends this provider rendered PDF pages and their nearby text for OCR and interpretation of charts, tables and figures. With no model set, it indexes native text and reports visual coverage.",
+    },
+    {
+      name: "AGENT_DOCUMENT_RERANK_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["nvidia"],
+      description: "Optional NVIDIA reranking model for document search. It scores the question against candidate passage text, including extracted visual evidence. Requires NVIDIA_API_KEY. Changing the reranker takes effect on subsequent searches without rebuilding the index.",
+    },
+    {
+      name: "AGENT_DOCUMENT_IMAGE_EMBED_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["nvidia"],
+      description:
+        "Embedding model for direct PDF image search. Set nvidia:nvidia/nemotron-3.5-embed-1b or another compatible NVIDIA multimodal embedding model and NVIDIA_API_KEY. The MCP server embeds rendered page pixels and compares them to questions embedded in the same model space. OCR is configured separately with AGENT_DOCUMENT_VISION_MODEL.",
     },
     {
       name: "AGENT_INLINE_TOOL_CALLS",
@@ -262,7 +292,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       readBy: MCP,
       type: "integer",
       default: "20000",
-      description: "How many chunks of documents one chat may add to document search in an hour. A value that is not a positive number leaves the default.",
+      description: "How many passages one user may embed and how many PDF pages they may send for visual extraction in an hour. Each passage or rendered page uses one unit of the shared allowance. A value that is not a positive number leaves the default.",
     },
     {
       name: "AGENT_SHUTDOWN_GRACE_SECONDS",

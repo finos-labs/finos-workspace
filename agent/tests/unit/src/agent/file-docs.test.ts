@@ -56,7 +56,7 @@ describe("extractFileTierDocs", () => {
       loaded(["w1"], [{ content: Buffer.from("hello").toString("base64"), data_format: { data_type: "txt" } }]),
       [widget("w1", "Note", "txt")],
     );
-    expect(Buffer.from(small[0].bytes!).toString()).toBe("hello");
+    expect(Buffer.from(small[0].content_b64!, "base64").toString()).toBe("hello");
     expect(small[0].url).toBeUndefined();
 
     const huge = await extractFileTierDocs(
@@ -77,7 +77,7 @@ describe("buildDocumentsDecoration", () => {
   it("ships a link as a link and bytes as base64, each document once", () => {
     const pending = new Map([
       ["a", { id: "a", name: "A", format: "pdf" as const, url: "http://api/files/a.pdf" }],
-      ["b", { id: "b", name: "B", format: "txt" as const, bytes: new TextEncoder().encode("hi") }],
+      ["b", { id: "b", name: "B", format: "txt" as const, content_b64: Buffer.from("hi").toString("base64") }],
     ]);
     const shipped = new Set<string>();
     const delta = buildDocumentsDecoration(pending, shipped)!;

@@ -53,7 +53,8 @@ export function selectCitedPages(hits: DocumentCitation[], answer?: string): Doc
     const ranked = [...docHits].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const asNamed = ranked.filter((h) => h.page != null && named.has(h.page));
     const best = ranked[0].score ?? 0;
-    const chosen = asNamed.length > 0 ? asNamed : ranked.filter((h) => (h.score ?? best) >= best * CITED_SCORE_SHARE).slice(0, MAX_CITED_PAGES);
+    const threshold = best - Math.abs(best) * (1 - CITED_SCORE_SHARE);
+    const chosen = asNamed.length > 0 ? asNamed : ranked.filter((h) => (h.score ?? best) >= threshold).slice(0, MAX_CITED_PAGES);
     const seen = new Set<number | undefined>();
     for (const h of chosen) {
       if (seen.has(h.page)) continue;

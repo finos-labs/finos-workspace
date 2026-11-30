@@ -16,6 +16,7 @@ import {
 } from "../../helpers/mock-llm.ts";
 import { collectGenerator } from "../../helpers/sse-reader.ts";
 import { clearAllModuleState } from "../../helpers/clear-state.ts";
+import { getAllWidgets } from "../../../src/widgets/tiers.ts";
 
 beforeEach(() => {
   clearAllModuleState();
@@ -149,8 +150,8 @@ describe("document RAG — decoration on first query_documents call", () => {
     expect(emit).toBeDefined();
     const p = payload(emit!);
     expect(p.parameters["x-agent-conversation-id"]).toBe("conv-doc-1b");
-    const shipped = p.parameters["x-agent-documents"] as Array<{ id: string }>;
-    expect(shipped.map((d) => d.id)).toEqual(["doc-foo"]);
+    expect(p.parameters["x-agent-documents"]).toEqual([{ id: "doc-foo", name: "Foo.txt", format: "txt" }]);
+    expect(p.extra_state?.documents_shipped).toBeUndefined();
   });
 
   it("unrelated MCP tools do not receive any document decoration", async () => {
@@ -277,6 +278,43 @@ describe("document RAG — x-agent-* never reaches the model", () => {
 });
 
 describe("document RAG — file-tier widget bridge", () => {
+  it("lists fresh primary attachments without loading them or exposing other file widgets", async () => {
+    const widget = (widget_id: string, name: string) => ({
+      origin: "the backend", widget_id, name, description: "", params: [],
+    });
+    const request: QueryRequest = {
+      messages: [{ role: "human", content: "Which files are attached?" }],
+      tools: ragTools().filter((tool) => tool.name === "list_documents"),
+      widgets: {
+        primary: [
+          { ...widget("file-a", "report.PDF"), metadata: { extension: "pdf?token=private" } },
+          { ...widget("file-b", "notes.docx"), uuid: "instance-b" },
+          widget("file-c", "revenue.csv"),
+          widget("file-d", "chart.png"),
+          widget("prices", "Not an upload.pdf"),
+        ],
+        secondary: [widget("file-dashboard", "dashboard.pdf")],
+        extra: [widget("file-library", "library.pdf")],
+      },
+    };
+    const spy = makeSpyMockLlm(llmCallsTool("list_documents", {}));
+    const events = await collectGenerator(runAgentLoop({
+      request, rawModelId: "openai:gpt-4o-mini", model: spy.model, allWidgets: getAllWidgets(request),
+      workspaceState: null, conversationId: "alice:files",
+    }));
+    expect(events.filter((e) => e.event === "copilotFunctionCall")).toHaveLength(1);
+    const call = payload(findExecuteAgentTool(events, "list_documents")!);
+    expect(call.parameters["x-agent-documents"]).toEqual([
+      { id: "file-a", name: "report.PDF", format: "pdf" },
+      { id: "instance-b", name: "notes.docx", format: "docx" },
+      { id: "file-c", name: "revenue.csv", format: "csv" },
+      { id: "file-d", name: "chart.png", format: "png" },
+    ]);
+    expect(call.parameters["x-agent-conversation-id"]).toBe("alice:files");
+    expect(call.extra_state?.documents_shipped).toBeUndefined();
+    expect(JSON.stringify(spy.calls[0])).not.toMatch(/query_documents|token=private/);
+  });
+
   it("PDF bytes from a file-* widget land in pendingDocuments and ship on next query_documents", async () => {
     const fileWidget = {
       uuid: "file-pdf-1",
@@ -335,6 +373,45 @@ describe("document RAG — file-tier widget bridge", () => {
     expect(shipped[0].name).toBe("report.pdf");
     expect(shipped[0].format).toBe("pdf");
     expect(p.parameters["x-agent-conversation-id"]).toBe("conv-file-rag-1");
+  });
+
+  it("ships a widget file to a queued search after an intervening tool and a metadata-only listing", async () => {
+    const widget = { uuid: "file-1", origin: "files", widget_id: "file-1", name: "report.pdf", description: "", params: [] };
+    const url = "https://files.test/signed/report.pdf";
+    const messages: QueryRequest["messages"] = [
+      { role: "human", content: "List the files, then search the report" },
+      { role: "tool", function: "get_widget_data", input_arguments: { data_sources: [{ widget_uuid: widget.uuid }] },
+        data: [{ items: [{ url, data_format: { data_type: "pdf" } }] }] },
+    ];
+    const model = makeSpyMockLlm({
+      toolCalls: [
+        { toolName: "web_search", input: { query: "earnings" } },
+        { toolName: "list_documents", input: {} },
+        { toolName: "query_documents", input: { query: "earnings" } },
+      ],
+      finishReason: "tool-calls",
+    });
+    for (const toolName of ["web_search", "list_documents", "query_documents"]) {
+      const events = await collectGenerator(runAgentLoop({
+        request: { messages, tools: ragTools(), widgets: { primary: [widget] } },
+        rawModelId: "openai:gpt-4o-mini", model: model.model, allWidgets: [widget],
+        workspaceState: null, conversationId: "rag-three-posts",
+      }));
+      expect(events.filter((event) => event.event === "copilotFunctionCall")).toHaveLength(1);
+      const call = payload(findExecuteAgentTool(events, toolName)!);
+      const metadata = { id: widget.uuid, name: widget.name, format: "pdf" };
+      if (toolName === "list_documents") {
+        expect(call.parameters["x-agent-documents"]).toEqual([metadata]);
+        expect(call.extra_state?.documents_shipped).toBeUndefined();
+      }
+      if (toolName === "query_documents") {
+        expect(call.parameters["x-agent-documents"]).toEqual([{ ...metadata, url }]);
+        expect(call.extra_state?.documents_shipped).toEqual([widget.uuid]);
+      }
+      messages.push({ role: "tool", function: "execute_agent_tool", input_arguments: { tool_name: toolName, server_id: "agent" },
+        data: [{ items: [{ text: "ok" }] }], extra_state: call.extra_state });
+    }
+    expect(model.calls).toHaveLength(1);
   });
 
   it("ignores file-* widgets whose format is not RAG-eligible (csv stays out of pendingDocuments)", async () => {

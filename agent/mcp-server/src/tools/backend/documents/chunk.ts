@@ -1,4 +1,5 @@
 import { encode } from "gpt-tokenizer";
+import { serveOnce } from "../../../../../src/lib/isolate-child.ts";
 import type { ExtractedPage } from "./extract.ts";
 import { MAX_CHUNK_CHARS } from "./limits.ts";
 
@@ -9,6 +10,7 @@ export interface DocChunk {
   page?: number;
   text: string;
   tokens: number;
+  kind?: "visual";
 }
 
 interface ChunkOptions {
@@ -33,7 +35,12 @@ function splitSentences(text: string): string[] {
 
 function hardSplit(text: string, size: number): string[] {
   const parts: string[] = [];
-  for (let at = 0; at < text.length; at += size) parts.push(text.slice(at, at + size));
+  for (let at = 0; at < text.length;) {
+    let end = Math.min(at + size, text.length);
+    if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end])) end--;
+    parts.push(text.slice(at, end));
+    at = end;
+  }
   return parts;
 }
 
@@ -95,15 +102,20 @@ function chunkOnePage(
     const sTokens = tokensOf(sentence);
     if (sTokens > opts.maxTokens) {
       flush();
-      chunks.push({
-        id: `${docId}:${chunkIdx}`,
-        docId,
-        index: chunkIdx,
-        ...(page != null ? { page } : {}),
-        text: sentence,
-        tokens: sTokens,
-      });
-      chunkIdx++;
+      buf = [];
+      bufTokens = 0;
+      const pieces = [sentence];
+      while (pieces.length) {
+        const text = pieces.pop()!;
+        const tokens = tokensOf(text);
+        let mid = Math.floor(text.length / 2);
+        if (/[\uDC00-\uDFFF]/.test(text[mid])) mid--;
+        if (tokens > opts.maxTokens && mid > 0) {
+          pieces.push(text.slice(mid), text.slice(0, mid));
+        } else {
+          chunks.push({ id: `${docId}:${chunkIdx}`, docId, index: chunkIdx++, page, text, tokens });
+        }
+      }
       continue;
     }
     if (bufTokens + sTokens > opts.targetTokens && buf.length > 0) {
@@ -121,6 +133,7 @@ export function chunkDocument(
   docId: string,
   pages: ExtractedPage[],
   options?: ChunkOptions,
+  startIndex = 0,
 ): DocChunk[] {
   const opts: Required<ChunkOptions> = {
     targetTokens: options?.targetTokens ?? DEFAULT_TARGET,
@@ -129,8 +142,14 @@ export function chunkDocument(
   };
   const all: DocChunk[] = [];
   for (const p of pages) {
-    const pageChunks = chunkOnePage(p.text, p.page, docId, all.length, opts);
+    const pageChunks = chunkOnePage(p.text, p.page, docId, startIndex + all.length, opts);
     all.push(...pageChunks);
   }
   return all;
+}
+
+if (import.meta.main) {
+  await serveOnce(({ id, pages, startIndex, options }: { id: string; pages: ExtractedPage[]; startIndex: number; options?: ChunkOptions }) =>
+    chunkDocument(id, pages, options, startIndex),
+  );
 }

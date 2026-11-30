@@ -113,6 +113,13 @@ describe("queryDocumentsHandler — happy path", () => {
   });
 
   it("does not re-ingest docs already in the store", async () => {
+    const embedded: string[] = [];
+    _setEmbeddingModelForTest(new MockEmbeddingModelV3({
+      doEmbed: async ({ values }) => {
+        embedded.push(...values);
+        return { embeddings: values.map(() => VEC_FOO), warnings: [] };
+      },
+    }));
     const decoration = [
       {
         id: "doc-foo",
@@ -135,6 +142,34 @@ describe("queryDocumentsHandler — happy path", () => {
     });
     expect(r2.content.length).toBeGreaterThan(0);
     expect(r2.content[0].text).not.toContain("could not be ingested");
+    expect(embedded).toEqual(["Content about foo.", "first call", "second call"]);
+  });
+
+  it("searches the updated bytes when a file is replaced under the same id", async () => {
+    const search = (text: string) => queryDocumentsHandler({
+      query: "latest figure",
+      "x-agent-conversation-id": "c-replacement",
+      "x-agent-documents": [{ id: "d", name: "forecast.txt", format: "txt", content_b64: utf8B64(text) }],
+    });
+    await search("Previous projection 170.");
+    const updated = await search("Current projection 250.");
+    expect(updated.content[0].text).toContain("Current projection 250.");
+    expect(updated.content[0].text).not.toContain("170");
+  });
+
+  it("drops the old chat binding when the replacement cannot be read", async () => {
+    const scope = { "x-agent-conversation-id": "c-unread-replacement" };
+    await queryDocumentsHandler({
+      ...scope, query: "index",
+      "x-agent-documents": [{ id: "d", name: "old.txt", format: "txt", content_b64: utf8B64("Obsolete result") }],
+    });
+    const replaced = await queryDocumentsHandler({
+      ...scope, query: "latest",
+      "x-agent-documents": [{ id: "d", name: "new.pdf", format: "pdf", content_b64: utf8B64("invalid PDF") }],
+    });
+    expect(JSON.parse(replaced.content[0].text).error.code).toBe("NO_DOCUMENTS_LOADED");
+    const followUp = await queryDocumentsHandler({ ...scope, query: "latest again" });
+    expect(JSON.parse(followUp.content[0].text).error.code).toBe("NO_DOCUMENTS_LOADED");
   });
 });
 

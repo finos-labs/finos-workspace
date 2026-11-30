@@ -100,6 +100,7 @@ describe("the environment reference", () => {
     );
     expect(providers("DEFAULT_MODEL")).toEqual(registered);
     expect(providers("AGENT_MODELS")).toEqual(registered);
+    expect(providers("AGENT_DOCUMENT_VISION_MODEL")).toEqual(registered);
     expect(providers("AGENT_TRANSCRIBE_MODEL")).toEqual(TRANSCRIBE_PROVIDER_NAMES);
     expect(providers("AGENT_EMBED_MODEL")).toEqual(EMBEDDING_PROVIDER_NAMES);
   });

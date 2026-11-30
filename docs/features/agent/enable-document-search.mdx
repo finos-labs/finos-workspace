@@ -17,18 +17,47 @@ Choose the model once. The server indexes a document with the model that is set 
 
 ## What it turns on
 
-With `AGENT_EMBED_MODEL` set, the MCP server offers two more tools to the Agent: `list_documents`, which lists the files that a chat holds, and `query_documents`, which searches one of them. Without the setting, the server leaves both tools out, so the Agent cannot read a PDF or a Word file, and its answer says so when a user attaches one or puts a PDF widget on the dashboard. When the server starts, it logs which tools it left out and why.
+The MCP server can list a chat’s attachments through `list_documents` as soon as they are attached, including spreadsheets and images. Listing uses only the file names, IDs and formats. Configuring `AGENT_EMBED_MODEL` enables `query_documents` to index and search PDF, DOCX, TXT, Markdown and HTML files. When search is unavailable, the server logs the reason at startup.
 
 Users see no setting for this feature. A role grants the document tools with the rest of the server's tools, which [Choose the models and tools of a role](../administration/choose-the-models-and-tools-of-a-role.md) describes.
 
+## Read scans, figures and charts
+
+To index image-based evidence in a PDF, set `AGENT_DOCUMENT_VISION_MODEL` to an image-capable model in the MCP server environment (for Compose, `agent/.env`). Use the same `<provider>:<model>` syntax as the chat models and configure the chosen provider's key or Ollama address. Recreate or restart the MCP server with those settings. Choosing a hosted model authorizes the server to send rendered pages and their nearby text to that provider. An Ollama vision model can process them within the deployment.
+
+The server inspects every PDF page. It renders scans and pages containing graphics in batches and asks the vision model to transcribe text, preserve chart captions, axes, units, legends and printed values, and describe diagrams and tables. Passages retain their original page numbers. An interrupted ingest can resume from completed pages and embedding batches when the same file is loaded again. Search reports unreadable pages and provider failures.
+
+## Search page images directly
+
+Set `AGENT_DOCUMENT_IMAGE_EMBED_MODEL=nvidia:nvidia/nemotron-3.5-embed-1b` and `NVIDIA_API_KEY` on the MCP server to index rendered page images. The server sends each visual page to the configured image encoder and keeps its vector and page reference. The same encoder embeds a question for comparison with those image vectors. The MCP server combines the text and image rankings and returns the matching passages with citations. A page-image match can locate a figure even when OCR misses its labels. Use the vision model to read printed values.
+
+You can use the same NVIDIA model for text and image embeddings. If `AGENT_EMBED_MODEL` is unset, the server uses the configured image embedding model for text as well. Matching encoders share one query embedding per search.
+
+## Rerank the search results
+
+Set `AGENT_DOCUMENT_RERANK_MODEL=nvidia:nvidia/nemotron-3.5-rerank-8b` and `NVIDIA_API_KEY` on the MCP server to enable a separate reranking call. Each search sends the question and the text of up to four candidate passages per requested result, including transcriptions and descriptions of charts. NVIDIA scores each candidate against the question. The MCP server uses those scores to order the results and their page citations. If reranking is unavailable or its response is incomplete, the search returns its original ordering with a notice. Changing the reranker requires no changes to stored document vectors. [NVIDIA reranker model card](https://build.nvidia.com/nvidia/nemotron-3_5-rerank-8b/modelcard)
+
+The following MCP server settings enable chart transcription, text and image retrieval, and passage reranking with NVIDIA. Supply `NVIDIA_API_KEY` through the deployment's secret configuration.
+
+```dotenv
+AGENT_DOCUMENT_VISION_MODEL=nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b
+AGENT_EMBED_MODEL=nvidia:nvidia/nemotron-3.5-embed-1b
+AGENT_DOCUMENT_IMAGE_EMBED_MODEL=nvidia:nvidia/nemotron-3.5-embed-1b
+AGENT_DOCUMENT_RERANK_MODEL=nvidia:nvidia/nemotron-3.5-rerank-8b
+```
+
 ## Limits that you can set
 
-`AGENT_INGEST_CHUNKS_PER_HOUR` limits how many passages one chat may add to the search in an hour, which is <EnvDefault name="AGENT_INGEST_CHUNKS_PER_HOUR" /> by default, so that one chat cannot make the embedding provider run up a large bill. The agent also reads a file only up to its size limits, and [Widget data for the agent](../../reference/protocols/agent-widget-data.mdx) lists them.
+`AGENT_INGEST_CHUNKS_PER_HOUR` limits how many passages and rendered PDF pages one user may send to the embedding and vision providers in an hour, which is <EnvDefault name="AGENT_INGEST_CHUNKS_PER_HOUR" /> by default, across all of the user's chats. The agent also reads a file only up to its size limits, and [Widget data for the agent](../../reference/protocols/agent-widget-data.mdx) lists them.
+
+The service accepts files up to 25 MiB and up to 8 million extracted characters per document. A chat can hold up to 5,000 passages and page-image vectors combined. An input that exceeds these budgets returns an error.
 
 ## Share the index between replicas
 
-The MCP server keeps the documents of a chat in the shared store that `REDIS_URL` names, and in its own memory when the variable is not set. Set `REDIS_URL` to the address of the deployment's Valkey or Redis server whenever you run more than one replica of the MCP server, so that every replica finds the documents of every chat, as [Run the agent on several replicas](../../tutorials/deploy/run-the-agent-on-several-replicas.mdx) describes.
+Set `REDIS_URL` on the MCP server to a persistent Valkey or Redis instance. It holds the extracted passages, page references and passage vectors for 30 days since their last use. Each follow-up embeds only the new question. An MCP server restart or a request handled by a different replica can use the same index. Both Compose stacks provide a Valkey data volume. [Run the agent on several replicas](../../tutorials/deploy/run-the-agent-on-several-replicas.mdx)
+
+With Workspace authentication, a user who attaches the same file in another chat reuses the index once the server verifies the file contents. The search and its citations refer to the attachment in the current chat. Changing the file, the embedding model or the PDF extraction configuration creates a new index. With `AGENT_AUTH=none`, reuse is limited to one chat. Without `REDIS_URL`, reuse lasts only while the bounded in-memory cache holds the index.
 
 ## Check it
 
-Attach a PDF to a question in the Agent and ask what is on its second page. The Agent's steps show a search of the document, and its answer names the page, with a link that opens the file at that page.
+Attach a PDF with a labeled chart near the end and ask for its printed values and units. Open the page citation and compare the answer with the chart. Ask a follow-up about its caption or footnote. The second search should reuse the document's stored page and passage vectors.

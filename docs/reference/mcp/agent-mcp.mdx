@@ -62,11 +62,11 @@ The server registers <AgentCount what="backendTools" /> tools that it always has
 
 Every view returns a bounded amount, and the `offset` continues where the last answer stopped.
 
-**`query_documents`** searches the documents that are loaded into the chat by meaning. It returns the most relevant passages with their sources, and it can be restricted to some documents with `doc_ids`. A document is in the chat's store only after the agent has loaded it with `get_widget_data` for a file widget, so a search finds nothing in a file that was never loaded. **`list_documents`** lists the documents of the chat with each one's id, name, format and number of passages.
+**`query_documents`** searches the documents that are loaded into the chat by meaning. It returns the most relevant passages with their sources, and it can be restricted to some documents with `doc_ids`. A document is in the chat's store only after the agent has loaded it with `get_widget_data` for a file widget, so a search finds nothing in a file that was never loaded. **`list_documents`** lists the documents of the chat with each one's id, name and format. Indexed files also show their number of passages.
 
 ## Document search
 
-The two document tools exist only when the server has an embedding model, which the setting `AGENT_EMBED_MODEL` names in the form `<provider>:<model>`, as [the configuration reference](../configuration/agent.mdx) lists with the providers that embed. Without a valid model the server logs the reason, leaves the two tools out, and keeps serving the others. The embedding model is separate from the chat model and does not have to come from the same provider.
+Listing documents reads attachment metadata. To enable search, configure an embedding model using `AGENT_EMBED_MODEL` in the form `<provider>:<model>`. An invalid setting disables search and the server logs the reason. The embedding provider can differ from the chat provider. [Agent configuration](../configuration/agent.mdx)
 
 <AgentMcpTools group="documents" />
 
