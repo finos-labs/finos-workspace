@@ -1898,6 +1898,7 @@ class AppToken(BaseModel, extra="ignore"):  # type: ignore[call-arg]
 
 
 class AppTokenWithContext(AppToken):
+    copilot_access: CopilotAccess = Field(description="The Copilot models, MCP tools and capabilities the user may use.")
     copilot_chats: list["ChatInfo | Chat"] | None = Field(None, description="The user's Copilot chats.")
     questions_history: list[str] | None = Field(None, description="The questions that the user asked the Copilot.")
     dash_sync: DashboardComplete | None = Field(None, description="The user's dashboards.")

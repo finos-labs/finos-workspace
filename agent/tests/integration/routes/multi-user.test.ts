@@ -276,6 +276,38 @@ describe("a user's query", () => {
   });
 });
 
+describe("personal OpenAI billing", () => {
+  it("stops a continuation when its payer changed", async () => {
+    const stub = workspaceStub();
+    const access = { allowed: true, deniedModel: null, deniedTools: [], disabledCapabilities: [] };
+    stub.setAuthorization({ ok: true, value: { ...access, personalOpenAiKey: "test-key" } });
+    const app = appFor(stub, { AGENT_MODELS: "openai:mock" });
+    currentModel = makeMockLlm(llmCallsTool("Agent_Tools_query_documents", { query: "revenue" }));
+    await readSse(await ask(app, { model: "openai:mock" }));
+    stub.setAuthorization({ ok: true, value: access });
+    const followup = await ask(app, { model: "openai:mock", messages: [{ role: "human", content: "hello" }, toolResult] });
+    expect(chatText(await readSse(followup))).toContain("payment source changed");
+    expect(stub.counted).toHaveLength(0);
+    expect(stub.tokens).toHaveLength(0);
+  });
+
+  it("charges only Workspace-funded models and reports the source on the response", async () => {
+    const stub = workspaceStub();
+    stub.setAuthorization({ ok: true, value: { allowed: true, deniedModel: null, deniedTools: [], disabledCapabilities: [], personalOpenAiKey: "test-key" } });
+    const app = appFor(stub, { AGENT_MODELS: "openai:mock" });
+    const personal = await ask(app, { model: "openai:mock" });
+    expect(personal.headers.get("X-Copilot-Billing")).toBe("personal-openai");
+    expect(chatText(await readSse(personal))).toBe("ok from mock");
+    expect(stub.counted).toHaveLength(0);
+    expect(stub.tokens).toHaveLength(0);
+    const shared = await ask(app);
+    expect(shared.headers.get("X-Copilot-Billing")).toBe("workspace");
+    await readSse(shared);
+    expect(stub.counted).toHaveLength(1);
+    expect(stub.tokens).toHaveLength(1);
+  });
+});
+
 describe("a turn that needs a tool", () => {
   it("is counted once however many requests it takes, and a continuation of a turn that is over is counted again", async () => {
     const stub = workspaceStub();
