@@ -4,7 +4,7 @@ import { getLogger } from "../lib/logger.ts";
 import { runInChild } from "../lib/isolate.ts";
 import { fetchClientUrl } from "../lib/safe-fetch.ts";
 import { assertSafeZip } from "../lib/zip-guard.ts";
-import type { XlsxChildInput } from "./xlsx-child.ts";
+import type { SheetInput } from "./xlsx-child.ts";
 
 const logger = getLogger(["app", "widgets"]);
 
@@ -40,7 +40,7 @@ export const URL_DOWNLOAD_TIMEOUT_MS = 30_000;
 async function xlsxToJson(buf: ArrayBuffer | Buffer): Promise<string> {
   const bytes = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
   assertSafeZip(bytes);
-  return runInChild<XlsxChildInput, string>(XLSX_CHILD, { base64: bytes.toString("base64") }, { timeoutMs: XLSX_TIMEOUT_MS, label: "xlsx read" });
+  return runInChild<SheetInput, string>(XLSX_CHILD, { base64: bytes.toString("base64") }, { timeoutMs: XLSX_TIMEOUT_MS, label: "xlsx read" });
 }
 
 export function _imageMediaType(dt: string): "image/jpeg" | "image/png" {
@@ -58,6 +58,7 @@ export interface WidgetItem {
   content: string;
   parts?: MediaPart[];
   documentFormat?: "pdf" | "docx";
+  firstWorksheetOnly?: boolean;
   widget?: Widget;
   inputArgs?: Record<string, unknown>;
 }
@@ -65,47 +66,31 @@ export interface WidgetItem {
 const classifyItem = _classifyItem;
 const imageMediaType = _imageMediaType;
 
-export function _csvToJson(csv: string): string {
-  return csvToJson(csv);
+export function _csvToJson(csv: string): Promise<string> {
+  return runInChild<SheetInput, string>(XLSX_CHILD, { csv }, { timeoutMs: XLSX_TIMEOUT_MS, label: "csv read" });
 }
 
-function csvToJson(csv: string): string {
-  const lines = csv.trim().split("\n");
-  if (lines.length < 2) return "[]";
+export class WidgetFileReadError extends Error {
+  readonly widgetUuid: string;
 
-  const parseRow = (line: string): string[] => {
-    const result: string[] = [];
-    let current = "";
-    let inQuotes = false;
-    for (let j = 0; j < line.length; j++) {
-      const ch = line[j];
-      if (ch === '"') {
-        inQuotes = !inQuotes;
-      } else if (ch === "," && !inQuotes) {
-        result.push(current.trim());
-        current = "";
-      } else {
-        current += ch;
-      }
-    }
-    result.push(current.trim());
-    return result;
-  };
-
-  const headers = parseRow(lines[0].replace(/^﻿/, ""));
-  const rows: Record<string, unknown>[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const values = parseRow(lines[i]);
-    const row: Record<string, unknown> = {};
-    for (let j = 0; j < headers.length; j++) {
-      const val = values[j] ?? "";
-      const num = Number(val);
-      row[headers[j]] = val !== "" && !isNaN(num) ? num : val;
-    }
-    rows.push(row);
+  constructor(uuid: string, format: "csv" | "xlsx", cause: unknown) {
+    const message = cause instanceof Error ? cause.message : "";
+    const dimensions = message.startsWith("First worksheet exceeds ") || message.startsWith("CSV exceeds the ");
+    super(dimensions ? message : `The ${format.toUpperCase()} file could not be read. No rows from this request were loaded.`);
+    this.widgetUuid = uuid;
   }
-  return JSON.stringify(rows);
+}
+
+export function parseWidgetRows(content: string): Record<string, unknown>[] | null {
+  if (!content.trimStart().startsWith("[")) return null;
+  try {
+    const rows: unknown = JSON.parse(content);
+    return Array.isArray(rows) && rows.length > 0 && rows.every((row) =>
+      row !== null && typeof row === "object" && !Array.isArray(row)
+    ) ? rows : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function extractWidgetItems(
@@ -147,6 +132,7 @@ export async function extractWidgetItems(
     const contentParts: string[] = [];
     const mediaParts: MediaPart[] = [];
     let documentFormat: WidgetItem["documentFormat"];
+    const worksheetParts = new Set<number>();
 
     for (const item of rawItems) {
       const raw = item as Record<string, unknown>;
@@ -174,9 +160,16 @@ export async function extractWidgetItems(
             const buf = Buffer.from(raw.content, "base64");
             const json = await xlsxToJson(buf);
             contentParts.push(json);
+            worksheetParts.add(contentParts.length - 1);
             logger.debug("Inline XLSX converted to JSON", { chars: json.length });
           } catch (e) {
-            logger.error("Failed to parse inline XLSX", { error: e });
+            throw new WidgetFileReadError(uuid, kind, e);
+          }
+        } else if (kind === "csv") {
+          try {
+            contentParts.push(await _csvToJson(raw.content));
+          } catch (error) {
+            throw new WidgetFileReadError(uuid, kind, error);
           }
         } else {
           contentParts.push(raw.content);
@@ -208,10 +201,11 @@ export async function extractWidgetItems(
               const buf = await res.arrayBuffer();
               const json = await xlsxToJson(Buffer.from(buf));
               contentParts.push(json);
+              worksheetParts.add(contentParts.length - 1);
               logger.debug("XLSX converted to JSON", { chars: json.length });
             }
           } catch (e) {
-            logger.error("Failed to fetch XLSX", { url, error: e });
+            throw new WidgetFileReadError(uuid, kind, e);
           }
         } else {
           const isCsv = kind === "csv";
@@ -221,7 +215,7 @@ export async function extractWidgetItems(
             if (res.ok) {
               const text = await res.text();
               if (isCsv) {
-                const json = csvToJson(text);
+                const json = await _csvToJson(text);
                 contentParts.push(json);
                 logger.debug("CSV converted to JSON", { chars: json.length });
               } else {
@@ -230,23 +224,39 @@ export async function extractWidgetItems(
               }
             }
           } catch (e) {
+            if (isCsv) throw new WidgetFileReadError(uuid, "csv", e);
             logger.error("Failed to fetch URL", { url, error: e });
           }
         }
       }
     }
 
-    const content = contentParts.join("\n");
+    const name = widget?.name ?? `widget_${i}`;
+    const source = { uuid, widget, inputArgs: queries[i]?.input_args };
+    const text: string[] = [];
+    const tables: number[] = [];
+    for (const [index, part] of contentParts.entries()) {
+      if (contentParts.length > 1 && parseWidgetRows(part)) tables.push(index);
+      else text.push(part);
+    }
+    tables.forEach((partIndex, index) => {
+      items.push({
+        ...source,
+        name: tables.length === 1 ? name : `${name} (table ${index + 1})`,
+        content: contentParts[partIndex],
+        ...(worksheetParts.has(partIndex) ? { firstWorksheetOnly: true } : {}),
+      });
+    });
+    const content = text.join("\n");
     const hasParts = mediaParts.length > 0;
     if (hasParts || content.trim() || documentFormat) {
       items.push({
-        name: widget?.name ?? `widget_${i}`,
-        uuid,
+        ...source,
+        name,
         content,
         parts: hasParts ? mediaParts : undefined,
         documentFormat,
-        widget: widget ?? undefined,
-        inputArgs: queries[i]?.input_args,
+        ...(contentParts.length === 1 && worksheetParts.has(0) ? { firstWorksheetOnly: true } : {}),
       });
     }
   }
