@@ -1,7 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 import type { Widget } from "../../protocol/types.ts";
-import { searchWidgets, type TieredWidget, type WidgetTier } from "../../widgets/tiers.ts";
+import { describeWidgetParam, searchWidgets, type TieredWidget, type WidgetTier } from "../../widgets/tiers.ts";
+import { clipForModel } from "../clip.ts";
 import { getLogger } from "../../lib/logger.ts";
 import { displaySummarySchema } from "./progress.ts";
 
@@ -50,17 +51,14 @@ export function makeSearchWidgetsTool(
           uuid: w.uuid,
           widget_id: w.widget_id,
           name: w.name,
-          description: w.description,
+          description: clipForModel(w.description ?? "", 500),
           category: w.category ?? "",
           origin: w.origin,
           widget_type: w.widget_type,
           kind: widgetKind(w),
           location: TIER_TO_LOCATION[tier],
           params: w.params.length
-            ? w.params.map(
-                (p) =>
-                  `${p.name}:${p.type}=${p.current_value ?? p.default_value ?? "REQUIRED"}`,
-              )
+            ? w.params.map(describeWidgetParam)
             : undefined,
           ...(linked
             ? { mcp_tool: { tool: linked, ...(w.mcp_tool?.args ? { args: w.mcp_tool.args } : {}) } }

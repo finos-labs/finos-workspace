@@ -85,7 +85,8 @@ describe("fetchWebpageHandler — happy path", () => {
     expect(text).toContain("Paragraph 0 says");
     expect(text).not.toContain("Paragraph 299 says");
     expect(text).toMatch(/Readable text \(\d+ characters in all; the first \d+\)/);
-    expect(text).toContain("inspect_webpage");
+    expect(text).toMatch(/overview ends at character \d+/);
+    expect(text).not.toContain("inspect_webpage");
     expect(text).toMatch(/page_id: p-[0-9a-f]{8}/);
   });
 

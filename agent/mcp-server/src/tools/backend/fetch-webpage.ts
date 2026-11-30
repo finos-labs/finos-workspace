@@ -68,7 +68,7 @@ export async function fetchWebpageHandler(args: {
       pageId: held ? id : null,
       more: held
         ? (shown) =>
-            `This is an overview, not the whole page. Read on with inspect_webpage and this page_id: view "text" from offset ${shown}, "find" for a word or phrase, or take parts of the page with "select", "links", "tables", "data" or "raw".`
+            `The overview ends at character ${shown}. If page inspection is available, use this page_id and offset to continue.`
         : () => "This is the start of the page; it is not held, so the rest cannot be read from here.",
     });
     return { content: [textItem(text), webCitationItem({ url, title })] };
@@ -79,4 +79,4 @@ export async function fetchWebpageHandler(args: {
 }
 
 export const fetchWebpageDescription =
-  "Fetch a web page and keep it. Returns an overview (title, outline, what the page contains, the start of its text) and a page_id, not the whole page: read the rest, or work on the page, with inspect_webpage.";
+  "Fetch a web page. Returns an overview with the title, outline, contents and opening text, plus a page_id when the page is kept for this chat.";

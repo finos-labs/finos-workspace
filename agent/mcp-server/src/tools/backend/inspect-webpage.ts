@@ -14,7 +14,7 @@ const DEFAULT_CHARS = 6000;
 const MAX_CHARS = 12_000;
 
 export const inspectWebpageSchema = {
-  page_id: z.string().describe("The page_id that fetch_webpage returned."),
+  page_id: z.string().describe("The page_id from the overview of a page held in this chat."),
   view: z
     .enum(VIEWS)
     .describe(
@@ -48,7 +48,7 @@ export const inspectWebpageSchema = {
 };
 
 export const inspectWebpageDescription =
-  "Read parts of a page that fetch_webpage fetched, by its page_id, without fetching it again and without taking the whole page: " +
+  "Read selected parts of a page held in this chat, by its page_id. Available views include " +
   "its text from an offset, where a phrase occurs, elements by CSS selector, links, tables, embedded JSON, or its HTML source. " +
   "Every view returns a bounded amount; use offset and limit to go on.";
 
@@ -85,7 +85,7 @@ export async function inspectWebpageHandler(args: Args): Promise<{ content: Cont
     return {
       content: [
         textItem(
-          "That page is not held (a page is kept for 30 minutes, six to a chat). Fetch it again with fetch_webpage, which returns a page_id.",
+          "That page is not held. Use a page_id from an overview in this chat. Up to six pages are kept per chat for 30 minutes.",
         ),
       ],
     };

@@ -22,6 +22,7 @@ const recallConversationSchema = z.object({
     .describe("Read the latest earlier messages: 2 is the previous question and its answer."),
   query: z
     .string()
+    .max(500)
     .optional()
     .describe("Words to look for in the earlier messages (a name, a number, a topic). Returns the best matches."),
   from: z.number().int().min(1).optional().describe("Read earlier messages by number, from this one."),
@@ -100,7 +101,7 @@ export function makeRecallConversationTool(earlier: TranscriptEntry[]) {
         if (found.length === 0) {
           return `${header} None of them contains those words. Try other words, or read by number or with last.`;
         }
-        return `${header} The best matches for "${args.query.trim()}", best first:\n\n${render(found, (entry) => snippet(entry.text, args.query!))}`;
+        return `${header} Matching messages, best first:\n\n${render(found, (entry) => snippet(entry.text, args.query!))}`;
       }
 
       if (args.from !== undefined || args.to !== undefined) {

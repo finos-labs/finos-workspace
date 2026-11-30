@@ -27,6 +27,17 @@ const AGENT_TOOLS = [
 const MCP = [entry("Agent_Tools_web_search"), entry("Agent_Tools_query_documents")];
 const ALL = [...AGENT_TOOLS, ...MCP.map((e) => e.sanitizedName)];
 
+describe("document tools without an embedding model", () => {
+  it("advertises listing alone", () => {
+    const tool = entry("Agent_Tools_list_documents");
+    const catalog = buildToolCatalog([tool.sanitizedName], [tool]);
+    const documents = catalog.groups.find((group) => group.id === "documents");
+    expect(documents?.summary).toBe("list attachments");
+    expect(documents?.notes).toContain("list_documents");
+    expect(documents?.notes).not.toContain("query_documents");
+  });
+});
+
 describe("the web group of a user who has only one of the web tools", () => {
   const SEARCH = entry("Agent_Tools_web_search");
   const FETCH = entry("Agent_Tools_fetch_webpage");
@@ -90,8 +101,12 @@ describe("the group of the FINOS Workspace's own tools", () => {
 
   it("has its instructions in the prompt without being loaded", () => {
     const c = catalogOf(TOOLS);
-    expect(renderToolNotes(c, new Set())).toContain("WORKSPACE TOOLS:");
-    expect(renderToolNotes(c, new Set())).toContain("never say that something changed unless a result says it did");
+    const notes = renderToolNotes(c, new Set());
+    expect(notes).toContain("WORKSPACE TOOLS:");
+    expect(notes).toContain("never say that something changed unless a result says it did");
+    expect(notes).toContain("send only the requested settings in update_widget's ui_args.config");
+    expect(notes).toContain("Omitted settings keep their saved overrides");
+    expect(notes).toContain("Reset an override only when the user explicitly asks");
   });
 
   it("is not in the catalog of what can be loaded: its tools are given, with their descriptions and parameters", () => {
@@ -194,6 +209,7 @@ describe("the components group", () => {
     const group = buildToolCatalog(["show_plugin_artifact"], [], many).groups[0];
     expect(group.summary).toContain("C11:");
     expect(group.summary).not.toContain("C12:");
+    expect(group.summary).toContain("8 more available in this group");
     expect(group.summary.length).toBeLessThan(2_500);
   });
 });
