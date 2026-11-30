@@ -77,7 +77,11 @@ export type UseMcpResult = {
   state: McpConnectionState;
   error?: string;
   log: McpLogEntry[];
-  callTool: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
+  callTool: (
+    name: string,
+    args?: Record<string, unknown>,
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
   listResources: () => Promise<void>;
   readResource: (uri: string) => Promise<ReadResourceResult>;
   listPrompts: () => Promise<void>;
@@ -586,7 +590,7 @@ export function useMcp(options: UseMcpOptionsT): UseMcpResult {
   ]);
 
   const callTool = useCallback(
-    async (name: string, args?: Record<string, unknown>) => {
+    async (name: string, args?: Record<string, unknown>, signal?: AbortSignal) => {
       const state = data.state;
       if (stateRef.current !== "ready" || !clientRef.current) {
         throw new Error(
@@ -598,7 +602,15 @@ export function useMcp(options: UseMcpOptionsT): UseMcpResult {
         const result = await clientRef.current.request(
           { method: "tools/call", params: { name, arguments: args } },
           CallToolResultSchema,
-          { timeout: TOOL_CALL_TIMEOUT },
+          {
+            timeout: TOOL_CALL_TIMEOUT,
+            signal,
+            ...(name === "query_documents" && {
+              resetTimeoutOnProgress: true,
+              onprogress: ({ progress, message }) =>
+                addLog("info", message ?? "Searching document", progress),
+            }),
+          },
         );
         addLog("info", `Tool "${name}" call successful:`, result);
         return result;

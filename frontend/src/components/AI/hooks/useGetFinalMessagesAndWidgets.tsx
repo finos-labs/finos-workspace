@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import {
   type AIMessage,
+  type Chat,
   type Copilot,
   type CopilotDataT,
   type CopilotWidget,
@@ -44,9 +45,12 @@ export function useGetFinalMessagesAndWidgets() {
   const processMentions = useMentions()?.processMentions;
 
   const getFinalMessagesAndWidgets = useCallback(
-    async (targetAgent?: Copilot) => {
-      const { allDashboardWidgets } = getCopilotWidgets(targetAgent) || {};
-      const { messages: chatMessages } = getCurrentChat();
+    async (
+      targetAgent?: Copilot,
+      chat: Chat = getCurrentChat(),
+      allDashboardWidgets = getCopilotWidgets(targetAgent)?.allDashboardWidgets,
+    ) => {
+      const { uuid: chatUuid, messages: chatMessages } = chat;
       const unreachableUuids = new Set<string>();
       let mentionWidgets = [] as CopilotWidget[];
       const messagesToRemove = new Set<number>();
@@ -81,7 +85,7 @@ export function useGetFinalMessagesAndWidgets() {
                     dataUrlItem.expiration <= Date.now() + BUFFER
                   ) {
                     try {
-                      const newData = await getWidgetData([dataSource]);
+                      const newData = await getWidgetData([dataSource], chatUuid);
                       message.data[i] = newData[0] as CopilotDataT;
                     } catch (error) {
                       console.error(
@@ -226,7 +230,7 @@ export function useGetFinalMessagesAndWidgets() {
         if (copilotWidget) widgetsFromOtherDashboards.push(copilotWidget);
       }
 
-      removeMessages(Array.from(messagesToRemove));
+      if (messagesToRemove.size) removeMessages(Array.from(messagesToRemove), chatUuid);
       const finalDashboardWidgets = [
         ...(allDashboardWidgets || []),
         ...widgetsFromOtherDashboards,

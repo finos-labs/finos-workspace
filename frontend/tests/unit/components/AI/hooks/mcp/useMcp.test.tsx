@@ -7,13 +7,14 @@ import { useThemeStore } from "~/lib/state/theme";
 
 const sdk = vi.hoisted(() => ({
   connect: vi.fn(),
+  request: vi.fn().mockResolvedValue({ tools: [], resources: [], prompts: [] }),
   transportOptions: [] as unknown[],
 }));
 
 vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
   Client: class {
     connect = sdk.connect;
-    request = vi.fn().mockResolvedValue({ tools: [], resources: [], prompts: [] });
+    request = sdk.request;
   },
 }));
 
@@ -111,6 +112,21 @@ afterEach(() => {
 });
 
 describe("useMcp", () => {
+  it("renews the document-search timeout on server progress and keeps the cancellation signal", async () => {
+    const { result } = renderHook(() => useMcp(localOptions));
+    await waitFor(() => expect(result.current.state).toBe("ready"));
+    const { signal } = new AbortController();
+    await result.current.callTool("query_documents", { query: "late chart" }, signal);
+    expect(sdk.request.mock.lastCall?.[2]).toEqual({
+      timeout: 300_000,
+      signal,
+      resetTimeoutOnProgress: true,
+      onprogress: expect.any(Function),
+    });
+    await result.current.callTool("list_documents", {}, signal);
+    expect(sdk.request.mock.lastCall?.[2]).toEqual({ timeout: 300_000, signal });
+  });
+
   it("connects a remote server through the API proxy with no credential of its own", async () => {
     const { result } = renderHook(() => useMcp(oauthOptions));
 

@@ -41,6 +41,10 @@ import {
   paramOptionQueryResult,
   type TaskRequest,
 } from "~/lib/utils";
+import {
+  CHAT_ARTIFACT_WIDGET_PREFIX,
+  findChatArtifactWidget,
+} from "~/lib/utils/chatArtifactWidget";
 import { fetchRequest } from "~/lib/utils/fetch";
 import { rowsOf } from "~/lib/utils/rawRows";
 import { toError } from "~/lib/utils/utils";
@@ -63,6 +67,8 @@ const aiCopilotAiEnhancementsFF =
   getConfig().copilot.enabled && getConfig().copilot.aiEnhancements;
 
 type DashboardCommandOptions = {
+  chatUuid?: string;
+  signal?: AbortSignal;
   dashboardId?: string | null;
 };
 
@@ -281,9 +287,27 @@ export function useFunctionCall() {
   const getWidgetData = useCallback(
     async (
       dataSources: DataSourceT[],
+      chatUuid = useCopilotStore.getState().getCurrentChat().uuid,
     ): Promise<(CopilotDataT | CopilotFunctionCallError)[]> => {
       const finalResults: (CopilotDataT | CopilotFunctionCallError)[] = [];
       for (const dataSource of dataSources) {
+        if (
+          dataSource.origin === "Workspace" &&
+          dataSource.id.startsWith(CHAT_ARTIFACT_WIDGET_PREFIX)
+        ) {
+          const chat = useCopilotStore.getState().getChat(chatUuid);
+          const artifact = chat && findChatArtifactWidget(chat, dataSource.id);
+          finalResults.push(
+            artifact
+              ? convertToCopilotData(artifact.content)
+              : {
+                  error_type: CopilotErrorType.NOT_FOUND,
+                  content: "Chat artifact not found",
+                },
+          );
+          continue;
+        }
+
         if (dataSource.origin !== "the backend") {
           const { origin, id, input_args } = dataSource;
           const widgetUuid = dataSource.widget_uuid;
@@ -617,6 +641,8 @@ export function useFunctionCall() {
       options: DashboardCommandOptions = {},
     ): Promise<CopilotCommandResultT[]> => {
       const { widget_type, data, name, inner_tab } = config;
+      const chatUuid =
+        options.chatUuid ?? useCopilotStore.getState().getCurrentChat().uuid;
       const description = config.description ?? undefined;
       const dashboardId = options.dashboardId || currentDashboardId;
       const dashboard = useAppStore.getState().items?.[dashboardId];
@@ -698,6 +724,7 @@ export function useFunctionCall() {
           const response = await fetchAgent(
             `${getAiApiUrl()}/v1/generate/widget_info`,
             {
+              signal: options.signal,
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -718,9 +745,11 @@ export function useFunctionCall() {
             newWidget = { ...newWidget, description: aiInfo.description };
           }
         } catch (e) {
+          options.signal?.throwIfAborted();
           console.warn("[GenerativeWidget] Failed to fetch AI widget info:", e);
         }
 
+        options.signal?.throwIfAborted();
         const requestedInnerTab =
           inner_tab ||
           (dashboardId === currentDashboardId
@@ -742,8 +771,8 @@ export function useFunctionCall() {
           );
         }
 
-        if (artifact) {
-          useCopilotStore.getState().addArtifactToCurrentChat(artifact);
+        if (artifact && !options.signal?.aborted) {
+          useCopilotStore.getState().addArtifactToCurrentChat(artifact, chatUuid);
         }
 
         return [
@@ -754,6 +783,7 @@ export function useFunctionCall() {
           },
         ];
       } catch (error) {
+        options.signal?.throwIfAborted();
         console.error("[GenerativeWidget] Error creating widget:", error);
         return [
           {

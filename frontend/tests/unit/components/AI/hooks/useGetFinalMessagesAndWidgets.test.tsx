@@ -62,6 +62,7 @@ describe("useGetFinalMessagesAndWidgets", () => {
       allDashboardWidgets: [{ uuid: "widget-1" }],
     });
     mockGetCurrentChat.mockReturnValue({
+      uuid: "chat-1",
       messages: [
         {
           role: "tool",
@@ -133,11 +134,12 @@ describe("useGetFinalMessagesAndWidgets", () => {
     });
 
     expect(mockGetWidgetData).not.toHaveBeenCalled();
-    expect(mockRemoveMessages).toHaveBeenCalledWith([]);
+    expect(mockRemoveMessages).not.toHaveBeenCalled();
   });
 
   it("strips attached files from human messages sent to the backend", async () => {
     mockGetCurrentChat.mockReturnValue({
+      uuid: "chat-1",
       messages: [
         {
           role: "human",
@@ -165,6 +167,7 @@ describe("useGetFinalMessagesAndWidgets", () => {
   it("keeps an answer that is JSON itself, and removes only a call of a function it does not know", async () => {
     const answers = ["18", "true", "null", '"yes"', "[1, 2]", '{"total": 3}'];
     mockGetCurrentChat.mockReturnValue({
+      uuid: "chat-1",
       messages: [
         {
           role: "human",
@@ -197,6 +200,6 @@ describe("useGetFinalMessagesAndWidgets", () => {
       { role: "human", content: "what is 9 plus 9?" },
       ...answers.map((content) => ({ role: "ai", content, agent_id: "agent" })),
     ]);
-    expect(mockRemoveMessages).toHaveBeenCalledWith([99]);
+    expect(mockRemoveMessages).toHaveBeenCalledWith([99], "chat-1");
   });
 });

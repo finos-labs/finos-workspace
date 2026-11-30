@@ -62,6 +62,8 @@ vi.mock("~/lib/state/sharedApp", () => ({
 }));
 
 const mockAddArtifactToCurrentChat = vi.fn();
+const mockGetCurrentChat = vi.fn();
+const mockGetChat = vi.fn();
 
 vi.mock("~/lib/state/copilot", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -74,6 +76,8 @@ vi.mock("~/lib/state/copilot", async (importOriginal) => {
     useCopilotStore: {
       getState: () => ({
         addArtifactToCurrentChat: mockAddArtifactToCurrentChat,
+        getCurrentChat: mockGetCurrentChat,
+        getChat: mockGetChat,
       }),
     },
   };
@@ -141,6 +145,10 @@ describe("useFunctionCall", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAddArtifactToCurrentChat.mockClear();
+    mockGetCurrentChat.mockReturnValue({ uuid: "chat-1" });
+    mockGetChat.mockImplementation((uuid) =>
+      uuid === mockGetCurrentChat().uuid ? mockGetCurrentChat() : undefined,
+    );
     mockCreateWidget.mockClear();
     mockReadWidget.mockReset();
     mockGetDashboardWidgetData.mockReset();
@@ -162,6 +170,35 @@ describe("useFunctionCall", () => {
   };
 
   describe("getWidgetData", () => {
+    it("reads a requested chat artifact by UUID from the active chat", async () => {
+      mockGetCurrentChat.mockReturnValue({
+        uuid: "chat-1",
+        artifacts: [{ uuid: "old", type: "html", content: "<p>Report</p>" }],
+      });
+      const { result } = renderUseFunctionCall();
+      const source = {
+        origin: "Workspace",
+        id: "chat-artifact:chat-1:old",
+        input_args: {},
+      };
+      const [data] = await result.current.getWidgetData([source]);
+      expect(data).toMatchObject({ items: [{ content: "<p>Report</p>" }] });
+      mockGetCurrentChat.mockReturnValue({
+        uuid: "chat-2",
+        artifacts: [{ uuid: "old", type: "text", content: "Different chat" }],
+      });
+      const [missing] = await result.current.getWidgetData([source]);
+      expect(missing).toHaveProperty("error_type");
+      mockGetChat.mockReturnValueOnce({
+        uuid: "chat-1",
+        artifacts: [{ uuid: "old", type: "html", content: "<p>Report</p>" }],
+      });
+      const [background] = await result.current.getWidgetData([source], "chat-1");
+      expect(background).toMatchObject({ items: [{ content: "<p>Report</p>" }] });
+      expect(mockGetChat).toHaveBeenLastCalledWith("chat-1");
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     it("uses cached non-empty HTML string data", async () => {
       mockCheckWidgetSignature.mockReturnValue(true);
       mockReadWidget.mockReturnValue({
