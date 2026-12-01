@@ -3,7 +3,7 @@ import { z } from "zod";
 import { errorItem, textItem, webCitationItem, type ContentItem } from "../../lib/typed.ts";
 
 const SEARCH_URL = "https://html.duckduckgo.com/html/";
-const USER_AGENT = "Mozilla/5.0 (compatible; Agent/1.0)";
+const USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 OPR/140.0.0.0";
 const DEFAULT_RESULTS = 5;
 const MAX_RESULTS = 20;
 export const BLOCKED_PAUSE_MS = 5 * 60_000;
