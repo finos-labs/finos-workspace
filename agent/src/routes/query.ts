@@ -412,7 +412,8 @@ async function answerQuery(
     const v = opts[key];
     return typeof v === "string" ? v : undefined;
   };
-  if (opts["workspace-web-search"] === false && body.tools) {
+  const webSearchOff = opts["workspace-web-search"] === false;
+  if (webSearchOff && body.tools) {
     body.tools = body.tools.filter((t) => toolRef(t).toolName !== "web_search");
   }
 
@@ -549,6 +550,7 @@ async function answerQuery(
         conversationId,
         scopeSecret: services?.config.scopeSecret ?? null,
         disabledCapabilities,
+        webSearchOff,
         onUsage,
         signal: clientGone.signal,
       }),

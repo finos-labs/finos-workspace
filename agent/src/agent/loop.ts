@@ -328,6 +328,7 @@ interface AgentRunOptions {
   onUsage?: (usage: UsageCounts) => void;
   signal?: AbortSignal;
   disabledCapabilities?: readonly string[];
+  webSearchOff?: boolean;
   promptSuggestionsEnabled?: boolean;
   suggestionsVia?: "inline" | "tool";
 }
@@ -422,6 +423,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     conversationId,
     scopeSecret = null,
     disabledCapabilities = [],
+    webSearchOff = false,
   } = options;
   const tieredWidgets: TieredWidget[] =
     options.tieredWidgets ?? allWidgets.map((w) => ({ widget: w, tier: "extra" as const }));
@@ -521,6 +523,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       workspaceState,
       timezone: turnTimezone,
       disabledCapabilities,
+      webSearchOff,
       linkedTool,
     };
     const messages = buildMessages(request, promptOptions);

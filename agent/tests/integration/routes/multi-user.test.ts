@@ -375,11 +375,13 @@ describe("what an administrator switched off for a user: the web", () => {
     await readSse(await ask(appFor(workspaceStub()), { tools: [webSearch, fetchWebpage], options: { "workspace-web-search": false } }));
     expect(modelKnowsTool(spy.calls[0], "web_search")).toBe(false);
     expect(modelKnowsTool(spy.calls[0], "fetch_webpage")).toBe(true);
+    expect(JSON.stringify(spy.calls[0])).toContain("WEB SEARCH IS OFF");
 
     const on = makeSpyMockLlm(llmEmitsText("ok"));
     currentModel = on.model;
     await readSse(await ask(appFor(workspaceStub()), { tools: [webSearch, fetchWebpage], options: { "workspace-web-search": true } }));
     expect(modelKnowsTool(on.calls[0], "web_search")).toBe(true);
+    expect(JSON.stringify(on.calls[0])).not.toContain("WEB SEARCH IS OFF");
   });
 
   it("takes both away and tells it so when both are switched off", async () => {

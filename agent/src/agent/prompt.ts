@@ -221,8 +221,15 @@ function describeDisabledCapabilities(disabled: readonly string[]): string | nul
   return `\nWEB ACCESS: your administrator has switched off ${what} for this user. ${rest}`;
 }
 
+const WEB_SEARCH_SWITCHED_OFF =
+  "\nWEB SEARCH IS OFF: the user switched Web Search off in the chat's settings, so you have no tool that searches the web, and no tool group will give you one. " +
+  "When the question needs a web search, do not look for tools and do not fetch pages to find the answer another way. " +
+  "Reply at once, in one sentence, that Web Search is switched off and that they can turn it on in the chat's settings, then answer from what you know or from their data if that helps. " +
+  "You may still read a page whose address the user gives you.";
+
 export interface PromptOptions {
   disabledCapabilities?: readonly string[];
+  webSearchOff?: boolean;
   promptSuggestionsEnabled?: boolean;
   suggestionsVia?: "inline" | "tool";
   workspaceState?: WorkspaceState | null;
@@ -246,8 +253,10 @@ export function buildSystemPrompt(
     if (notes) sections.push(notes);
   }
 
-  const webAccess = describeDisabledCapabilities(options?.disabledCapabilities ?? []);
+  const disabled = options?.disabledCapabilities ?? [];
+  const webAccess = describeDisabledCapabilities(disabled);
   if (webAccess) sections.push(webAccess);
+  if (options?.webSearchOff && !disabled.includes("SEARCH_WEB")) sections.push(WEB_SEARCH_SWITCHED_OFF);
 
   const documents = request.documents ?? [];
   if (documents.length > 0) sections.push(describeUploadedDocuments(documents));
