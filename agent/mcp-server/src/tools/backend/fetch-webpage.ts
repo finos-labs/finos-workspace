@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { textItem, webCitationItem, type ContentItem } from "../../lib/typed.ts";
-import { describePage, fetchPage } from "../../../../src/lib/html-page.ts";
+import { describePage } from "../../../../src/lib/html-page.ts";
 import { renderOverview } from "../../../../src/lib/page-text.ts";
 import { getLogger } from "../../lib/logger.ts";
+import { fetchWebPage } from "../../lib/page-fetch.ts";
 import { holdPage, pageIdFor } from "../../lib/page-store.ts";
 import { conversationIdSchema, scopeProblem, scopeSigSchema } from "../../lib/scope-check.ts";
 import { urlProblem, urlSigSchema } from "../../lib/url-check.ts";
@@ -39,9 +40,9 @@ export async function fetchWebpageHandler(args: {
   const problem = urlProblem(url, signature);
   if (problem) return { content: [textItem(problem)] };
   try {
-    const { page, status } = await fetchPage(url);
+    const { page, status, title: servedTitle } = await fetchWebPage(url);
     const overview = await describePage(page, logger);
-    const title = overview.title || hostOf(url);
+    const title = overview.title || servedTitle || hostOf(url);
 
     const chat = chatToHold(args);
     const id = await pageIdFor(url);

@@ -23,6 +23,9 @@ import { ANONYMOUS, type AppEnv, type Principal, type Services } from "../auth/m
 import type { Capability, Failure, ToolRef } from "../auth/workspace-client.ts";
 import { runAgentLoop, cacheWidgetItemsFromReboot } from "../agent/loop.ts";
 import { toolResultHasError } from "../mcp/results.ts";
+import { sameMcpServer } from "../mcp/agent-mcp.ts";
+import { keptToolResults, withKeptToolResults } from "../agent/agent-tool-results.ts";
+import { WORKSPACE_SERVER_ID } from "../protocol/workspace-server.ts";
 import { endsWithCanonical } from "../agent/tool-groups.ts";
 import { WORKSPACE_BRIDGE_COMMAND_NAMES } from "../protocol/bridge-commands.ts";
 import { AGENT_ID } from "./agents.ts";
@@ -407,6 +410,19 @@ async function answerQuery(
 
   const workspace = services?.workspace ?? null;
 
+  const chatId = c.req.header("X-Trace-Id") ?? c.req.header("x-trace-id") ?? "";
+  const conversationId = workspace ? scopeKey(principal.userId, chatId) : chatId;
+  const agentMcp = workspace ? (services?.agentMcp ?? null) : null;
+  const browserHistoryLength = body.messages.length;
+  if (agentMcp) {
+    body.messages = withKeptToolResults(body.messages, await keptToolResults(conversationId));
+    if (body.tools) {
+      body.tools = body.tools.map((tool) =>
+        tool.server_id !== WORKSPACE_SERVER_ID && sameMcpServer(tool.url, agentMcp.url) ? { ...tool, url: agentMcp.url } : tool,
+      );
+    }
+  }
+
   const lastMessage = body.messages.at(-1);
   const opts = (raw.workspace_options ?? {}) as Record<string, boolean | string>;
   const hasOption = (key: string): boolean => Boolean(opts[key]);
@@ -443,9 +459,6 @@ async function answerQuery(
     return modelFailure(err instanceof Error ? err.message : String(err));
   }
   const workspaceState = parseWorkspaceState(body.workspace_state);
-
-  const chatId = c.req.header("X-Trace-Id") ?? c.req.header("x-trace-id") ?? "";
-  const conversationId = workspace ? scopeKey(principal.userId, chatId) : chatId;
 
   let disabledCapabilities: Capability[] = [];
   if (workspace && services) {
@@ -559,6 +572,13 @@ async function answerQuery(
         promptSuggestionsEnabled,
         conversationId,
         scopeSecret: services?.config.scopeSecret ?? null,
+        agentTools: agentMcp
+          ? {
+              mcp: agentMcp,
+              historyLength: browserHistoryLength,
+              noteCall: () => (services && conversationId ? services.limits.noteRequest(conversationId) : Promise.resolve(true)),
+            }
+          : undefined,
         disabledCapabilities,
         webSearch,
         onUsage,

@@ -42,12 +42,14 @@ import { buildSystemPrompt } from "./prompt.ts";
 import { applyParamOverrides, type TieredWidget } from "../widgets/tiers.ts";
 import { extractWidgetItems, type WidgetItem } from "../widgets/parse.ts";
 import { analyzeTable, sanitizeName, type TableInfo } from "../sql/loader.ts";
-import { linkedToolName, makeMcpTools, type McpToolsResult } from "../mcp/factory.ts";
-import { type McpCitation } from "../mcp/results.ts";
+import { linkedToolName, makeMcpTools, type McpToolEntry, type McpToolsResult } from "../mcp/factory.ts";
+import { processMcpResult, type McpCitation } from "../mcp/results.ts";
+import { agentToolError, type AgentMcp } from "../mcp/agent-mcp.ts";
+import { keepToolResult } from "./agent-tool-results.ts";
 import { readExtraState } from "../protocol/extra-state.ts";
 import { WORKSPACE_SERVER_ID } from "../protocol/workspace-server.ts";
 import { buildMessages } from "./messages.ts";
-import { injectFromReboot, injectSkill, injectWidgetData, type RoundTripContext } from "./round-trip.ts";
+import { injectFromReboot, injectSkill, injectWidgetData, mcpResultStatus, type RoundTripContext } from "./round-trip.ts";
 import { getCachedRows, getKeptWidgetData, keepWidgetData } from "./row-cache.ts";
 import {
   formatToolInputRejectedStatus,
@@ -325,6 +327,7 @@ interface AgentRunOptions {
   workspaceState: WorkspaceState | null;
   conversationId: string;
   scopeSecret?: string | null;
+  agentTools?: { mcp: AgentMcp; historyLength: number; noteCall: () => Promise<boolean> };
   onUsage?: (usage: UsageCounts) => void;
   signal?: AbortSignal;
   disabledCapabilities?: readonly string[];
@@ -357,6 +360,10 @@ function isPageTool(toolName: string): boolean {
   return PAGE_TOOL_CANONICAL.some(
     (canon) => toolName === canon || toolName.endsWith(`_${canon}`),
   );
+}
+
+function isWebSearchName(toolName: string | undefined): boolean {
+  return toolName === "web_search" || (toolName?.endsWith("_web_search") ?? false);
 }
 
 const MAX_LOOPS = 3;
@@ -434,7 +441,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
   const dashboardNameByUuid = buildDashboardNameByUuid(workspaceState);
   const agentTools = (request.tools ?? []) as AgentTool[];
   const mcpToolsResult: McpToolsResult | null =
-    agentTools.length > 0 ? makeMcpTools(agentTools) : null;
+    agentTools.length > 0 ? makeMcpTools(agentTools, options.agentTools?.mcp.url) : null;
   const linkedTool = (widget: Widget) => linkedToolName(widget.mcp_tool, mcpToolsResult?.entries ?? []);
   const earlierMessages = earlierEntries(request.messages);
 
@@ -655,6 +662,125 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       ? new Map(mcpToolsResult.entries.map((entry) => [entry.sanitizedName, entry]))
       : null;
 
+    const directResults: ToolMessage[] = [];
+    const directModelMessages: ModelMessage[] = [];
+    let directChain: Promise<unknown> = Promise.resolve();
+    let webSearchFailedHere = false;
+
+    function decorateMcpParams(entry: McpToolEntry, input: Record<string, unknown>): Record<string, unknown> {
+      const params = { ...input };
+      delete params.display_summary;
+
+      if (isDocumentTool(entry.toolName)) {
+        if (!conversationId) {
+          logger.warn(
+            `${entry.toolName} called without X-Trace-Id — doc store keying will fail`,
+          );
+        }
+        params["x-agent-conversation-id"] = conversationId;
+        if (scopeSecret) params["x-agent-scope-sig"] = signScope(scopeSecret, conversationId);
+        const docDelta = buildDocumentsDecoration(pendingDocuments, documentsShipped);
+        if (docDelta) {
+          params["x-agent-documents"] = docDelta;
+          for (const d of docDelta) documentsShipped.add(d.id);
+        }
+        logger.info(
+          `Doc decoration tool=${entry.toolName} pending=${pendingDocuments.size} shipping=${docDelta?.length ?? 0} alreadyShipped=${documentsShipped.size - (docDelta?.length ?? 0)}`,
+          {
+            tool: entry.toolName,
+            conversationId,
+            pendingDocCount: pendingDocuments.size,
+            shippingIds: docDelta?.map((d) => d.id) ?? [],
+          },
+        );
+      }
+
+      if (isPageTool(entry.toolName)) {
+        if (conversationId) {
+          params["x-agent-conversation-id"] = conversationId;
+          if (scopeSecret) params["x-agent-scope-sig"] = signScope(scopeSecret, conversationId);
+        } else {
+          delete params["x-agent-conversation-id"];
+          delete params["x-agent-scope-sig"];
+        }
+      }
+
+      if (isFetchTool(entry.toolName) && scopeSecret) {
+        const url = params.url;
+        const given = addressesGiven(
+          { ...request, messages: [...request.messages, ...directResults] },
+          prefetched.map((page) => page.overview),
+        );
+        if (typeof url === "string" && isGivenAddress(url, given)) {
+          params["x-agent-url-sig"] = signUrl(scopeSecret, url);
+        } else {
+          delete params["x-agent-url-sig"];
+        }
+      }
+      return params;
+    }
+
+    async function runDirect(entry: McpToolEntry, input: unknown, abortSignal: AbortSignal | undefined): Promise<string> {
+      const direct = options.agentTools as NonNullable<AgentRunOptions["agentTools"]>;
+      const modelArgs = { ...((input ?? {}) as Record<string, unknown>) };
+      delete modelArgs.display_summary;
+      const shippedBefore = new Set(documentsShipped);
+      const params = decorateMcpParams(entry, modelArgs);
+      const serverToolName = entry.serverToolName ?? entry.toolName.split("_").slice(1).join("_");
+      const outcome = (await direct.noteCall())
+        ? await direct.mcp.call(serverToolName, params, abortSignal)
+        : {
+            content: agentToolError("TURN_REQUEST_LIMIT", "This question has used all the steps one question may take. Answer with what you have.", false),
+            reached: false,
+          };
+      if (!outcome.reached) {
+        documentsShipped.clear();
+        for (const id of shippedBefore) documentsShipped.add(id);
+      }
+      const toolMsg: ToolMessage = {
+        role: "tool",
+        function: "execute_agent_tool",
+        input_arguments: { server_id: entry.serverId, tool_name: entry.toolName, parameters: modelArgs },
+        data: [{ items: [{ content: outcome.content }] }],
+      };
+      directResults.push(toolMsg);
+      await keepToolResult(conversationId, { at: direct.historyLength, message: toolMsg });
+      const scratch: ModelMessage[] = [];
+      const artifactStartIdx = artifactQueue.length;
+      const summary = processMcpResult(toolMsg, {
+        tables: ctx.tables,
+        artifactQueue: ctx.artifactQueue,
+        citations: ctx.mcpCitations,
+        messages: scratch,
+        pendingTables: ctx.pendingTables,
+        conversationId: ctx.conversationId,
+      });
+      if (isWebSearchName(entry.toolName) && summary.errorCount > 0) webSearchFailedHere = true;
+      const status = mcpResultStatus(summary, artifactQueue, artifactStartIdx);
+      if (status) artifactQueue.push(status);
+      directModelMessages.push(...scratch);
+      const text = scratch[0]?.content;
+      return typeof text === "string" ? text : `${entry.toolName} returned nothing.`;
+    }
+
+    function withDirectExecute(toolSet: ToolSet): ToolSet {
+      if (!mcpToolsResult || !options.agentTools) return toolSet;
+      const tools: ToolSet = { ...toolSet };
+      for (const entry of mcpToolsResult.entries) {
+        const tool = tools[entry.sanitizedName];
+        if (!entry.direct || !tool) continue;
+        tools[entry.sanitizedName] = {
+          ...tool,
+          execute: (input: unknown, { abortSignal }: { abortSignal?: AbortSignal }) => {
+            const run = directChain.then(() => runDirect(entry, input, abortSignal));
+            directChain = run.catch(() => undefined);
+            return run;
+          },
+        } as ToolSet[string];
+      }
+      return tools;
+    }
+
     let suppressWidgetDataToolForEmptyWidgetRetry = false;
     let suppressWidgetDiscoveryToolsForEmptyWidgetRetry = false;
 
@@ -736,6 +862,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     const createAppTool = makeCreateAppTool({ allWidgets, artifactQueue });
 
     for (let loopIdx = 0; loopIdx < MAX_LOOPS; loopIdx++) {
+      if (directModelMessages.length > 0) messages.push(...directModelMessages.splice(0));
       yield* drainQueueToDeferred();
 
       const workspaceToolSet =
@@ -790,7 +917,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
               },
             }),
           }),
-        ...mcpToolsResult?.toolSet,
+        ...(mcpToolsResult ? withDirectExecute(mcpToolsResult.toolSet) : {}),
         ...(workspaceToolSet ?? {}),
       };
 
@@ -834,11 +961,15 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           const exposed = exposedGroups();
           const system = buildSystemPrompt(request, {
             ...promptOptions,
+            ...(webSearchFailedHere && !promptOptions.webSearch ? { webSearch: "failed" as const } : {}),
             toolCatalog: catalog,
             loadedGroups: exposed,
           });
+          const active = activeToolNames(catalog, Object.keys(tools), exposed);
           return {
-            activeTools: activeToolNames(catalog, Object.keys(tools), exposed),
+            activeTools: webSearchFailedHere
+              ? active.filter((name) => !isWebSearchName(mcpEntryBySanitized?.get(name)?.toolName))
+              : active,
             messages: [
               { role: "system" as const, content: system },
               ...(stepMessages[0]?.role === "system" ? stepMessages.slice(1) : stepMessages),
@@ -987,6 +1118,10 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
                   answerArtifactEmitted = true;
                   yield queued;
                 }
+                break;
+              }
+              if (mcpEntryBySanitized?.get(part.toolName)?.direct) {
+                deferredAnswerArtifactEvents.push(...queuedArtifactEvents);
                 break;
               }
               const isMcp = mcpToolNames?.has(part.toolName) ?? false;
@@ -1158,56 +1293,12 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       }
 
       const mcpToolCall = mcpToolsResult
-        ? lastStep?.toolCalls.find((tc) => mcpToolNames!.has(tc.toolName))
+        ? lastStep?.toolCalls.find((tc) => mcpToolNames!.has(tc.toolName) && !mcpEntryBySanitized?.get(tc.toolName)?.direct)
         : undefined;
 
       if (mcpToolCall) {
         const entry = mcpToolsResult!.entries.find((e) => e.sanitizedName === mcpToolCall.toolName)!;
-        const params = { ...((mcpToolCall.input ?? {}) as Record<string, unknown>) };
-        delete params.display_summary;
-
-        if (isDocumentTool(entry.toolName)) {
-          if (!conversationId) {
-            logger.warn(
-              `${entry.toolName} called without X-Trace-Id — doc store keying will fail`,
-            );
-          }
-          params["x-agent-conversation-id"] = conversationId;
-          if (scopeSecret) params["x-agent-scope-sig"] = signScope(scopeSecret, conversationId);
-          const docDelta = buildDocumentsDecoration(pendingDocuments, documentsShipped);
-          if (docDelta) {
-            params["x-agent-documents"] = docDelta;
-            for (const d of docDelta) documentsShipped.add(d.id);
-          }
-          logger.info(
-            `Doc decoration tool=${entry.toolName} pending=${pendingDocuments.size} shipping=${docDelta?.length ?? 0} alreadyShipped=${documentsShipped.size - (docDelta?.length ?? 0)}`,
-            {
-              tool: entry.toolName,
-              conversationId,
-              pendingDocCount: pendingDocuments.size,
-              shippingIds: docDelta?.map((d) => d.id) ?? [],
-            },
-          );
-        }
-
-        if (isPageTool(entry.toolName)) {
-          if (conversationId) {
-            params["x-agent-conversation-id"] = conversationId;
-            if (scopeSecret) params["x-agent-scope-sig"] = signScope(scopeSecret, conversationId);
-          } else {
-            delete params["x-agent-conversation-id"];
-            delete params["x-agent-scope-sig"];
-          }
-        }
-
-        if (isFetchTool(entry.toolName) && scopeSecret) {
-          const url = params.url;
-          if (typeof url === "string" && isGivenAddress(url, addressesGiven(request, prefetched.map((page) => page.overview)))) {
-            params["x-agent-url-sig"] = signUrl(scopeSecret, url);
-          } else {
-            delete params["x-agent-url-sig"];
-          }
-        }
+        const params = decorateMcpParams(entry, (mcpToolCall.input ?? {}) as Record<string, unknown>);
 
         const extraState = await buildContinuationExtraState();
 

@@ -19,6 +19,7 @@ const { clearAllModuleState } = await import("../../helpers/clear-state.ts");
 import type { Authorization, Result, WorkspaceClient } from "../../../src/auth/workspace-client.ts";
 import { modelKnowsTool } from "../../helpers/offered-tools.ts";
 import { logicalUrl } from "../../helpers/logical-url.ts";
+import type { AgentMcp } from "../../../src/mcp/agent-mcp.ts";
 
 const SECRET = "0123456789abcdef0123";
 const ENV = {
@@ -86,13 +87,14 @@ function workspaceStub(): Stub {
   return stub;
 }
 
-function appFor(stub: Stub, extraEnv: Record<string, string> = {}) {
+function appFor(stub: Stub, extraEnv: Record<string, string> = {}, agentMcp: AgentMcp | null = null) {
   const config = loadConfig({ ...ENV, ...extraEnv });
   const store = createLocalStore();
   return createApp({
     config,
     workspace: stub.workspace,
     store,
+    agentMcp,
     limits: createLimits({
       store,
       maxConcurrent: config.maxConcurrentQueries,
@@ -732,5 +734,30 @@ describe("a client that goes away", () => {
     await reader.cancel();
     for (let i = 0; i < 50 && !sawAbort; i++) await new Promise((r) => setTimeout(r, 20));
     expect(sawAbort).toBe(true);
+  });
+});
+
+describe("the agent's own MCP server", () => {
+  const agentMcp: AgentMcp = { url: TOOL_URL, call: async () => ({ content: "[]", reached: true }) };
+
+  it("is asked about under the address the agent calls, however the web app wrote it", async () => {
+    const stub = workspaceStub();
+    const respelled = { ...queryDocuments, url: "HTTP://Agent-MCP:8787/mcp/" };
+    const other = { ...queryDocuments, name: "Other_query_documents", server_id: "other", url: "https://mcp.example.com/mcp" };
+    const res = await ask(appFor(stub, {}, agentMcp), { tools: [respelled, other] });
+    expect(res.status).toBe(200);
+    await readSse(res);
+    expect(stub.authorized[0].request.tools).toEqual([
+      { url: TOOL_URL, toolName: "query_documents" },
+      { url: "https://mcp.example.com/mcp", toolName: "query_documents" },
+    ]);
+  });
+
+  it("is left to the web app when the agent is not configured with it", async () => {
+    const stub = workspaceStub();
+    const respelled = { ...queryDocuments, url: "HTTP://Agent-MCP:8787/mcp/" };
+    const res = await ask(appFor(stub), { tools: [respelled] });
+    await readSse(res);
+    expect(stub.authorized[0].request.tools).toEqual([{ url: "HTTP://Agent-MCP:8787/mcp/", toolName: "query_documents" }]);
   });
 });

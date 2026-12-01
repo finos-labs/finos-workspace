@@ -28,7 +28,7 @@ Built on Node + Hono + the Vercel AI SDK + the Model Context Protocol. Node runs
 - [Node.js](https://nodejs.org) 26, with the npm it ships
 - The FINOS Workspace — needed to use the agent from its UI (the repository's `docker-compose.yml` runs both)
 - At least one LLM provider key: `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, or `NVIDIA_API_KEY` — or a local [Ollama](https://ollama.com) endpoint via `OLLAMA_BASE_URL`
-- Optional, for some of the MCP server's tools: `AGENT_EMBED_MODEL` as `<provider>:<model>` with that provider's key (document search). Web search uses DuckDuckGo and needs no key
+- Optional, for some of the MCP server's tools: `AGENT_EMBED_MODEL` as `<provider>:<model>` with that provider's key (document search). Web search needs the service `WEB_SEARCH_PROVIDER` names (TinyFish, Brave Search, Tavily, Exa, Serper or SearXNG) and its key; `fetch_webpage` fetches pages itself, or through the service `WEB_FETCH_PROVIDER` names (TinyFish, Tavily, Exa or Firecrawl)
 
 ### Run it
 
@@ -53,7 +53,7 @@ Outside the repository's compose stack there is usually no FINOS Workspace API t
 With the repository's `docker-compose.yml`, the agent is already wired in: the web app's `AI_API_URL` points at it and the Copilot is on. To connect a FINOS Workspace by hand, in **AI Library → AI Agents → Add Agent** add the agent as a custom agent:
 
 - **Custom agent** → `http://localhost:7777`. The FINOS Workspace API reads the descriptor at `/agents.json` and sends queries to `/v1/query`: the API makes these calls, so the address must be one the API can reach (a stack with `MODE=local` reaches `localhost` on your machine; a user who is not a superuser can otherwise add only a public `https` address), and the agent needs no CORS settings for the web app.
-- **MCP server** → `http://localhost:8787/mcp`. The FINOS Workspace lists the tools on connect and forwards them to the agent in each request. With the repository's `docker-compose.yml` you do not add it: the API registers it for every user (`DEFAULT_MCP_SERVERS`), and the web app calls it through the API's MCP proxy, which is also where a user's roles are checked on each tool call. The FINOS Workspace's own tools need no registration: the web app gives them to the agent itself.
+- **MCP server** → `http://localhost:8787/mcp`. The FINOS Workspace lists the tools on connect and forwards them to the agent in each request. With the repository's `docker-compose.yml` you do not add it: the API registers it for every user (`DEFAULT_MCP_SERVERS`), and the agent calls its tools itself when `AGENT_MCP_URL` names it (the repository's compose files do), after the API's `authorize` answer has checked the user's roles for every tool. Without `AGENT_MCP_URL`, the web app calls it through the API's MCP proxy, which checks the roles on each call. The FINOS Workspace's own tools need no registration: the web app gives them to the agent itself.
 
 If you only want the MCP server with a different client (Claude Desktop, say), skip the agent and point that client at `http://localhost:8787/mcp`. See [The FINOS Workspace's tools: three surfaces](#the-finos-workspaces-tools-three-surfaces).
 
@@ -131,12 +131,12 @@ This is the agent's irreducible scope — all of it runs without the MCP server:
 
 ### What the optional MCP server owns
 
-Stateless / heavy / cold-start capabilities, exposed over Streamable HTTP MCP. None of these are required for the agent to run. `web_search`, `fetch_webpage` and `inspect_webpage` need no key; the others are registered only when their key or binary is present.
+Stateless / heavy / cold-start capabilities, exposed over Streamable HTTP MCP. None of these are required for the agent to run. `fetch_webpage` and `inspect_webpage` need no key; the others, `web_search` among them, are registered only when their key or binary is present.
 
 | Tool | Backend | Notes |
 |---|---|---|
-| `web_search` | DuckDuckGo (HTML endpoint, no key) | The capability **SEARCH_WEB** (see "The web tools", below). Returns text + web citations via `$agent_kind`. DuckDuckGo can answer a burst of queries with a human-check page; the tool then returns an error that is not retryable and stops asking DuckDuckGo for five minutes, and the agent leaves `web_search` out for the rest of that answer |
-| `fetch_webpage` | `fetchClientUrl` + a DOM in a child process | The capability **FETCH_FROM_WEB**. Fetches a page and holds it for the chat; returns an **overview** (title, description, outline, what it contains, embedded JSON, the first 3,000 characters of its text) and a `page_id`, never the whole page |
+| `web_search` | The service `WEB_SEARCH_PROVIDER` names: `tinyfish`, `brave`, `tavily`, `exa`, `serper` or `searxng`, each with its own key or address; registered only when it is set | The capability **SEARCH_WEB** (see "The web tools", below). Returns text + web citations via `$agent_kind`. A search the service refuses (a bad key, a used-up quota) returns an error, and the agent leaves `web_search` out for the rest of that answer |
+| `fetch_webpage` | `fetchClientUrl`, or the service `WEB_FETCH_PROVIDER` names (`tinyfish`, `tavily`, `exa`, `firecrawl`), + a DOM in a child process | The capability **FETCH_FROM_WEB**. Fetches a page and holds it for the chat; returns an **overview** (title, description, outline, what it contains, embedded JSON, the first 3,000 characters of its text) and a `page_id`, never the whole page |
 | `inspect_webpage` | the held page, read in a child process | Part of **FETCH_FROM_WEB**. Reads a held page by `page_id`, a bounded amount per call: `text` (readable text as markdown, from an offset), `find` (a literal phrase, with its offset and the text around it), `select` (elements by CSS selector), `links`, `tables` (returned as tables the agent loads for SQL), `data` (JSON the page embeds: JSON-LD, `__NEXT_DATA__`; by path), `raw` (the HTML source, from an offset or around a phrase) |
 | `query_documents` | Embeddings from `AGENT_EMBED_MODEL` + in-memory/Redis store | RAG search over uploaded docs (PDF per page, DOCX, TXT/MD/HTML); the files come by signed link or as bytes; each hit is tagged with its page and the tool reports every page with its score; gated by `AGENT_EMBED_MODEL` and its provider's key |
 | `list_documents` | same store | Inventory of docs loaded in the conversation |
