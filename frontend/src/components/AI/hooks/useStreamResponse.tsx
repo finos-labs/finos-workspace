@@ -23,6 +23,7 @@ import {
   type CopilotFile,
   type CopilotFunctionCallError,
   type Message,
+  type PluginArtifactT,
   type SystemSSEContent,
   type ToolMessage,
   useCopilotStore,
@@ -47,6 +48,10 @@ import {
 import { useMcpExecutor } from "./mcp/useMcpExecutor";
 import { useAiFetchRequestInit, type XHeadersT } from "./useAiFetchRequestInit";
 import { useCreateSkillFromConversation } from "./useCreateSkillFromConversation";
+import {
+  pluginArtifactWidgetParams,
+  useCreateWidgetFromArtifact,
+} from "./useCreateWidgetFromArtifact";
 import { useFunctionCall } from "./useFunctionCall";
 import { useManageNavigationBar } from "./useManageNavigationBar";
 import useQueriesLeft from "./useQueriesLeft";
@@ -205,6 +210,19 @@ function useStreamResponse(stopSubmit: () => void) {
       }
     },
     [addTab, navigate, currentDashboard, apiSources],
+  );
+
+  const { createWidgetWithMetadata } = useCreateWidgetFromArtifact();
+
+  const autoAddPluginArtifact = useCallback(
+    (artifact: PluginArtifactT) => {
+      const chatUuid = useCopilotStore.getState().getCurrentChat()?.uuid ?? "";
+      void createWidgetWithMetadata(pluginArtifactWidgetParams(artifact, chatUuid), {
+        name: artifact.name ?? "",
+        description: artifact.description ?? "",
+      });
+    },
+    [createWidgetWithMetadata],
   );
 
   const updateCopilotTitle = useCallback(
@@ -657,6 +675,8 @@ function useStreamResponse(stopSubmit: () => void) {
           copilot.addArtifactToCurrentChat(artifact);
           setStreamedData((prevData) => prevData + artifactMarker);
           if (artifact.type === "app") void autoOpenAppArtifact(artifact);
+          if (artifact.type === "plugin" && artifact.add_to_dashboard)
+            autoAddPluginArtifact(artifact);
 
           break;
         }

@@ -4,6 +4,7 @@ import {
   activeToolNames,
   buildToolCatalog,
   CORE_TOOLS,
+  groupsLoadedByState,
   groupsOfCalledTools,
   makeLoadToolsTool,
   renderToolCatalog,
@@ -195,6 +196,20 @@ describe("the components group", () => {
     expect(group.summary).toContain("C11:");
     expect(group.summary).not.toContain("C12:");
     expect(group.summary.length).toBeLessThan(2_500);
+  });
+});
+
+describe("groupsLoadedByState", () => {
+  it("loads nothing when the state asks for nothing", () => {
+    expect(groupsLoadedByState({ tables: false, documents: false, components: false })).toEqual([]);
+  });
+
+  it("loads the components group when the user has a plugin component, so the model sees it without load_tools", () => {
+    expect(groupsLoadedByState({ tables: false, documents: false, components: true })).toEqual(["components"]);
+  });
+
+  it("loads each group the state makes certain", () => {
+    expect(groupsLoadedByState({ tables: true, documents: true, components: true })).toEqual(["sql", "documents", "components"]);
   });
 });
 

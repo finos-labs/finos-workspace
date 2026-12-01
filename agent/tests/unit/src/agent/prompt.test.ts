@@ -422,7 +422,8 @@ describe("buildSystemPrompt — tool groups", () => {
     const on = buildSystemPrompt(req(), withTools(["sql"]));
     expect(on).toContain("SQL TOOLS:");
     expect(on).toContain("create_artifact renders a table inline");
-    expect(on).toContain("no chart artifact");
+    expect(on).toContain("use a chart component of the `components` group when it lists one");
+    expect(on).not.toContain("no chart artifact");
     expect(on).toContain("create_html_artifact");
     expect(on).toContain("never invent trend columns from a snapshot table");
     expect(on).toContain("a widget id or name is not a table until get_widget_data has fetched it");
@@ -447,7 +448,8 @@ describe("buildSystemPrompt — tool groups", () => {
     expect(on).toContain("update_widget_in_dashboard");
     expect(on).toContain("operation 'create'");
     expect(on).toContain("add_widget_to_dashboard adds a connected/catalog widget to the current tab");
-    expect(on).toContain("add_generative_widget creates inline note/table/chart/html content");
+    expect(on).toContain("add_generative_widget creates inline note or html content");
+    expect(on).toContain("a plugin component goes on the dashboard through show_plugin_artifact with add_to_dashboard");
     expect(on).toContain("get_params_options when needed");
     expect(on).toContain("Omit optional IDs you have no concrete value for");
     expect(on).toContain("update only widgets that actually expose the parameter");

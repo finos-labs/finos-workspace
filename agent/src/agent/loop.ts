@@ -34,6 +34,7 @@ import { buildAllCitations, pagesNamedIn, type CitedWidget } from "../protocol/c
 import {
   activeToolNames,
   buildToolCatalog,
+  groupsLoadedByState,
   groupsOfCalledTools,
   makeLoadToolsTool,
   type ToolCatalog,
@@ -802,13 +803,15 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           : allTools;
       const exposedGroups = (): Set<string> => {
         const exposed = new Set(loadedGroups);
-        if (tables.length > 0 || pendingTables.size > 0) exposed.add("sql");
-        if (
-          (ctx.pendingDocuments?.size ?? 0) > 0 ||
-          documentsShipped.size > 0 ||
-          hasReadableDocumentWidget(request)
-        ) {
-          exposed.add("documents");
+        for (const group of groupsLoadedByState({
+          tables: tables.length > 0 || pendingTables.size > 0,
+          documents:
+            (ctx.pendingDocuments?.size ?? 0) > 0 ||
+            documentsShipped.size > 0 ||
+            hasReadableDocumentWidget(request),
+          components: (request.plugin_artifacts?.length ?? 0) > 0,
+        })) {
+          exposed.add(group);
         }
         return exposed;
       };
