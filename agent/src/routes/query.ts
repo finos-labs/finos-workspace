@@ -22,6 +22,8 @@ import type { UsageCounts } from "../lib/token-usage.ts";
 import { ANONYMOUS, type AppEnv, type Principal, type Services } from "../auth/middleware.ts";
 import type { Capability, Failure, ToolRef } from "../auth/workspace-client.ts";
 import { runAgentLoop, cacheWidgetItemsFromReboot } from "../agent/loop.ts";
+import { toolResultHasError } from "../mcp/results.ts";
+import { endsWithCanonical } from "../agent/tool-groups.ts";
 import { WORKSPACE_BRIDGE_COMMAND_NAMES } from "../protocol/bridge-commands.ts";
 import { AGENT_ID } from "./agents.ts";
 
@@ -412,8 +414,16 @@ async function answerQuery(
     const v = opts[key];
     return typeof v === "string" ? v : undefined;
   };
-  const webSearchOff = opts["workspace-web-search"] === false;
-  if (webSearchOff && body.tools) {
+  const turn = body.messages.slice(body.messages.findLastIndex((m) => m.role === "human") + 1);
+  const webSearchFailed = turn.some(
+    (m) =>
+      m.role === "tool" &&
+      typeof m.input_arguments?.tool_name === "string" &&
+      endsWithCanonical(m.input_arguments.tool_name, "web_search") &&
+      toolResultHasError(m),
+  );
+  const webSearch = opts["workspace-web-search"] === false ? "off" : webSearchFailed ? "failed" : undefined;
+  if (webSearch && body.tools) {
     body.tools = body.tools.filter((t) => toolRef(t).toolName !== "web_search");
   }
 
@@ -550,7 +560,7 @@ async function answerQuery(
         conversationId,
         scopeSecret: services?.config.scopeSecret ?? null,
         disabledCapabilities,
-        webSearchOff,
+        webSearch,
         onUsage,
         signal: clientGone.signal,
       }),

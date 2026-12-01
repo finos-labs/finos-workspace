@@ -384,6 +384,32 @@ describe("what an administrator switched off for a user: the web", () => {
     expect(JSON.stringify(on.calls[0])).not.toContain("WEB SEARCH IS OFF");
   });
 
+  it("takes search away for the rest of the answer once it failed, and gives it back for the next question", async () => {
+    const blocked = {
+      role: "tool",
+      function: "execute_agent_tool",
+      input_arguments: { tool_name: "Agent Tools_web_search", server_id: "agent-tools", parameters: { query: "FINOS news" } },
+      data: [{ items: [{ content: JSON.stringify({ $agent_kind: "error", error: { code: "WEB_SEARCH_BLOCKED", message: "blocked", retryable: false } }) }] }],
+    };
+    const failedTurn = [{ role: "human", content: "news?" }, blocked];
+
+    const spy = makeSpyMockLlm(llmEmitsText("search is unavailable"));
+    currentModel = spy.model;
+    await readSse(await ask(appFor(workspaceStub()), { messages: failedTurn, tools: [webSearch, fetchWebpage] }));
+    expect(modelKnowsTool(spy.calls[0], "web_search")).toBe(false);
+    expect(modelKnowsTool(spy.calls[0], "fetch_webpage")).toBe(true);
+    expect(JSON.stringify(spy.calls[0])).toContain("WEB SEARCH FAILED");
+
+    const next = makeSpyMockLlm(llmEmitsText("ok"));
+    currentModel = next.model;
+    await readSse(await ask(appFor(workspaceStub()), {
+      messages: [...failedTurn, { role: "ai", content: "search is unavailable" }, { role: "human", content: "try now" }],
+      tools: [webSearch, fetchWebpage],
+    }));
+    expect(modelKnowsTool(next.calls[0], "web_search")).toBe(true);
+    expect(JSON.stringify(next.calls[0])).not.toContain("WEB SEARCH FAILED");
+  });
+
   it("takes both away and tells it so when both are switched off", async () => {
     const stub = workspaceStub();
     switchedOff(stub, "SEARCH_WEB", "FETCH_FROM_WEB");

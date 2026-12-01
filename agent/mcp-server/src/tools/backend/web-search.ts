@@ -1,11 +1,27 @@
 import * as cheerio from "cheerio";
 import { z } from "zod";
-import { textItem, webCitationItem, type ContentItem } from "../../lib/typed.ts";
+import { errorItem, textItem, webCitationItem, type ContentItem } from "../../lib/typed.ts";
 
 const SEARCH_URL = "https://html.duckduckgo.com/html/";
 const USER_AGENT = "Mozilla/5.0 (compatible; Agent/1.0)";
 const DEFAULT_RESULTS = 5;
 const MAX_RESULTS = 20;
+export const BLOCKED_PAUSE_MS = 5 * 60_000;
+const DO_NOT_RETRY =
+  "Do not call web_search again in this answer: tell the user that web search is unavailable right now and answer from what you know or from their data.";
+
+let pausedUntil = 0;
+
+export function resetWebSearchPause(): void {
+  pausedUntil = 0;
+}
+
+function unavailable(code: string, reason: string): { content: ContentItem[] } {
+  return { content: [errorItem({ code, message: `${reason} ${DO_NOT_RETRY}`, retryable: false })] };
+}
+
+const blocked = () =>
+  unavailable("WEB_SEARCH_BLOCKED", "DuckDuckGo is refusing automated searches from this server for now (it asked for a human check).");
 
 interface SearchResult {
   title: string;
@@ -65,6 +81,7 @@ export async function webSearchHandler({
   max_results?: number;
 }): Promise<{ content: ContentItem[] }> {
   const limit = Math.min(Math.max(Math.trunc(max_results ?? DEFAULT_RESULTS), 1), MAX_RESULTS);
+  if (Date.now() < pausedUntil) return blocked();
 
   try {
     const response = await fetch(`${SEARCH_URL}?${new URLSearchParams({ q: query })}`, {
@@ -73,13 +90,10 @@ export async function webSearchHandler({
     });
 
     if (response.status === 202) {
-      return {
-        content: [textItem("DuckDuckGo asked for a human check and returned no results. Try again in a moment.")],
-      };
+      pausedUntil = Date.now() + BLOCKED_PAUSE_MS;
+      return blocked();
     }
-    if (!response.ok) {
-      return { content: [textItem(`Search failed (${response.status}).`)] };
-    }
+    if (!response.ok) return unavailable("WEB_SEARCH_FAILED", `DuckDuckGo answered the search with HTTP ${response.status}.`);
 
     const results = parseSearchResults(await response.text(), limit);
     if (results.length === 0) {
@@ -95,7 +109,7 @@ export async function webSearchHandler({
     };
   } catch (err) {
     if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
-      return { content: [textItem("Web search timed out. Try a simpler query.")] };
+      return unavailable("WEB_SEARCH_TIMED_OUT", "The search did not finish in time.");
     }
     throw err;
   }

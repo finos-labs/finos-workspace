@@ -2,7 +2,9 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import { expect } from "expect";
 import { fn } from "jest-mock";
 import {
+  BLOCKED_PAUSE_MS,
   parseSearchResults,
+  resetWebSearchPause,
   webSearchHandler,
 } from "../../../../../mcp-server/src/tools/backend/web-search.ts";
 
@@ -39,12 +41,20 @@ function mockFetch(impl: (url: string, init?: RequestInit) => Response | Promise
   }) as unknown as typeof fetch;
 }
 
+const realNow = Date.now;
+
+const errorOf = (res: { content: { text?: string }[] }) =>
+  (JSON.parse(res.content[0].text ?? "") as { $agent_kind: string; error: { code: string; message: string; retryable: boolean } });
+
 beforeEach(() => {
   globalThis.fetch = realFetch;
+  resetWebSearchPause();
 });
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  Date.now = realNow;
+  resetWebSearchPause();
 });
 
 describe("parseSearchResults", () => {
@@ -130,38 +140,62 @@ describe("webSearchHandler — happy path", () => {
 });
 
 describe("webSearchHandler — failure paths", () => {
-  it("reports DuckDuckGo's human-check page (HTTP 202) instead of calling it 'no results'", async () => {
+  it("reports DuckDuckGo's human-check page (HTTP 202) as an error the model must not retry", async () => {
     mockFetch(() => new Response("<html><body>anomaly-modal</body></html>", { status: 202 }));
     const res = await webSearchHandler({ query: "x" });
     expect(res.content).toHaveLength(1);
-    expect(res.content[0].text).toContain("human check");
+    const error = errorOf(res);
+    expect(error.$agent_kind).toBe("error");
+    expect(error.error).toMatchObject({ code: "WEB_SEARCH_BLOCKED", retryable: false });
+    expect(error.error.message).toContain("human check");
+    expect(error.error.message).toContain("Do not call web_search again in this answer");
   });
 
-  it("surfaces a non-2xx status in a single text item", async () => {
+  it("stops asking DuckDuckGo after a human check, and asks again once the pause is over", async () => {
+    let status = 202;
+    mockFetch(() => (status === 202 ? new Response("anomaly", { status: 202 }) : new Response(PAGE)));
+    await webSearchHandler({ query: "x" });
+    const fetchMock = globalThis.fetch as unknown as { mock: { calls: unknown[] } };
+
+    for (let i = 0; i < 5; i += 1) expect(errorOf(await webSearchHandler({ query: `y${i}` })).error.code).toBe("WEB_SEARCH_BLOCKED");
+    expect(fetchMock.mock.calls).toHaveLength(1);
+
+    status = 200;
+    const later = realNow() + BLOCKED_PAUSE_MS + 1;
+    Date.now = () => later;
+    const res = await webSearchHandler({ query: "z" });
+    expect(fetchMock.mock.calls).toHaveLength(2);
+    expect(res.content[0].text).toContain("Downloads - Apache Kafka");
+  });
+
+  it("reports a non-2xx status as an error the model must not retry, without pausing", async () => {
     mockFetch(() => new Response("<html>blocked</html>", { status: 429 }));
     const res = await webSearchHandler({ query: "x" });
     expect(res.content).toHaveLength(1);
-    expect(res.content[0].text).toContain("Search failed (429)");
+    expect(errorOf(res).error).toMatchObject({ code: "WEB_SEARCH_FAILED", retryable: false });
+    expect(errorOf(res).error.message).toContain("HTTP 429");
+    await webSearchHandler({ query: "again" });
+    expect((globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(2);
   });
 
-  it("returns a timeout text item when the request times out", async () => {
+  it("reports a timeout as an error the model must not retry", async () => {
     globalThis.fetch = fn(() => {
       const err = new Error("timed out");
       err.name = "TimeoutError";
       return Promise.reject(err);
     }) as unknown as typeof fetch;
     const res = await webSearchHandler({ query: "x" });
-    expect(res.content[0].text).toContain("timed out");
+    expect(errorOf(res).error).toMatchObject({ code: "WEB_SEARCH_TIMED_OUT", retryable: false });
   });
 
-  it("returns a timeout text item when AbortError is raised", async () => {
+  it("reports an abort as a timeout error", async () => {
     globalThis.fetch = fn(() => {
       const err = new Error("aborted");
       err.name = "AbortError";
       return Promise.reject(err);
     }) as unknown as typeof fetch;
     const res = await webSearchHandler({ query: "x" });
-    expect(res.content[0].text).toContain("timed out");
+    expect(errorOf(res).error.code).toBe("WEB_SEARCH_TIMED_OUT");
   });
 
   it("rethrows other errors so the MCP runtime can surface them", async () => {
