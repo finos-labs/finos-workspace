@@ -148,7 +148,7 @@ This request is the first one of a chat on the dashboard from the [first tutoria
     },
     "current_page_context": "dashboard"
   },
-  "workspace_options": { "widget-global-search": true, "prompt-suggestions": true, "model": "<provider>:<model>" },
+  "workspace_options": { "widget-global-search": true, "prompt-suggestions": true, "workspace-web-search": true, "model": "<provider>:<model>" },
   "tools": [
     {
       "server_id": "agent-tools",
@@ -162,7 +162,7 @@ This request is the first one of a chat on the dashboard from the [first tutoria
 }
 ```
 
-The dashboard has no tabs, so its widgets sit in a tab whose id and name are `__no_tab__`. A tool has the `server_id` of its MCP server, the `name` that the agent uses for it, which is the server's name and the tool's name joined by an underscore, the `tool_name` that the server knows, the `url` of the server and the tool's `input_schema`.
+The dashboard has no tabs, so its widgets sit in a tab whose id and name are `__no_tab__`. When the user switches Web Search off in the chat's settings, `workspace_options` has `"workspace-web-search": false` and the agent leaves out the `web_search` tool for that request. A tool has the `server_id` of its MCP server, the `name` that the agent uses for it, which is the server's name and the tool's name joined by an underscore, the `tool_name` that the server knows, the `url` of the server and the tool's `input_schema`.
 
 When the model asks for the widget's data, the response ends with a function call, and the browser posts the conversation again. The second request has the same `widgets`, `context`, `workspace_state`, `workspace_options` and `tools`. It leaves out `urls` and `timezone`, because the time zone now travels in the `extra_state` that the agent returned. Its `messages` are the question, the record of the call and the result:
 

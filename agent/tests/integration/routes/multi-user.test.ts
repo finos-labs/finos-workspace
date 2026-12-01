@@ -110,10 +110,11 @@ interface Ask {
   messages?: unknown[];
   model?: string;
   tools?: unknown[];
+  options?: Record<string, unknown>;
 }
 
 function ask(app: ReturnType<typeof appFor>, options: Ask = {}) {
-  const { token = "alice-token", chat = "chat-1", messages = [{ role: "human", content: "hello" }], model, tools = [queryDocuments] } = options;
+  const { token = "alice-token", chat = "chat-1", messages = [{ role: "human", content: "hello" }], model, tools = [queryDocuments], options: extra } = options;
   return app.request("/v1/query", {
     method: "POST",
     headers: {
@@ -121,7 +122,7 @@ function ask(app: ReturnType<typeof appFor>, options: Ask = {}) {
       "X-Trace-Id": chat,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ messages, tools, ...(model ? { workspace_options: { model } } : {}) }),
+    body: JSON.stringify({ messages, tools, ...(model || extra ? { workspace_options: { ...extra, ...(model ? { model } : {}) } } : {}) }),
   });
 }
 
@@ -366,6 +367,19 @@ describe("what an administrator switched off for a user: the web", () => {
     expect(modelKnowsTool(spy.calls[0], "web_search")).toBe(false);
     expect(modelKnowsTool(spy.calls[0], "fetch_webpage")).toBe(true);
     expect(JSON.stringify(spy.calls[0])).toContain("switched off searching the web for this user");
+  });
+
+  it("takes search away when the user switched Web Search off in the chat, and keeps it when on", async () => {
+    const spy = makeSpyMockLlm(llmEmitsText("ok"));
+    currentModel = spy.model;
+    await readSse(await ask(appFor(workspaceStub()), { tools: [webSearch, fetchWebpage], options: { "workspace-web-search": false } }));
+    expect(modelKnowsTool(spy.calls[0], "web_search")).toBe(false);
+    expect(modelKnowsTool(spy.calls[0], "fetch_webpage")).toBe(true);
+
+    const on = makeSpyMockLlm(llmEmitsText("ok"));
+    currentModel = on.model;
+    await readSse(await ask(appFor(workspaceStub()), { tools: [webSearch, fetchWebpage], options: { "workspace-web-search": true } }));
+    expect(modelKnowsTool(on.calls[0], "web_search")).toBe(true);
   });
 
   it("takes both away and tells it so when both are switched off", async () => {

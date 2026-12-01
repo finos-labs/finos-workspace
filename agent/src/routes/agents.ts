@@ -80,6 +80,11 @@ agentsRouter.get(agentsDescriptorRoute.path, (c) => {
         "mcp-tools": true,
         "file-upload": true,
         ...(transcribeModel() ? { "speech-to-text": true } : {}),
+        "workspace-web-search": {
+          label: "Web Search",
+          default: true,
+          description: "Allows the agent to search the web.",
+        },
         "prompt-suggestions": {
           label: "Follow-up Suggestions",
           default: true,

@@ -412,6 +412,9 @@ async function answerQuery(
     const v = opts[key];
     return typeof v === "string" ? v : undefined;
   };
+  if (opts["workspace-web-search"] === false && body.tools) {
+    body.tools = body.tools.filter((t) => toolRef(t).toolName !== "web_search");
+  }
 
   const rawModelId = getOption("model") || process.env.DEFAULT_MODEL;
   if (!rawModelId) {
