@@ -10,26 +10,20 @@ const sdk = vi.hoisted(() => ({
   transportOptions: [] as unknown[],
 }));
 
-vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
+vi.mock("@modelcontextprotocol/client", () => ({
   Client: class {
     connect = sdk.connect;
     request = vi.fn().mockResolvedValue({ tools: [], resources: [], prompts: [] });
   },
-}));
-
-vi.mock("@modelcontextprotocol/sdk/client/streamableHttp.js", () => ({
   StreamableHTTPClientTransport: class {
     close = vi.fn().mockResolvedValue(undefined);
     constructor(_url: URL, options: unknown) {
       sdk.transportOptions.push(options);
     }
   },
-  StreamableHTTPError: class extends Error {
-    code?: number;
+  SdkHttpError: class extends Error {
+    status?: number;
   },
-}));
-
-vi.mock("@modelcontextprotocol/sdk/client/sse.js", () => ({
   SSEClientTransport: class {
     close = vi.fn().mockResolvedValue(undefined);
   },

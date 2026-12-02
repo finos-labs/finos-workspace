@@ -3,6 +3,8 @@ export const LOG_LEVELS = ["trace", "debug", "info", "warning", "error", "fatal"
 export const LOG_FORMATS = ["json", "pretty"] as const;
 const INLINE_TOOL_CALL_MODES = ["on", "off"] as const;
 const DEBUG_TRACE_LEVELS = ["0", "1", "2"] as const;
+export const WEB_SEARCH_PROVIDER_NAMES = ["tinyfish", "brave", "tavily", "exa", "serper", "searxng"] as const;
+export const WEB_FETCH_PROVIDER_NAMES = ["tinyfish", "tavily", "exa", "firecrawl"] as const;
 
 type EnvType = "string" | "secret" | "url" | "origin" | "integer" | "boolean" | "list" | "model" | "model-list" | "enum";
 type EnvProcess = "agent" | "mcp-server";
@@ -182,12 +184,80 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       description: "How long, in seconds, a signed-in user is remembered before the Workspace API is asked about them again. The least is 0.",
     },
     {
+      name: "AGENT_MCP_URL",
+      readBy: AGENT,
+      type: "url",
+      description:
+        "Address of the agent's own MCP server, for example http://agent-mcp:8787/mcp. It must be the same address as that server's entry in the API's DEFAULT_MCP_SERVERS. With AGENT_AUTH=workspace, the agent then calls that server's tools itself, after the API has allowed them for the user, instead of asking the web app to call them. Unset, the web app calls them through the API.",
+    },
+    {
       name: "AGENT_FETCH_ANY_URL",
       readBy: MCP,
       type: "boolean",
       default: "false",
       description:
         "The tool fetch_webpage fetches only an address that was in the conversation, given by the user or listed by a search, a page or a widget, so that text in a page cannot make the agent fetch an address with the user's data in it. With true, it fetches any address.",
+    },
+  ]),
+  ...group("Web search and page fetch", [
+    {
+      name: "WEB_SEARCH_PROVIDER",
+      readBy: MCP,
+      type: "enum",
+      choices: WEB_SEARCH_PROVIDER_NAMES,
+      description:
+        "The service the tool web_search asks. Each service needs its own setting: TINYFISH_API_KEY, BRAVE_SEARCH_API_KEY, TAVILY_API_KEY, EXA_API_KEY, SERPER_API_KEY or SEARXNG_URL. Unset, or with that setting missing, the MCP server offers no web_search and logs why.",
+    },
+    {
+      name: "WEB_FETCH_PROVIDER",
+      readBy: MCP,
+      type: "enum",
+      choices: WEB_FETCH_PROVIDER_NAMES,
+      description:
+        "The service the tool fetch_webpage sends a page's address to, so that the service fetches the page and the MCP server never connects to it. Each service needs its key: TINYFISH_API_KEY, TAVILY_API_KEY, EXA_API_KEY or FIRECRAWL_API_KEY. Unset, the MCP server fetches the page itself.",
+    },
+    {
+      name: "TINYFISH_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of TinyFish, for web_search with WEB_SEARCH_PROVIDER=tinyfish and fetch_webpage with WEB_FETCH_PROVIDER=tinyfish.",
+    },
+    {
+      name: "BRAVE_SEARCH_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of the Brave Search API, for web_search with WEB_SEARCH_PROVIDER=brave.",
+    },
+    {
+      name: "TAVILY_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Tavily, for web_search with WEB_SEARCH_PROVIDER=tavily and fetch_webpage with WEB_FETCH_PROVIDER=tavily.",
+    },
+    {
+      name: "EXA_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Exa, for web_search with WEB_SEARCH_PROVIDER=exa and fetch_webpage with WEB_FETCH_PROVIDER=exa.",
+    },
+    {
+      name: "SERPER_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Serper, for web_search with WEB_SEARCH_PROVIDER=serper.",
+    },
+    {
+      name: "SEARXNG_URL",
+      readBy: MCP,
+      type: "url",
+      description:
+        "Address of a SearXNG instance, for web_search with WEB_SEARCH_PROVIDER=searxng, for example http://searxng:8080. The instance must allow the json format (search.formats in its settings.yml).",
+    },
+    {
+      name: "FIRECRAWL_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Firecrawl, for fetch_webpage with WEB_FETCH_PROVIDER=firecrawl.",
     },
   ]),
   ...group("Limits", [

@@ -56,6 +56,31 @@ describe("buildSystemPrompt — what an administrator switched off for the user"
   });
 });
 
+describe("buildSystemPrompt — Web Search switched off in the chat", () => {
+  it("tells the model to say so at once instead of looking for another way", () => {
+    const out = buildSystemPrompt(req(), { ...withTools(), webSearch: "off" });
+    expect(out).toContain("WEB SEARCH IS OFF");
+    expect(out).toContain("do not look for tools and do not fetch pages");
+    expect(out).toContain("turn it on in the chat's settings");
+  });
+
+  it("says nothing when it is on, and leaves the administrator's wording when search is off for the user anyway", () => {
+    expect(buildSystemPrompt(req(), withTools())).not.toContain("WEB SEARCH IS OFF");
+    const both = buildSystemPrompt(req(), { ...withTools(), webSearch: "off", disabledCapabilities: ["SEARCH_WEB"] });
+    expect(both).toContain("your administrator has switched off searching the web");
+    expect(both).not.toContain("WEB SEARCH IS OFF");
+  });
+});
+
+describe("buildSystemPrompt — web search failed earlier in the answer", () => {
+  it("tells the model the tool is gone and to say so instead of retrying another way", () => {
+    const out = buildSystemPrompt(req(), { ...withTools(), webSearch: "failed" });
+    expect(out).toContain("WEB SEARCH FAILED");
+    expect(out).toContain("do not fetch pages to make up for it");
+    expect(out).not.toContain("WEB SEARCH IS OFF");
+  });
+});
+
 describe("buildSystemPrompt — base content", () => {
   it("always includes the base rules", () => {
     const out = buildSystemPrompt(req());

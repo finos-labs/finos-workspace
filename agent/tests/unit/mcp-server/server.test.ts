@@ -3,6 +3,8 @@ import { expect } from "expect";
 import { fn } from "jest-mock";
 import { logicalUrl } from "../../helpers/logical-url.ts";
 process.env.AGENT_AUTH = "none";
+process.env.WEB_SEARCH_PROVIDER = "tinyfish";
+process.env.TINYFISH_API_KEY = "test-key";
 const { default: server } = await import("../../../mcp-server/src/server.ts");
 
 const realFetch = globalThis.fetch;
