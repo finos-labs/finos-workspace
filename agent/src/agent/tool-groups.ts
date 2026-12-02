@@ -33,13 +33,13 @@ const SQL_NOTES =
   "- execute_sql: SQLite SELECT/WITH only, up to 1000 rows. Result aliases are not saved as columns: to sort, filter, chart or build an artifact from a derived value, define it in the same SQL (a CTE or subquery). In UNION/INTERSECT/EXCEPT, ORDER BY uses output columns or positions (wrap the query in an outer SELECT for a custom sort). Window functions cover moving averages, rankings and cumulative sums.\n" +
   "- peek_table / peek_column_values: cheap previews; peek_table first when names are uncertain (never PRAGMA or SQLite internals). A query that returns 0 rows is not an answer: check the exact values with peek_column_values or SELECT DISTINCT.\n" +
   "- create_artifact renders a table inline. Pass exactly ONE source: `sql`, `from_table_id` (one loaded table as it is) or `data` (raw rows). Call it once per artifact, then go to the final answer. For tabular results and for CSV/export/download/full-table requests use it instead of writing Markdown or CSV rows; keep the final text to the interpretation and the key figures.\n" +
-  "- The FINOS Workspace has no chart artifact: draw a chart as HTML/SVG with create_html_artifact (in the `render` group) from the rows you queried, following the `html-chart` skill. Check that the table has the columns first; never invent trend columns from a snapshot table.\n" +
+  "- For a chart, use a chart component of the `components` group when it lists one (show_plugin_artifact, with `sql` or `from_table_id` and `rows_key`); otherwise draw it as HTML/SVG with create_html_artifact (in the `render` group) from the rows you queried, following the `html-chart` skill. Check that the table has the columns first; never invent trend columns from a snapshot table.\n" +
   "- DEFAULT to these tools for filter / aggregate / chart / table tasks.";
 
 const DASHBOARD_NOTES =
   "You change the user's dashboard through the browser. Use these tools only when the user asks to modify the dashboard or a widget's configuration; a parameter-level imperative like 'update/set/change <param> to <value>' counts even when the word 'widget' or 'dashboard' is absent: call update_widget_in_dashboard on the visible widgets exposing that parameter, or only the named widget when the user names one. " +
   "Read each tool's description first. Identify target widgets from the lists of widgets in this prompt, use their widget_uuid, and update only widgets that actually expose the parameter. " +
-  "add_widget_to_dashboard adds a connected/catalog widget to the current tab by its origin and widget_id (from the lists or search_widgets). add_generative_widget creates inline note/table/chart/html content (inner_tab places it on another tab). " +
+  "add_widget_to_dashboard adds a connected/catalog widget to the current tab by its origin and widget_id (from the lists or search_widgets). add_generative_widget creates inline note or html content, and draws a table or chart as html (inner_tab places it on another tab); a plugin component goes on the dashboard through show_plugin_artifact with add_to_dashboard. " +
   "manage_navigation_bar creates or edits tabs: operation 'create'/'add_tabs'/'remove_tabs' with tabs:[{name}], or 'rename_tabs' with rename_map:{oldId:newName}. " +
   "For enum/dropdown/dynamic parameters call get_params_options when needed and pass exact option values, not display labels; for plain string parameters keep the user's literal value and casing unless the schema or options prove otherwise. Omit optional IDs you have no concrete value for.";
 
@@ -59,7 +59,7 @@ const RENDER_NOTES =
   "- create_table_from_text: extract a JSON table from pasted unstructured text; the result is queryable with execute_sql (the `sql` group).";
 
 const COMPONENT_NOTES =
-  "- show_plugin_artifact shows a plugin's component (the `component` list in the tool says which, what each is for, and the data each takes) in the chat, filled with data you have. Give `data` as the component's schema says. For rows you loaded, use `sql` or `from_table_id` with `rows_key` instead of copying them. The user can add the card to a dashboard as a widget. Call it once per component shown, then go to the final answer and do not repeat the data.";
+  "- show_plugin_artifact shows a plugin's component (the `component` list in the tool says which, what each is for, and the data each takes) in the chat, filled with data you have. Give `data` as the component's schema says. For rows you loaded, use `sql` or `from_table_id` with `rows_key` instead of copying them. The user can add the card to a dashboard as a widget; set `add_to_dashboard` when the user asks for it on the dashboard, and it is placed on the current dashboard too. Prefer a component over an HTML drawing whenever one fits. Call it once per component shown, then go to the final answer and do not repeat the data.";
 
 const PLANNING_NOTES =
   "- _llm_think: show a short plan before a multi-step workflow: `summary` is one concise sentence, the step-by-step plan goes only in `plan`. One workflow-level plan, not repeated planning between routine tool calls. Do not name tools, ids or tables in it.\n" +
@@ -191,7 +191,7 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
   },
 ];
 
-function endsWithCanonical(name: string, canonical: string): boolean {
+export function endsWithCanonical(name: string, canonical: string): boolean {
   return name === canonical || name.endsWith(`_${canonical}`);
 }
 
@@ -240,6 +240,20 @@ export function groupsOfCalledTools(catalog: ToolCatalog, calledTools: Iterable<
     if (group) groups.add(group);
   }
   return [...groups];
+}
+
+export interface GroupLoadingState {
+  tables: boolean;
+  documents: boolean;
+  components: boolean;
+}
+
+export function groupsLoadedByState(state: GroupLoadingState): string[] {
+  return [
+    ...(state.tables ? ["sql"] : []),
+    ...(state.documents ? ["documents"] : []),
+    ...(state.components ? ["components"] : []),
+  ];
 }
 
 export function renderToolCatalog(catalog: ToolCatalog, loaded: ReadonlySet<string>): string {

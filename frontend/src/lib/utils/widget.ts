@@ -111,9 +111,11 @@ export const WIDGETS_WITHOUT_DISABLED = Object.values(WIDGET_CATALOG).reduce<
   return acc;
 }, []);
 
-export function convertAdvancedBackend(source: Source): WidgetT[] {
+export function convertAdvancedBackend(
+  source: Source,
+  pluginTypes: ReadonlySet<string> = getPluginVizTypes(),
+): WidgetT[] {
   const widgets = source.widgets ?? {};
-  const pluginTypes = getPluginVizTypes();
   return Object.keys(widgets).flatMap((widgetId) => {
     const widget = widgets[widgetId];
     if (!isRenderableVizType(widget.type, pluginTypes)) return [];
