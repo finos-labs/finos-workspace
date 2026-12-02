@@ -61,6 +61,7 @@ describe("MCP server — clients that run at the same time", () => {
     const reply = await message(await post({ jsonrpc: "2.0", id: 7, method: "tools/list", params: {} }));
     expect(reply.id).toBe(7);
     const names = (reply as unknown as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    expect(names).toContain("list_documents");
     expect(names).toContain("web_search");
     expect(names).toContain("fetch_webpage");
   });

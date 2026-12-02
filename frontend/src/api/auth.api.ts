@@ -403,13 +403,10 @@ export async function getPreSignedUrl(
   fileUuid: string,
   expiration = 900,
 ): Promise<PresignedUrlReturn> {
-  const { data } = await apiClient
-    .get<PresignedUrlReturn>(`/app/files/${fileUuid}/presigned-url`, {
-      params: { expiration },
-    })
-    .catch((_e: AxiosError) => {
-      return { data: {} as PresignedUrlReturn };
-    });
+  const { data } = await apiClient.get<PresignedUrlReturn>(
+    `/app/files/${fileUuid}/presigned-url`,
+    { params: { expiration } },
+  );
   return data;
 }
 

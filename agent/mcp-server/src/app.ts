@@ -207,16 +207,16 @@ export const TOOLS: readonly Tool[] = [
 
 const PROMPT_NAMES = ["workspace_tool_usage", "workspace_session_context"] as const;
 
-function enabled(entry: Tool, features: McpFeatures): boolean {
+export function isToolEnabled(entry: Tool, features: McpFeatures): boolean {
   if (entry.group === "search") return features.webSearch;
-  if (entry.group === "documents") return features.documents;
+  if (entry.name === "query_documents") return features.documents;
   if (entry.group === "workspace") return features.companion;
   return true;
 }
 
 function toolNames(features: McpFeatures): Record<"backend" | "workspace", string[]> {
   const names = (group: "backend" | "workspace") =>
-    TOOLS.filter((entry) => enabled(entry, features) && (group === "workspace") === (entry.group === "workspace")).map(
+    TOOLS.filter((entry) => isToolEnabled(entry, features) && (group === "workspace") === (entry.group === "workspace")).map(
       (entry) => entry.name,
     );
   return { backend: names("backend"), workspace: names("workspace") };
@@ -229,7 +229,7 @@ export async function buildMcpServer(features: McpFeatures): Promise<McpServer> 
   });
 
   for (const entry of TOOLS) {
-    if (enabled(entry, features)) entry.register(mcp);
+    if (isToolEnabled(entry, features)) entry.register(mcp);
   }
 
   if (features.companion) {

@@ -288,7 +288,7 @@ For a `get_widget_data` result the agent reads `content` as text, fetches a `url
 
 ### Several calls in one step
 
-The browser runs one function call at a time and posts again after each. When the model calls several of the FINOS Workspace's tools or dashboard commands in one step, the agent emits the first and records the others in `extra_state`, in `pending_workspace_calls` or `pending_bridge_calls`. On the next request it emits the next call straight away, without asking the model, so one tool result never leaves the others behind. The final request, which carries the last result, goes to the model.
+The browser runs one function call at a time and posts again after each result. When the model asks for multiple calls in one step, the agent emits them in order and carries the remaining calls in `extra_state.pending_tool_calls`. Each MCP call identifies its server and tool. On the next request, the agent checks that the tool is still available and validates its arguments before emitting it. It asks the model again after the queue drains.
 
 ### Extra state
 
