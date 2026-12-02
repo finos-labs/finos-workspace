@@ -486,6 +486,7 @@ export type PluginArtifactT = BaseArtifact & {
   plugin: { id: string; widget: string };
   data: unknown;
   config?: Record<string, unknown>;
+  add_to_dashboard?: boolean;
 };
 
 export type ArtifactT = TextArtifact | HtmlArtifact | AppArtifactT | PluginArtifactT;
