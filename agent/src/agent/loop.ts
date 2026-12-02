@@ -1,5 +1,6 @@
 import {
   streamText,
+  asSchema,
   hasToolCall,
   stepCountIs,
   type LanguageModel,
@@ -41,17 +42,21 @@ import {
 } from "./tool-groups.ts";
 import { buildSystemPrompt } from "./prompt.ts";
 import { applyParamOverrides, type TieredWidget } from "../widgets/tiers.ts";
-import { extractWidgetItems, type WidgetItem } from "../widgets/parse.ts";
-import { analyzeTable, sanitizeName, type TableInfo } from "../sql/loader.ts";
+import { directRasterImage, type WidgetItem } from "../widgets/parse.ts";
+import { analyzeTable, sanitizeName, sqlSizeLimit, type TableInfo } from "../sql/loader.ts";
 import { linkedToolName, makeMcpTools, type McpToolEntry, type McpToolsResult } from "../mcp/factory.ts";
 import { processMcpResult, type McpCitation } from "../mcp/results.ts";
 import { agentToolError, type AgentMcp } from "../mcp/agent-mcp.ts";
 import { keepToolResult } from "./agent-tool-results.ts";
-import { readExtraState } from "../protocol/extra-state.ts";
+import { readExtraState, type PendingToolCall } from "../protocol/extra-state.ts";
 import { WORKSPACE_SERVER_ID } from "../protocol/workspace-server.ts";
-import { buildMessages } from "./messages.ts";
+import { documentFormat, isImageFormat } from "../protocol/document-formats.ts";
+import { attachmentMetadata, fileWidgetExtension, documentSearchHistory, restoreFileDocuments } from "./file-docs.ts";
+import { WORKSPACE_BRIDGE_COMMANDS } from "../protocol/bridge-commands.ts";
+import { buildTurnMessages } from "./messages.ts";
+import { budgetModelData } from "./model-data.ts";
 import { injectFromReboot, injectSkill, injectWidgetData, mcpResultStatus, type RoundTripContext } from "./round-trip.ts";
-import { getCachedRows, getKeptWidgetData, keepWidgetData } from "./row-cache.ts";
+import { effectiveWidgetInputArgs, getCachedRows, getKeptWidgetData, widgetCacheKey } from "./row-cache.ts";
 import {
   formatToolInputRejectedStatus,
   formatToolResultStatus,
@@ -59,10 +64,10 @@ import {
   formatWidgetDataLoadedStatuses,
   formatWidgetDataRequestStatuses,
 } from "./tool-status.ts";
-import { loadUploadedDocuments, buildDocumentsDecoration, type PendingDocument } from "./documents.ts";
+import { loadUploadedDocuments, buildDocumentsDecoration, searchableFormats } from "./documents.ts";
 import { prefetchUrls, urlCitationId } from "./url-prefetch.ts";
 import { splitContext } from "./context.ts";
-import { earlierEntries } from "./history.ts";
+import { currentTurnStart, earlierEntries } from "./history.ts";
 import { makeRecallConversationTool } from "./tools/recall-conversation.ts";
 import { makeSearchWidgetsTool } from "./tools/search-widgets.ts";
 import {
@@ -70,7 +75,7 @@ import {
   widgetDataSchema,
   type WidgetRequest,
 } from "./tools/widget-data.ts";
-import { makeGetSkillContentTool, getSkillContentSchema } from "./tools/skills.ts";
+import { extractSkillContent, makeGetSkillContentTool, getSkillContentSchema } from "./tools/skills.ts";
 import { agentSkillContent, isAgentSkill } from "../skills/index.ts";
 import { makeWorkspaceTools } from "./tools/workspace.ts";
 import {
@@ -90,7 +95,7 @@ import {
   ZERO_USAGE_COUNTS,
   type UsageCounts,
 } from "../lib/token-usage.ts";
-import { signScope, signUrl } from "../lib/scope.ts";
+import { signScope, signUrl, webSearchProofInput, webSearchScope } from "../lib/scope.ts";
 import { addressesGiven, isFetchTool, isGivenAddress } from "./known-urls.ts";
 import { metrics } from "../lib/metrics.ts";
 import { redactString } from "../lib/redact.ts";
@@ -110,17 +115,7 @@ import { ATTR_SESSION_ID } from "@opentelemetry/semantic-conventions/incubating"
 
 const logger = getLogger(["app", "agent", "loop"]);
 
-export function _widgetCacheKey(uuid: string, inputArgs?: Record<string, unknown>): string {
-  const sortedArgs = inputArgs
-    ? Object.keys(inputArgs).sort().reduce<Record<string, unknown>>((acc, k) => {
-        acc[k] = inputArgs[k];
-        return acc;
-      }, {})
-    : {};
-  return JSON.stringify({ uuid, args: sortedArgs });
-}
-
-const widgetCacheKey = _widgetCacheKey;
+export { widgetCacheKey as _widgetCacheKey, cacheWidgetItemsFromReboot } from "./row-cache.ts";
 
 function artifactPayloads(events: SSEEvent[]): CopilotArtifact[] {
   return events
@@ -139,20 +134,6 @@ type ResolvedWidgetFetch = {
   widget: Widget;
   cacheInputArgs: Record<string, unknown>;
 };
-
-function effectiveWidgetInputArgs(
-  widget: Widget,
-  inputArgs?: Record<string, unknown>,
-): Record<string, unknown> {
-  const resolved = inputArgs ? applyParamOverrides(widget, inputArgs) : widget;
-  const args = Object.fromEntries(
-    resolved.params.map((p) => [p.name, p.current_value ?? p.default_value]),
-  );
-  return {
-    ...args,
-    ...(inputArgs ?? {}),
-  };
-}
 
 function buildDashboardNameByUuid(
   workspaceState: WorkspaceState | null,
@@ -264,13 +245,18 @@ function buildLoadedTablesInventory(
   if (pendingTables.size === 0) return null;
   const lines = [
     "## Already Loaded Queryable Tables",
-    "These tables are already loaded for this conversation. Use `execute_sql`, `peek_table`, or `create_artifact` with these exact table names instead of calling `get_widget_data` again, unless required fields are missing. The listed columns and loaded-row coverage are authoritative; never invent columns or assume dates outside the loaded range. Alias exact columns when you need semantic names. Use display names, not queryable table names, in final answers.",
+    "These tables are already loaded for this conversation. Use these exact table names for analysis or rendering instead of calling `get_widget_data` again, unless required fields are missing. The listed columns and loaded-row coverage are authoritative; never invent columns or assume dates outside the loaded range. Alias exact columns when you need semantic names. Use display names, not queryable table names, in final answers.",
   ];
   const widgetDisplayByTableBase = allWidgets
     .map((widget) => ({ tableBase: sanitizeName(widget.name) || "data", displayName: widget.name }))
     .sort((a, b) => b.tableBase.length - a.tableBase.length);
   for (const [tableName, rows] of pendingTables) {
     if (rows.length === 0) continue;
+    const limit = sqlSizeLimit(tableName, rows.length);
+    if (limit) {
+      lines.push(`- ${limit}`);
+      continue;
+    }
     const table = analyzeTable(tableName, rows);
     const displayName = widgetDisplayByTableBase.find(
       (entry) => table.tableName === entry.tableBase || table.tableName.startsWith(`${entry.tableBase}_`),
@@ -288,6 +274,8 @@ function buildLoadedTablesInventory(
   return lines.length > 2 ? lines.join("\n") : null;
 }
 
+const coverageCollator = new Intl.Collator(undefined, { numeric: true });
+
 function loadedTableCoverage(
   rows: Record<string, unknown>[],
   columns: { name: string; originalName: string; type: string }[],
@@ -297,17 +285,18 @@ function loadedTableCoverage(
     columns.find((column) => /^year$/i.test(column.name));
   if (!temporalColumn) return null;
 
-  const values = rows
-    .map((row) => row[temporalColumn.originalName])
-    .filter((value): value is string | number =>
-      typeof value === "string" || typeof value === "number",
-    )
-    .map((value) => String(value).trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  if (values.length === 0) return null;
-
-  return `"${temporalColumn.name}" ${values[0]} to ${values[values.length - 1]}`;
+  let min: string | undefined;
+  let max: string | undefined;
+  for (const row of rows) {
+    const value = row[temporalColumn.originalName];
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    if (typeof value === "string" && value.length > 80) return null;
+    const text = String(value).trim();
+    if (!text) continue;
+    if (min === undefined || coverageCollator.compare(text, min) < 0) min = text;
+    if (max === undefined || coverageCollator.compare(text, max) > 0) max = text;
+  }
+  return min === undefined ? null : `"${temporalColumn.name}" ${min} to ${max}`;
 }
 
 function buildLoadedSkillsInventory(loadedSkillSlugs: Set<string>): string | null {
@@ -337,14 +326,13 @@ interface AgentRunOptions {
   suggestionsVia?: "inline" | "tool";
 }
 
-const READABLE_DOCUMENT_EXTENSIONS = new Set(["pdf", "docx"]);
-
-function hasReadableDocumentWidget(request: QueryRequest): boolean {
+function hasReadableDocumentWidget(request: QueryRequest, formats: ReadonlySet<string>): boolean {
   const widgets = [...(request.widgets?.primary ?? []), ...(request.widgets?.secondary ?? [])];
   return widgets.some((w) => {
-    const ext = (w.metadata?.extension as string | undefined) ?? (w.metadata?.fileType as string | undefined);
-    return ext ? READABLE_DOCUMENT_EXTENSIONS.has(ext.toLowerCase()) : false;
-  }) || (request.documents?.length ?? 0) > 0;
+    const format = documentFormat(fileWidgetExtension(w) ?? w.widget_type);
+    return format && formats.has(format);
+  }) ||
+    (request.documents?.length ?? 0) > 0;
 }
 
 const DOCUMENT_TOOL_CANONICAL = ["query_documents", "list_documents"] as const;
@@ -443,6 +431,16 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
   const agentTools = (request.tools ?? []) as AgentTool[];
   const mcpToolsResult: McpToolsResult | null =
     agentTools.length > 0 ? makeMcpTools(agentTools, options.agentTools?.mcp.url) : null;
+  const documentTools = mcpToolsResult?.entries.filter((entry) =>
+    entry.toolName === "query_documents" || entry.toolName.endsWith("_query_documents"),
+  ) ?? [];
+  const formatsByTool = new Map(documentTools.map((entry) => [
+    entry, searchableFormats(agentTools.find((tool) => tool.name === entry.toolName && tool.server_id === entry.serverId)),
+  ]));
+  const documentSearch = documentTools.find((entry) => formatsByTool.get(entry)?.has("png")) ??
+    documentTools.find((entry) => formatsByTool.get(entry)?.has("xlsx")) ?? documentTools[0];
+  const formats = documentSearch && formatsByTool.get(documentSearch);
+  const sourceHistory = documentSearch && documentSearchHistory(request.messages);
   const linkedTool = (widget: Widget) => linkedToolName(widget.mcp_tool, mcpToolsResult?.entries ?? []);
   const earlierMessages = earlierEntries(request.messages);
 
@@ -470,10 +468,12 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
   if (isRebootToolTurn) {
     for (const slug of rebootExtra.loaded_skill_slugs ?? []) loadedSkillSlugs.add(slug);
     if (lastMessage.function === "get_skill_content") {
-      const slug = lastMessage.input_arguments?.slug;
-      if (typeof slug === "string" && slug) loadedSkillSlugs.add(slug);
+      const skill = extractSkillContent(lastMessage);
+      if (skill.loaded) loadedSkillSlugs.add(skill.slug);
+      else loadedSkillSlugs.delete(skill.slug);
     }
     for (const d of rebootExtra.documents_shipped ?? []) documentsShipped.add(d);
+    for (const id of sourceHistory?.retryIds ?? []) documentsShipped.delete(id);
   }
   const loadedGroups = new Set<string>(isRebootToolTurn ? (rebootExtra.loaded_tool_groups ?? []).filter((g) => typeof g === "string") : []);
 
@@ -514,9 +514,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       postCount: priorTurnUsage.postCount + 1,
     };
   }
-  const pendingDocuments: Map<string, PendingDocument> = await loadUploadedDocuments(
-    request.documents,
-  );
+  const pendingDocuments = loadUploadedDocuments(request.documents);
   if ((request.documents?.length ?? 0) > 0) {
     logger.warn(
       "request.documents is deprecated — workspace should upload files as file-* widgets in widgets.primary; the agent now ingests them via the get_widget_data round-trip.",
@@ -531,10 +529,23 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       workspaceState,
       timezone: turnTimezone,
       disabledCapabilities,
+      searched: sourceHistory?.indexed,
       webSearch,
       linkedTool,
     };
-    const messages = buildMessages(request, promptOptions);
+    const { messages, firstResultIndex } = buildTurnMessages(request, { ...promptOptions, loadedSkillSlugs });
+
+    for (const doc of pendingDocuments.values()) {
+      if (!isImageFormat(doc.format) || formats?.has(doc.format)) continue;
+      const image = await directRasterImage(doc.format, doc.content_b64, doc.url);
+      if (image) {
+        messages.push({ role: "user", content: [{ type: "text", text: doc.name }, image] });
+        mcpCitations.push({ id: doc.id, type: "document", uri: `agent-doc://${conversationId}/${doc.id}`, title: doc.name });
+      } else {
+        const reason = doc.format === "svg" ? "Reading SVG requires visual search." : "The image could not be read.";
+        messages.push({ role: "user", content: `${doc.name}: ${reason}` });
+      }
+    }
 
     const prefetched = disabledCapabilities.includes("FETCH_FROM_WEB") ? [] : await prefetchUrls(request.urls);
     for (const r of prefetched) {
@@ -548,6 +559,12 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     }
 
     const contextSections: string[] = [];
+    if (sourceHistory?.failures.size) {
+      const repeated = [...sourceHistory.failures].filter(([, attempts]) => attempts > 1).map(([id]) => id);
+      contextSections.push(repeated.length
+        ? `Repeated source processing failures for ${JSON.stringify(repeated)}. Report the returned reason and use any other available evidence. Do not request these sources again in this turn.`
+        : "A source failed to process. Reload a source only for an expired link or a missing index. For a retryable processing error, retry the search once directly using the same source ID. Report the returned reason if processing fails again.");
+    }
     if (prefetched.length > 0) {
       contextSections.push("## Fetched URLs\n");
       for (const r of prefetched) {
@@ -563,18 +580,6 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         contextSections.push(`### ${tb.name}${sub}\n\n${tb.text}`);
       }
     }
-    if (ctxSplit.tables.length > 0) {
-      contextSections.push("\n## Conversation context (tables loaded)\n");
-      for (const t of ctxSplit.tables) {
-        contextSections.push(
-          `- ${t.name} (${t.rows.length} rows) — query with execute_sql`,
-        );
-      }
-    }
-    const loadedTablesInventory = buildLoadedTablesInventory(pendingTables, allWidgets);
-    if (loadedTablesInventory) {
-      contextSections.push(`\n${loadedTablesInventory}`);
-    }
     const loadedSkillsInventory = buildLoadedSkillsInventory(loadedSkillSlugs);
     if (loadedSkillsInventory) {
       contextSections.push(`\n${loadedSkillsInventory}`);
@@ -585,6 +590,8 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         content: contextSections.join("\n\n"),
       });
     }
+    const loadedTablesInventory = buildLoadedTablesInventory(pendingTables, allWidgets);
+    if (loadedTablesInventory) messages.push({ role: "user", content: loadedTablesInventory });
 
     const ctx: RoundTripContext = {
       tables, messages, allWidgets,
@@ -592,13 +599,20 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       pendingTables,
       conversationId,
       pendingDocuments,
-      documentSearchAvailable:
-        mcpToolsResult?.entries.some(
-          (entry) =>
-            entry.toolName === "query_documents" || entry.toolName.endsWith("_query_documents") ||
-            entry.sanitizedName.endsWith("query_documents"),
-        ) ?? false,
+      documentSearchTool: documentSearch?.sanitizedName,
+      searchableFormats: formats,
     };
+
+    const pendingCalls: PendingToolCall[] = [...(rebootExtra.pending_tool_calls ?? [])];
+    if (!rebootExtra.pending_tool_calls) {
+      for (const call of rebootExtra.pending_workspace_calls ?? []) {
+        const entry = mcpToolsResult?.entries.find((tool) => tool.sanitizedName === call.tool_name && tool.serverId === WORKSPACE_SERVER_ID);
+        if (entry) pendingCalls.push({ ...call, tool_name: entry.toolName, server_id: entry.serverId });
+      }
+      for (const call of rebootExtra.pending_bridge_calls ?? []) {
+        if (SSE_BRIDGE_COMMANDS.has(call.function)) pendingCalls.push({ tool_name: call.function, input_arguments: call.input_arguments });
+      }
+    }
 
     async function buildContinuationExtraState(): Promise<Record<string, unknown>> {
       const documentHits = mcpCitations.filter((c) => c.type === "document");
@@ -609,6 +623,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         allWidgets,
       );
       const extraState: Record<string, unknown> = {};
+      if (pendingCalls.length) extraState.pending_tool_calls = [...pendingCalls];
       if (cits.length > 0) extraState.intermediate_citations = cits;
       if (documentHits.length > 0) extraState.document_hits = documentHits;
       if (documentsShipped.size > 0) extraState.documents_shipped = [...documentsShipped];
@@ -669,33 +684,23 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     let webSearchFailedHere = false;
 
     function decorateMcpParams(entry: McpToolEntry, input: Record<string, unknown>): Record<string, unknown> {
-      const params = { ...input };
-      delete params.display_summary;
-
+      const { display_summary: _summary, ...params } = input;
       if (isDocumentTool(entry.toolName)) {
-        if (!conversationId) {
-          logger.warn(
-            `${entry.toolName} called without X-Trace-Id — doc store keying will fail`,
-          );
-        }
         params["x-agent-conversation-id"] = conversationId;
         if (scopeSecret) params["x-agent-scope-sig"] = signScope(scopeSecret, conversationId);
-        const docDelta = buildDocumentsDecoration(pendingDocuments, documentsShipped);
-        if (docDelta) {
-          params["x-agent-documents"] = docDelta;
-          for (const d of docDelta) documentsShipped.add(d.id);
+        if (entry.toolName === "list_documents" || entry.toolName.endsWith("_list_documents")) {
+          const attachments = attachmentMetadata(request.widgets?.primary ?? [], pendingDocuments.values());
+          if (attachments.length) params["x-agent-documents"] = attachments;
+        } else {
+          const supported = formatsByTool.get(entry) ?? new Set<string>();
+          restoreFileDocuments(request.messages, allWidgets, pendingDocuments, supported);
+          const delta = buildDocumentsDecoration(pendingDocuments, documentsShipped, supported);
+          if (delta) {
+            params["x-agent-documents"] = delta;
+            for (const doc of delta) documentsShipped.add(doc.id);
+          }
         }
-        logger.info(
-          `Doc decoration tool=${entry.toolName} pending=${pendingDocuments.size} shipping=${docDelta?.length ?? 0} alreadyShipped=${documentsShipped.size - (docDelta?.length ?? 0)}`,
-          {
-            tool: entry.toolName,
-            conversationId,
-            pendingDocCount: pendingDocuments.size,
-            shippingIds: docDelta?.map((d) => d.id) ?? [],
-          },
-        );
       }
-
       if (isPageTool(entry.toolName)) {
         if (conversationId) {
           params["x-agent-conversation-id"] = conversationId;
@@ -705,7 +710,13 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           delete params["x-agent-scope-sig"];
         }
       }
-
+      if (scopeSecret && conversationId && typeof params.query === "string" && agentTools.some(t =>
+        t.server_id === entry.serverId && t.name === entry.toolName && t.input_schema?.properties?.["x-agent-search-sig"],
+      )) {
+        const scope = webSearchScope(scopeSecret, conversationId);
+        params["x-agent-search-scope"] = scope;
+        params["x-agent-search-sig"] = signScope(scopeSecret, webSearchProofInput(scope, params.query));
+      }
       if (isFetchTool(entry.toolName) && scopeSecret) {
         const url = params.url;
         const given = addressesGiven(
@@ -748,7 +759,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       await keepToolResult(conversationId, { at: direct.historyLength, message: toolMsg });
       const scratch: ModelMessage[] = [];
       const artifactStartIdx = artifactQueue.length;
-      const summary = processMcpResult(toolMsg, {
+      const summary = await processMcpResult(toolMsg, {
         tables: ctx.tables,
         artifactQueue: ctx.artifactQueue,
         citations: ctx.mcpCitations,
@@ -785,62 +796,6 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     let suppressWidgetDataToolForEmptyWidgetRetry = false;
     let suppressWidgetDiscoveryToolsForEmptyWidgetRetry = false;
 
-    if (isRebootToolTurn) {
-      const rebootOut = yield* injectFromReboot(lastMessage as ToolMessage, ctx);
-      const queuedWorkspaceCalls = (rebootExtra.pending_workspace_calls ?? []).flatMap((call) => {
-        const entry = mcpEntryBySanitized?.get(call.tool_name);
-        return entry?.serverId === WORKSPACE_SERVER_ID ? [{ entry, parameters: call.input_arguments }] : [];
-      });
-      const hasQueuedContinuation =
-        (rebootExtra.pending_bridge_calls?.length ?? 0) > 0 || queuedWorkspaceCalls.length > 0;
-      if (rebootOut.terminal && !hasQueuedContinuation) {
-        yield* emitPendingArtifactsBeforeExit();
-        if (rebootOut.terminalMessage) {
-          yield messageChunk(rebootOut.terminalMessage);
-        }
-        return;
-      }
-      suppressWidgetDataToolForEmptyWidgetRetry = rebootOut.suppressWidgetDataTool === true;
-      suppressWidgetDiscoveryToolsForEmptyWidgetRetry =
-        rebootOut.suppressWidgetDiscoveryTools === true;
-      const queuedBridgeCalls = (rebootExtra.pending_bridge_calls ?? []).filter((c) =>
-        SSE_BRIDGE_COMMANDS.has(c.function),
-      );
-      if (queuedWorkspaceCalls.length > 0) {
-        const [next, ...remaining] = queuedWorkspaceCalls;
-        const drainExtraState = await buildContinuationExtraState();
-        if (remaining.length > 0) {
-          drainExtraState.pending_workspace_calls = remaining.map(({ entry, parameters }) => ({
-            tool_name: entry.sanitizedName,
-            input_arguments: parameters,
-          }));
-        }
-        logger.info("Draining queued FINOS Workspace call", {
-          emitting: next.entry.toolName,
-          remaining: remaining.map(({ entry }) => entry.toolName),
-        });
-        yield* emitPendingArtifactsBeforeExit();
-        yield executeAgentTool(next.entry.serverId, next.entry.toolName, next.parameters, drainExtraState);
-        return;
-      }
-      if (queuedBridgeCalls.length > 0) {
-        const [next, ...remaining] = queuedBridgeCalls;
-        const drainExtraState = await buildContinuationExtraState();
-        if (remaining.length > 0) drainExtraState.pending_bridge_calls = remaining;
-        logger.info("Draining queued bridge call", {
-          emitting: next.function,
-          remaining: remaining.map((c) => c.function),
-        });
-        yield* emitPendingArtifactsBeforeExit();
-        yield workspaceCommand(
-          next.function,
-          normalizeBridgeArgs(next.function, next.input_arguments ?? {}),
-          drainExtraState,
-        );
-        return;
-      }
-    }
-
     let createArtifactReasoningEmitted = false;
     const sink = makeTextSink({
       deferredAnswerArtifactEvents,
@@ -859,7 +814,157 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         : `I couldn't finish the response because the model returned an error: ${conciseError}`;
     }
     let suppressWidgetDataToolForCachedRetry = false;
-    const searchTool = makeSearchWidgetsTool(tieredWidgets, linkedTool);
+    let processedLocalCall = false;
+
+    async function* dispatchWidgetFetch(input: Record<string, unknown>): AsyncGenerator<SSEEvent, "finished" | "resolved" | "skipped"> {
+      const parsed = widgetDataSchema.safeParse(input);
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        const issuePath = issue.path.join(".") || "(root)";
+        const errMsg = `get_widget_data arguments invalid at ${issuePath}: ${issue.message}. Expected shape: { widgets: [{ widget_uuid: string, input_args?: object }] }.`;
+        const statusMsg = `${issuePath}: ${issue.message}`;
+        logger.warn(`get_widget_data input rejected by schema: ${errMsg}`);
+        const status = formatToolInputRejectedStatus("get_widget_data", input, statusMsg);
+        yield reasoningStep(status.message, status.eventType ?? "WARNING", status.details);
+        if (!pendingCalls.length) {
+          yield messageChunk(errMsg);
+          return "finished";
+        }
+        return "skipped";
+      }
+      const { widgets: widgetRequests } = parsed.data;
+      const requestedUuidsStr = widgetRequests.map((r) => r.widget_uuid).join(", ");
+      logger.info(
+        `Widget data requested count=${widgetRequests.length} uuids=[${requestedUuidsStr}]`,
+        { count: widgetRequests.length, requestedUuids: widgetRequests.map((r) => r.widget_uuid) },
+      );
+
+      const cachedItems: WidgetItem[] = [];
+      const uncachedFetches: ResolvedWidgetFetch[] = [];
+      const { fetches, unmatched } = resolveWidgetFetches(
+        widgetRequests,
+        allWidgets,
+        dashboardNameByUuid,
+      );
+      logUnmatchedWidgets(unmatched, allWidgets);
+
+      const seenFetchKeys = new Set<string>();
+      for (const fetch of fetches) {
+        const key = widgetCacheKey(fetch.request.widget_uuid, fetch.cacheInputArgs);
+        if (seenFetchKeys.has(key)) continue;
+        seenFetchKeys.add(key);
+        const cached = await getKeptWidgetData(conversationId, key);
+        if (cached && !cached.some((item) => item.documentFormat || (formats?.has("png") && item.parts?.length))) {
+          cachedItems.push(...cached);
+        } else {
+          uncachedFetches.push(fetch);
+        }
+      }
+
+      if (cachedItems.length > 0) {
+        const knownTables = new Set(tables.map((table) => table.tableName));
+        const preparedTables = await injectWidgetData(cachedItems, ctx);
+        const newTables = tables.filter((table) => !knownTables.has(table.tableName));
+        const statuses = formatWidgetDataLoadedStatuses(cachedItems, newTables, {
+          cached: true,
+          preparedTables,
+          tableRows: ctx.pendingTables,
+        });
+        for (const status of statuses) {
+          yield reasoningStep(status.message, status.eventType ?? "INFO", status.details, status.artifacts);
+        }
+      }
+
+      if (uncachedFetches.length > 0) {
+        for (const ev of sink.flushTail()) yield ev;
+        yield* emitNextWidgetFetch(uncachedFetches);
+        return "finished";
+      }
+
+      if (fetches.length === 0) {
+        logger.warn("No matching widgets found for request");
+        for (const ev of sink.flushTail()) yield ev;
+        if (pendingCalls.length) {
+          yield reasoningStep("No matching widgets found for request", "WARNING");
+          return "skipped";
+        }
+        if (!sink.textEmitted) yield messageChunk("I couldn't find the requested widgets.");
+        return "finished";
+      }
+
+      logger.info("All widgets resolved from cache", { count: widgetRequests.length });
+      messages.push({
+        role: "user" as const,
+        content:
+          "The requested widget data is already loaded and has been injected above. " +
+          "Use the loaded tables to answer the question or render the requested view without fetching the same widgets again.",
+      });
+      suppressWidgetDataToolForCachedRetry = true;
+      return "resolved";
+    }
+
+    async function* dispatchPendingCalls(): AsyncGenerator<SSEEvent, boolean> {
+      while (pendingCalls.length) {
+        const call = pendingCalls.shift()!;
+        if (call.server_id !== undefined) {
+          const entry = mcpToolsResult?.entries.find((tool) => tool.toolName === call.tool_name && tool.serverId === call.server_id);
+          if (!entry || !mcpToolsResult) continue;
+          const checked = await asSchema(mcpToolsResult.toolSet[entry.sanitizedName].inputSchema).validate?.(call.input_arguments);
+          if (!checked?.success || !isRecord(checked.value)) {
+            yield reasoningStep(`Invalid arguments for ${entry.toolName}`, "WARNING");
+            continue;
+          }
+          const params = decorateMcpParams(entry, checked.value);
+          yield* emitPendingArtifactsBeforeExit();
+          yield executeAgentTool(entry.serverId, entry.toolName, params, await buildContinuationExtraState());
+          return true;
+        }
+        if (!mcpToolsResult?.workspaceToolsOffered && SSE_BRIDGE_COMMANDS.has(call.tool_name)) {
+          const spec = WORKSPACE_BRIDGE_COMMANDS.find((command) => command.name === call.tool_name);
+          const parsed = spec?.inputSchema.safeParse(call.input_arguments);
+          if (!parsed?.success) continue;
+          yield* emitPendingArtifactsBeforeExit();
+          yield workspaceCommand(call.tool_name, normalizeBridgeArgs(call.tool_name, parsed.data), await buildContinuationExtraState());
+          return true;
+        }
+        if (call.tool_name === "get_skill_content") {
+          const parsed = getSkillContentSchema.safeParse(call.input_arguments);
+          if (!parsed.success) continue;
+          const { slug, reason } = parsed.data;
+          if (isAgentSkill(request, slug)) {
+            loadedSkillSlugs.add(slug);
+            yield injectSkill(slug, agentSkillContent(slug), ctx);
+            processedLocalCall = true;
+            continue;
+          }
+          yield* emitPendingArtifactsBeforeExit();
+          yield getSkillContent(slug, reason, await buildContinuationExtraState());
+          return true;
+        }
+        if (call.tool_name !== "get_widget_data" || !hasWidgets || mcpToolsResult?.widgetDataEntry) continue;
+        const outcome = yield* dispatchWidgetFetch(call.input_arguments);
+        if (outcome === "finished") return true;
+        if (outcome === "resolved") processedLocalCall = true;
+      }
+      return false;
+    }
+
+    if (isRebootToolTurn) {
+      const rebootOut = yield* injectFromReboot(lastMessage, ctx);
+      suppressWidgetDataToolForEmptyWidgetRetry = rebootOut.suppressWidgetDataTool === true;
+      suppressWidgetDiscoveryToolsForEmptyWidgetRetry = rebootOut.suppressWidgetDiscoveryTools === true;
+      if (yield* dispatchPendingCalls()) return;
+      const completedBatch = rebootOut.terminal && request.messages.slice(currentTurnStart(request.messages), -1).some(
+        (message) => message.role === "tool" && Array.isArray(message.extra_state?.pending_tool_calls),
+      );
+      if (rebootOut.terminal && !processedLocalCall && !completedBatch) {
+        yield* emitPendingArtifactsBeforeExit();
+        if (rebootOut.terminalMessage) yield messageChunk(rebootOut.terminalMessage);
+        return;
+      }
+    }
+
+    const searchTool = makeSearchWidgetsTool(tieredWidgets, linkedTool, conversationId);
     const createAppTool = makeCreateAppTool({ allWidgets, artifactQueue });
 
     for (let loopIdx = 0; loopIdx < MAX_LOOPS; loopIdx++) {
@@ -876,6 +981,13 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         artifactQueue,
       });
       const nativeToolSet = makeNativeTools({
+        helperModel: {
+          model: rawModelId,
+          resolvedModel: model,
+          onUsage: (usage) => {
+            cumulativeUsage = accumulateUsage(cumulativeUsage, { ...ZERO_USAGE_COUNTS, ...usage });
+          },
+        },
         pendingTables,
         artifactQueue,
         tables,
@@ -909,7 +1021,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         ...nativeToolSet,
         ...(widgetDataToolEnabled && { get_widget_data: makeWidgetDataTool() }),
         get_skill_content: makeGetSkillContentTool(),
-        ...(earlierMessages.length > 0 && { recall_conversation: makeRecallConversationTool(earlierMessages) }),
+        ...(earlierMessages.length > 0 && { recall_conversation: makeRecallConversationTool(earlierMessages, conversationId) }),
         ...(suggestionsVia === "tool" &&
           promptSuggestionsEnabled && {
             suggest_followups: makeSuggestionsTool({
@@ -938,7 +1050,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           documents:
             (ctx.pendingDocuments?.size ?? 0) > 0 ||
             documentsShipped.size > 0 ||
-            hasReadableDocumentWidget(request),
+            hasReadableDocumentWidget(request, formats ?? new Set()),
           components: (request.plugin_artifacts?.length ?? 0) > 0,
         })) {
           exposed.add(group);
@@ -973,10 +1085,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
             activeTools: webSearchFailedHere
               ? active.filter((name) => !isWebSearchName(mcpEntryBySanitized?.get(name)?.toolName))
               : active,
-            messages: [
-              { role: "system" as const, content: system },
-              ...(stepMessages[0]?.role === "system" ? stepMessages.slice(1) : stepMessages),
-            ],
+            messages: budgetModelData([{ role: "system", content: system }, ...stepMessages.slice(1)], firstResultIndex),
           };
         },
         stopWhen: [
@@ -1069,8 +1178,6 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
                   loopIdx,
                   toolName: part.toolName,
                   toolCallId: part.toolCallId,
-                  input: part.input,
-                  error: errorText,
                 });
                 const status = formatToolInputRejectedStatus(part.toolName, part.input, errorText);
                 yield reasoningStep(status.message, status.eventType ?? "WARNING", status.details);
@@ -1166,8 +1273,6 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
                 loopIdx,
                 toolName: part.toolName,
                 toolCallId: part.toolCallId,
-                input: part.input,
-                error: errorText,
               });
               yield reasoningStep("Tool execution failed", "WARNING", {
                 phase: "output",
@@ -1295,231 +1400,74 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         }
       }
 
-      const mcpToolCall = mcpToolsResult
-        ? lastStep?.toolCalls.find((tc) => mcpToolNames!.has(tc.toolName) && !mcpEntryBySanitized?.get(tc.toolName)?.direct)
-        : undefined;
-
-      if (mcpToolCall) {
-        const entry = mcpToolsResult!.entries.find((e) => e.sanitizedName === mcpToolCall.toolName)!;
-        const params = decorateMcpParams(entry, (mcpToolCall.input ?? {}) as Record<string, unknown>);
-
-        const extraState = await buildContinuationExtraState();
-
-        const paramsBytes = Buffer.byteLength(JSON.stringify(params), "utf-8");
-        logger.info("Emitting executeAgentTool", {
-          conversationId,
-          tool: entry.toolName,
-          serverId: entry.serverId,
-          paramsKeys: Object.keys(params),
-          paramsBytes,
-          extraStateKeys: Object.keys(extraState),
+      for (const call of lastStep?.toolCalls ?? []) {
+        const entry = mcpEntryBySanitized?.get(call.toolName);
+        if (entry?.direct) continue;
+        const roundTrip = entry || call.toolName === "get_skill_content" ||
+          (widgetDataToolEnabled && call.toolName === "get_widget_data") ||
+          (workspaceToolSet && SSE_BRIDGE_COMMANDS.has(call.toolName));
+        if (!roundTrip || !isRecord(call.input) || invalidToolCallIds.has(call.toolCallId)) continue;
+        const { display_summary: _summary, ...input } = call.input;
+        pendingCalls.push({
+          tool_name: entry?.toolName ?? call.toolName,
+          ...(entry && { server_id: entry.serverId }),
+          input_arguments: input,
         });
-
-        if (entry.serverId === WORKSPACE_SERVER_ID) {
-          const queued = (lastStep?.toolCalls ?? []).flatMap((call) => {
-            if (call === mcpToolCall || mcpEntryBySanitized?.get(call.toolName)?.serverId !== WORKSPACE_SERVER_ID) return [];
-            const { display_summary: _summary, ...input } = (call.input ?? {}) as Record<string, unknown>;
-            return [{ tool_name: call.toolName, input_arguments: input }];
-          });
-          if (queued.length > 0) {
-            extraState.pending_workspace_calls = queued;
-            logger.info("Queueing extra FINOS Workspace calls for sequential drain", {
-              emitted: entry.toolName,
-              queued: queued.map((call) => call.tool_name),
-            });
-          }
-        }
-
-        for (const ev of sink.flushTail()) yield ev;
-        yield* emitPendingArtifactsBeforeExit();
-        yield executeAgentTool(entry.serverId, entry.toolName, params, extraState);
-        return;
+      }
+      if (pendingCalls.length) {
+        for (const event of sink.flushTail()) yield event;
+        processedLocalCall = false;
+        if (yield* dispatchPendingCalls()) return;
+        if (processedLocalCall) continue;
       }
 
-      const bridgeCalls =
-        workspaceToolSet
-          ? (lastStep?.toolCalls.filter((tc) =>
-              SSE_BRIDGE_COMMANDS.has(tc.toolName),
-            ) ?? [])
-          : [];
-      if (bridgeCalls.length > 0) {
-        for (const ev of sink.flushTail()) yield ev;
-        yield* emitPendingArtifactsBeforeExit();
-        const [bridgeCall, ...deferred] = bridgeCalls;
-        const bridgeExtraState = await buildContinuationExtraState();
-        if (deferred.length > 0) {
-          bridgeExtraState.pending_bridge_calls = deferred.map((tc) => ({
-            function: tc.toolName,
-            input_arguments: (tc.input ?? {}) as Record<string, unknown>,
-          }));
-          logger.info("Queueing extra bridge calls for sequential drain", {
-            emitted: bridgeCall.toolName,
-            queued: deferred.map((tc) => tc.toolName),
-          });
-        }
-        yield workspaceCommand(
-          bridgeCall.toolName,
-          normalizeBridgeArgs(
-            bridgeCall.toolName,
-            (bridgeCall.input ?? {}) as Record<string, unknown>,
-          ),
-          bridgeExtraState,
+      for (const ev of sink.flushTail()) yield ev;
+      const { cleanTail, suggestions } = sink.takeSuggestions();
+      if (cleanTail) yield streamingMessageChunk(cleanTail);
+      const shownAnswer = sink.text + cleanTail;
+      const terminalToolStop =
+        !sink.textEmitted &&
+        cleanTail.length === 0 &&
+        !answerArtifactEmitted &&
+        !createArtifactReasoningEmitted &&
+        completedToolNames.length > 0;
+      if (terminalToolStop) {
+        const toolNames = completedToolNames;
+        logger.warn("Model stopped after tool calls without final text or round-trip", {
+          loopIdx,
+          toolNames,
+        });
+        yield messageChunk(
+          `I ran ${toolNames.map((name) => `\`${name}\``).join(", ")}, but the model stopped before composing a final answer.`,
         );
-        return;
-      }
-
-      const skillCall = lastStep?.toolCalls.find((tc) => tc.toolName === "get_skill_content");
-      if (skillCall) {
-        const skillParsed = getSkillContentSchema.safeParse(skillCall.input);
-        if (!skillParsed.success) {
-          const issue = skillParsed.error.issues[0];
-          const issuePath = issue.path.join(".") || "(root)";
-          const errMsg = `get_skill_content arguments invalid at ${issuePath}: ${issue.message}. Expected shape: { slug: string, reason?: string }.`;
-          logger.warn(`get_skill_content input rejected by schema: ${errMsg}`);
-          const status = formatToolInputRejectedStatus("get_skill_content", skillCall.input, issue.message);
-          yield reasoningStep(status.message, status.eventType ?? "WARNING", status.details);
-          yield messageChunk(errMsg);
-          return;
-        }
-        const { slug, reason } = skillParsed.data;
-        loadedSkillSlugs.add(slug);
-        if (isAgentSkill(request, slug)) {
-          yield injectSkill(slug, agentSkillContent(slug), ctx);
-          continue;
-        }
-        for (const ev of sink.flushTail()) yield ev;
-        yield* emitPendingArtifactsBeforeExit();
-        yield getSkillContent(slug, reason, await buildContinuationExtraState());
-        return;
-      }
-
-      const widgetCall = lastStep?.toolCalls.find((tc) => tc.toolName === "get_widget_data");
-      if (!widgetCall) {
-        for (const ev of sink.flushTail()) yield ev;
-        const { cleanTail, suggestions } = sink.takeSuggestions();
-        if (cleanTail) yield streamingMessageChunk(cleanTail);
-        const shownAnswer = sink.text + cleanTail;
-        const terminalToolStop =
-          !sink.textEmitted &&
-          cleanTail.length === 0 &&
-          !answerArtifactEmitted &&
-          !createArtifactReasoningEmitted &&
-          completedToolNames.length > 0;
-        if (terminalToolStop) {
-          const toolNames = completedToolNames;
-          logger.warn("Model stopped after tool calls without final text or round-trip", {
-            loopIdx,
-            toolNames,
-          });
-          yield messageChunk(
-            `I ran ${toolNames.map((name) => `\`${name}\``).join(", ")}, but the model stopped before composing a final answer.`,
-          );
-          yield reasoningStep(
-            "Model stopped after tool output without a follow-up action.",
-            "WARNING",
-            { tool_calls: toolNames },
-          );
-        }
-        const all = await buildAllCitations(citedWidgets, mcpCitations, intermediateCitations, allWidgets, shownAnswer);
-        const shouldEmitCitations = all.length > 0 && !terminalToolStop;
-        const documentPages = mcpCitations.flatMap((c) => (c.type === "document" && c.page != null ? [c.page] : []));
-        logger.info(
-          `Citations emission citedWidgets=${citedWidgets.size} mcp=${mcpCitations.length} intermediate=${intermediateCitations.length} totalAfterDedup=${all.length} willEmit=${shouldEmitCitations}`,
-          {
-            documentPagesReturned: documentPages,
-            documentPagesNamed: [...pagesNamedIn(shownAnswer)],
-            citedPages: all.flatMap((c) => c.details.flatMap((d) => (d.Page != null ? [d.Page] : []))),
-            citedWidgetsSize: citedWidgets.size,
-            mcpCitsCount: mcpCitations.length,
-            intermediateCount: intermediateCitations.length,
-            totalAfterDedup: all.length,
-            suppressedForTerminalToolStop: terminalToolStop,
-          },
+        yield reasoningStep(
+          "Model stopped after tool output without a follow-up action.",
+          "WARNING",
+          { tool_calls: toolNames },
         );
-        if (shouldEmitCitations) yield citationCollection({ citations: all });
-        const finalSuggestions = suggestionsVia === "tool" ? capturedSuggestions : suggestions;
-        if (promptSuggestionsEnabled && finalSuggestions.length > 0) {
-          yield promptSuggestions(finalSuggestions);
-        }
-        return;
       }
-
-      const parsed = widgetDataSchema.safeParse(widgetCall.input);
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        const issuePath = issue.path.join(".") || "(root)";
-        const errMsg = `get_widget_data arguments invalid at ${issuePath}: ${issue.message}. Expected shape: { widgets: [{ widget_uuid: string, input_args?: object }] }.`;
-        const statusMsg = `${issuePath}: ${issue.message}`;
-        logger.warn(`get_widget_data input rejected by schema: ${errMsg}`);
-        const status = formatToolInputRejectedStatus("get_widget_data", widgetCall.input, statusMsg);
-        yield reasoningStep(status.message, status.eventType ?? "WARNING", status.details);
-        yield messageChunk(errMsg);
-        return;
-      }
-      const { widgets: widgetRequests } = parsed.data;
-      const requestedUuidsStr = widgetRequests.map((r) => r.widget_uuid).join(", ");
+      const all = await buildAllCitations(citedWidgets, mcpCitations, intermediateCitations, allWidgets, shownAnswer);
+      const shouldEmitCitations = all.length > 0 && !terminalToolStop;
+      const documentPages = mcpCitations.flatMap((c) => (c.type === "document" && c.page != null ? [c.page] : []));
       logger.info(
-        `Widget data requested count=${widgetRequests.length} uuids=[${requestedUuidsStr}]`,
-        { count: widgetRequests.length, requestedUuids: widgetRequests.map((r) => r.widget_uuid) },
+        `Citations emission citedWidgets=${citedWidgets.size} mcp=${mcpCitations.length} intermediate=${intermediateCitations.length} totalAfterDedup=${all.length} willEmit=${shouldEmitCitations}`,
+        {
+          documentPagesReturned: documentPages,
+          documentPagesNamed: [...pagesNamedIn(shownAnswer)],
+          citedPages: all.flatMap((c) => c.details.flatMap((d) => (d.Page != null ? [d.Page] : []))),
+          citedWidgetsSize: citedWidgets.size,
+          mcpCitsCount: mcpCitations.length,
+          intermediateCount: intermediateCitations.length,
+          totalAfterDedup: all.length,
+          suppressedForTerminalToolStop: terminalToolStop,
+        },
       );
-
-      const cachedItems: WidgetItem[] = [];
-      const uncachedFetches: ResolvedWidgetFetch[] = [];
-      const { fetches, unmatched } = resolveWidgetFetches(
-        widgetRequests,
-        allWidgets,
-        dashboardNameByUuid,
-      );
-      logUnmatchedWidgets(unmatched, allWidgets);
-
-      const seenFetchKeys = new Set<string>();
-      for (const fetch of fetches) {
-        const key = widgetCacheKey(fetch.request.widget_uuid, fetch.cacheInputArgs);
-        if (seenFetchKeys.has(key)) continue;
-        seenFetchKeys.add(key);
-        const cached = await getKeptWidgetData(conversationId, key);
-        if (cached) {
-          cachedItems.push(...cached);
-        } else {
-          uncachedFetches.push(fetch);
-        }
+      if (shouldEmitCitations) yield citationCollection({ citations: all });
+      const finalSuggestions = suggestionsVia === "tool" ? capturedSuggestions : suggestions;
+      if (promptSuggestionsEnabled && finalSuggestions.length > 0) {
+        yield promptSuggestions(finalSuggestions);
       }
-
-      if (cachedItems.length > 0) {
-        const knownTables = new Set(tables.map((table) => table.tableName));
-        injectWidgetData(cachedItems, ctx);
-        const newTables = tables.filter((table) => !knownTables.has(table.tableName));
-        const statuses = formatWidgetDataLoadedStatuses(cachedItems, newTables, {
-          cached: true,
-          tableRows: ctx.pendingTables,
-        });
-        for (const status of statuses) {
-          yield reasoningStep(status.message, status.eventType ?? "INFO", status.details, status.artifacts);
-        }
-      }
-
-      if (uncachedFetches.length > 0) {
-        for (const ev of sink.flushTail()) yield ev;
-        if (yield* emitNextWidgetFetch(uncachedFetches)) return;
-        continue;
-      }
-
-      if (fetches.length === 0) {
-        logger.warn("No matching widgets found for request");
-        for (const ev of sink.flushTail()) yield ev;
-        if (!sink.textEmitted) yield messageChunk("I couldn't find the requested widgets.");
-        return;
-      }
-
-      logger.info("All widgets resolved from cache", { count: widgetRequests.length });
-      messages.push({
-        role: "user" as const,
-        content:
-          "The requested widget data is already loaded and has been injected above. " +
-          "Do not call get_widget_data again for the same widgets. Use execute_sql, peek_table, create_artifact, or answer from the loaded tables now.",
-      });
-      suppressWidgetDataToolForCachedRetry = true;
-      continue;
+      return;
     }
 
     logger.warn("Agent loop exhausted without producing a final answer", {
@@ -1564,25 +1512,4 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       logger.warn("Reporting the usage of a request failed", { error });
     }
   }
-}
-
-export async function cacheWidgetItemsFromReboot(
-  toolMsg: ToolMessage,
-  allWidgets: Widget[],
-  scope: string,
-): Promise<WidgetItem[]> {
-  const items = await extractWidgetItems(toolMsg, allWidgets);
-  const queries = (toolMsg.input_arguments?.data_sources as Array<{
-    widget_uuid: string;
-    input_args?: Record<string, unknown>;
-  }>) ?? [];
-  for (let i = 0; i < items.length; i++) {
-    const query = queries[i];
-    const widget = items[i].widget ?? allWidgets.find((w) => w.uuid === items[i].uuid);
-    const inputArgs = widget
-      ? effectiveWidgetInputArgs(widget, query?.input_args)
-      : query?.input_args;
-    await keepWidgetData(scope, widgetCacheKey(items[i].uuid, inputArgs), [items[i]]);
-  }
-  return items;
 }

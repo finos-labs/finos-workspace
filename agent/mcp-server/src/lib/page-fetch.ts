@@ -104,10 +104,10 @@ function statusHint(status: number, service: Service): string {
   return "";
 }
 
-export async function fetchWebPage(url: string): Promise<FetchedWebPage> {
+export async function fetchWebPage(url: string, acceptImages = false): Promise<FetchedWebPage> {
   const setup = webFetchSetup();
   if ("problem" in setup) throw new Error(setup.problem);
-  if (!setup.service) return fetchPage(url);
+  if (!setup.service) return fetchPage(url, acceptImages);
   const { service, key } = setup;
   const [endpoint, init] = service.request(url, key);
   const response = await fetch(endpoint, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });

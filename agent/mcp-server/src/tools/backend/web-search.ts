@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { verifyScope, webSearchProofInput } from "../../../../src/lib/scope.ts";
+import { canRankCandidates, rankCandidates } from "../../../../src/lib/semantic-ranking.ts";
 import { errorItem, textItem, webCitationItem, type ContentItem } from "../../lib/typed.ts";
 
 const DEFAULT_RESULTS = 5;
@@ -121,6 +123,8 @@ function failure(code: string, message: string, retryable: boolean): { content: 
 
 export const webSearchSchema = {
   query: z.string().describe("The search query to find information on the web"),
+  "x-agent-search-scope": z.string().optional().describe("Opaque chat scope for caching search-result embeddings. The agent sets it."),
+  "x-agent-search-sig": z.string().optional().describe("Agent signature binding this query to the chat for model-assisted ranking."),
   max_results: z
     .number()
     .optional()
@@ -128,23 +132,36 @@ export const webSearchSchema = {
     .describe(`Maximum number of results to return (default: ${DEFAULT_RESULTS}, max: ${MAX_RESULTS})`),
 };
 
-export async function webSearchHandler({
-  query,
-  max_results,
-}: {
-  query: string;
-  max_results?: number;
-}): Promise<{ content: ContentItem[] }> {
+type Args = z.input<z.ZodObject<typeof webSearchSchema>>;
+
+function canRankSearch(args: Args): boolean {
+  if (!canRankCandidates()) return false;
+  const secret = process.env.AGENT_SCOPE_SECRET;
+  if (!secret) return process.env.AGENT_AUTH?.trim() === "none";
+  const scope = args["x-agent-search-scope"];
+  const signature = args["x-agent-search-sig"];
+  return !!(scope && signature && verifyScope(secret, webSearchProofInput(scope, args.query), signature));
+}
+
+export async function webSearchHandler(
+  args: Args,
+  context?: { mcpReq?: { signal?: AbortSignal } },
+): Promise<{ content: ContentItem[] }> {
+  const { query, max_results } = args;
+  const signal = context?.mcpReq?.signal;
   const limit = Math.min(Math.max(Math.trunc(max_results ?? DEFAULT_RESULTS), 1), MAX_RESULTS);
   const setup = webSearchSetup();
   if ("problem" in setup) return failure("WEB_SEARCH_UNAVAILABLE", setup.problem, false);
   const { provider, setting } = setup;
-  const [url, init] = provider.request(query, limit, setting);
+  const rank = canRankSearch(args);
+  const [url, init] = provider.request(query, rank ? MAX_RESULTS : limit, setting);
 
   let response: Response;
   try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const timeout = AbortSignal.timeout(TIMEOUT_MS);
+    response = await fetch(url, { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
   } catch (err) {
+    signal?.throwIfAborted();
     if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
       return failure("WEB_SEARCH_TIMED_OUT", `${provider.name} did not answer the search in time.`, true);
     }
@@ -160,12 +177,20 @@ export async function webSearchHandler({
     );
   }
 
-  const results = (await provider.results(response))
+  const candidates = (await provider.results(response))
     .filter((r) => isWebAddress(r.url))
     .map((r) => ({ ...r, title: r.title || r.url }))
-    .slice(0, limit);
-  if (results.length === 0) {
+    .slice(0, rank ? MAX_RESULTS : limit);
+  if (candidates.length === 0) {
     return { content: [textItem("No results found. Try a different query.")] };
+  }
+
+  let results = candidates.slice(0, limit);
+  if (rank && candidates.length > 1) {
+    const ranking = await rankCandidates(query, candidates.map((r) => `${r.title}\n${r.snippet}`), {
+      limit, scope: args["x-agent-search-scope"], signal,
+    });
+    if (ranking.ranked) results = ranking.indexes.map((index) => candidates[index]);
   }
 
   const summaries = results.map((r) => `${r.title}\n${r.url}\n${r.snippet}`);

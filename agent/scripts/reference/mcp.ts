@@ -1,5 +1,5 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { buildMcpServer, CORS_ALLOW_HEADERS, createMcpApp, TOOLS, type ToolGroup } from "../../mcp-server/src/app.ts";
+import { buildMcpServer, CORS_ALLOW_HEADERS, createMcpApp, isToolEnabled, TOOLS, type ToolGroup } from "../../mcp-server/src/app.ts";
 import { jsonSchemaFields, type SchemaField } from "./json-schema.ts";
 
 const ROUTE_SUMMARIES: Record<string, string> = {
@@ -52,7 +52,7 @@ export async function collectMcp(): Promise<McpReference> {
     return {
       name: entry.name,
       group: entry.group,
-      availability: AVAILABILITY[entry.group],
+      availability: isToolEnabled(entry, { documents: false, companion: false, webSearch: false }) ? AVAILABILITY.backend : AVAILABILITY[entry.group],
       scoped: entry.scoped,
       description: item.description ?? "",
       fields: jsonSchemaFields(item.inputSchema),

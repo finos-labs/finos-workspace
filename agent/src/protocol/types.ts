@@ -1,3 +1,5 @@
+import type { UploadedDocumentFormat } from "./document-formats.ts";
+
 export interface WidgetParam {
   name: string;
   type: string;
@@ -104,7 +106,7 @@ export interface WorkspaceState {
   action_history?: string[];
 }
 
-export type UploadedDocumentFormat = "pdf" | "docx" | "txt" | "md" | "html";
+export type { UploadedDocumentFormat } from "./document-formats.ts";
 
 export interface UploadedDocument {
   id: string;
