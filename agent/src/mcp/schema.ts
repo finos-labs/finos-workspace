@@ -93,14 +93,17 @@ export function jsonSchemaToZod(
   const types = Array.isArray(prop.type) ? prop.type : prop.type ? [prop.type] : [];
   const nullable = prop.nullable === true || types.includes("null");
   const nonNullTypes = types.filter((t) => t !== "null");
+  const onlyNull = types.length > 0 && nonNullTypes.length === 0;
 
-  const baseSchema = nonNullTypes.length > 1
-    ? buildUnion(nonNullTypes.map((t) => ({ ...prop, type: t, nullable: false } as JsonSchemaProp)), root, refs)
-    : nonNullTypes.length === 1
-      ? buildSingleTypeSchema(nonNullTypes[0], prop, root, refs)
-      : z.unknown();
+  const baseSchema = onlyNull
+    ? z.null()
+    : nonNullTypes.length > 1
+      ? buildUnion(nonNullTypes.map((t) => ({ ...prop, type: t, nullable: false } as JsonSchemaProp)), root, refs)
+      : nonNullTypes.length === 1
+        ? buildSingleTypeSchema(nonNullTypes[0], prop, root, refs)
+        : z.unknown();
 
-  const withNullable = nullable ? baseSchema.nullable() : baseSchema;
+  const withNullable = nullable && !onlyNull ? baseSchema.nullable() : baseSchema;
   return prop.description && !withNullable.description
     ? withNullable.describe(prop.description)
     : withNullable;
