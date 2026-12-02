@@ -148,8 +148,8 @@ export function useAiFetchRequestInit() {
           if (typeof stateVal === "string" && stateVal) {
             options[key] = stateVal;
           }
-        } else if (stateVal) {
-          options[key] = true;
+        } else {
+          options[key] = Boolean(stateVal);
         }
       } else if (val === true) {
         options[key] = true;

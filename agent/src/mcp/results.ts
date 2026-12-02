@@ -456,6 +456,19 @@ export async function processMcpResult(
 
 export const HISTORY_RENDER_MAX_CHARS = 2_000;
 
+export function toolResultHasError(toolMsg: ToolMessage): boolean {
+  const isError = (value: unknown): boolean =>
+    Array.isArray(value)
+      ? value.some((sub) => isError(typeof sub === "string" ? tryParseJson(sub) : sub))
+      : asTypedItem(value)?.$agent_kind === "error";
+  return (toolMsg.data ?? []).some((entry) =>
+    (entry.items ?? []).some((rawItem) => {
+      const text = readItemText(rawItem);
+      return text !== null && isError(tryParseJson(text));
+    }),
+  );
+}
+
 export function renderToolResultForHistory(toolMsg: ToolMessage): string | null {
   const collected = collectText(HISTORY_RENDER_MAX_CHARS);
   let modelContext: string | null = null;

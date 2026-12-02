@@ -105,7 +105,8 @@ async function searchView(text: string, args: Args, signal?: AbortSignal): Promi
   }).join("\n\n");
 }
 
-export async function inspectWebpageHandler(args: Args, context?: { signal?: AbortSignal }): Promise<{ content: ContentItem[] }> {
+export async function inspectWebpageHandler(args: Args, context?: { mcpReq?: { signal?: AbortSignal } }): Promise<{ content: ContentItem[] }> {
+  const signal = context?.mcpReq?.signal;
   const chat = args["x-agent-conversation-id"];
   const page = chat ? getPage(chat, args.page_id) : undefined;
   if (!chat || !page) {
@@ -128,7 +129,7 @@ export async function inspectWebpageHandler(args: Args, context?: { signal?: Abo
 
       case "find":
       case "search": {
-        const read = (text: string, where: string) => args.view === "search" ? searchView(text, args, context?.signal) : findView(text, args, where);
+        const read = (text: string, where: string) => args.view === "search" ? searchView(text, args, signal) : findView(text, args, where);
         if (!args.selector) return { content: [textItem(await read(page.markdown, "the text"))] };
         const region = await viewPage(asFetched(page), { view: "region", selector: args.selector }, logger);
         return { content: [textItem(region.markdown !== undefined ? await read(region.markdown, "that part of the page") : region.text)] };
@@ -136,7 +137,7 @@ export async function inspectWebpageHandler(args: Args, context?: { signal?: Abo
 
       case "visual": {
         const { inspectFigures } = await import("./web-figures.ts");
-        return { content: await inspectFigures(page, chat, args.query, args.offset ?? 0, clampItems(args.limit, 4, 12), context?.signal) };
+        return { content: await inspectFigures(page, chat, args.query, args.offset ?? 0, clampItems(args.limit, 4, 12), signal) };
       }
 
       case "raw": {
@@ -179,7 +180,7 @@ export async function inspectWebpageHandler(args: Args, context?: { signal?: Abo
       }
     }
   } catch (e) {
-    context?.signal?.throwIfAborted();
+    signal?.throwIfAborted();
     logger.warn("inspect_webpage failed: {error}", { error: e instanceof Error ? e.message : String(e) });
     return {
       content: [errorItem({ code: "PAGE_READ_FAILED", message: "The page could not be read that way (it may be too large or too deeply built).", retryable: false })],

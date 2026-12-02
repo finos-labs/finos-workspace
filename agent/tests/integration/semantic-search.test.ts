@@ -87,12 +87,18 @@ it("finds a passage on a held page with its original offset and never returns th
 });
 
 it("reranks signed web results before limiting and cites only the selected result", async t => {
-  const html = ["Shipments", "Employee headcount"].map((label, i) =>
-    `<div class="result"><a class="result__a" href="https://example.org/${i}">${label}</a><p class="result__snippet">${label} report</p></div>`,
-  ).join("");
+  process.env.WEB_SEARCH_PROVIDER = "brave";
+  process.env.BRAVE_SEARCH_API_KEY = "test-only";
+  const results = ["Shipments", "Employee headcount"].map((label, i) => ({
+    title: label, url: `https://example.org/${i}`, description: `${label} report`,
+  }));
+  const counts: string[] = [];
   let calls = 0;
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    if (url.startsWith("https://html.duckduckgo.com/")) return new Response(html);
+    if (url.startsWith("https://api.search.brave.com/")) {
+      counts.push(new URL(url).searchParams.get("count") ?? "");
+      return Response.json({ web: { results } });
+    }
     calls++;
     return rank(init.body);
   });
@@ -106,6 +112,7 @@ it("reranks signed web results before limiting and cites only the selected resul
     assert.match((await webSearchHandler({ ...args, ...altered })).content[0].text, /Shipments/);
   }
   assert.equal(calls, 1);
+  assert.deepEqual(counts, ["20", "1", "1", "1"]);
 });
 
 it("uses text embeddings for recall across questions and reuses only the current chat's passage vectors", async t => {

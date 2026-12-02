@@ -30,6 +30,10 @@ export function keepChatDataIn(next: Store | null): void {
   store = next;
 }
 
+export function chatDataStore(): Store | null {
+  return store;
+}
+
 const tableKey = (conversationId: string, tableName: string) => `rows:${conversationId}:${tableName}`;
 const tablesKey = (conversationId: string) => `rows:${conversationId}`;
 const widgetDataKey = (scope: string, cacheKey: string) => `widget-data:${scope}:${cacheKey}`;

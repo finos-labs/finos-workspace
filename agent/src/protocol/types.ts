@@ -214,6 +214,7 @@ export interface PluginArtifact {
   plugin: { id: string; widget: string };
   data: Record<string, unknown>;
   config?: Record<string, unknown>;
+  add_to_dashboard?: boolean;
 }
 
 export type CopilotArtifact = HtmlArtifact | AppArtifact | PluginArtifact;

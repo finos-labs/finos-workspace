@@ -23,6 +23,7 @@ const tools = vi.hoisted(() => ({
   query: vi.fn(),
   title: vi.fn(),
   aiEnhancements: false,
+  createWidgetWithMetadata: vi.fn(),
 }));
 
 const context = vi.hoisted(() => ({
@@ -101,6 +102,17 @@ vi.mock("~/components/AI/hooks/mcp/useMcpExecutor", () => ({
 vi.mock("~/components/AI/hooks/useWorkspaceToolExecutor", () => ({
   useWorkspaceToolExecutor: () => tools.executeWorkspaceTool,
 }));
+vi.mock(
+  "~/components/AI/hooks/useCreateWidgetFromArtifact",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("~/components/AI/hooks/useCreateWidgetFromArtifact")
+    >()),
+    useCreateWidgetFromArtifact: () => ({
+      createWidgetWithMetadata: tools.createWidgetWithMetadata,
+    }),
+  }),
+);
 vi.mock("~/components/AI/hooks/useCreateSkillFromConversation", () => ({
   useCreateSkillFromConversation: () => vi.fn(),
 }));
@@ -279,6 +291,50 @@ describe("the answer", () => {
       '<artifact className="Prices"/>Top close is 200.<citation className="c1"/>',
     );
     expect(message.citations?.map((c) => c.id)).toEqual(["c1"]);
+  });
+
+  it("places a plugin component on the dashboard when the agent asks for it", async () => {
+    tools.createWidgetWithMetadata.mockClear();
+    const stream = await startAsking();
+    await stream.send("copilotMessageArtifact", {
+      type: "plugin",
+      uuid: "p1",
+      name: "Sales",
+      description: "Sales by month",
+      plugin: { id: "plotly-charts", widget: "chart" },
+      data: { data: [{ type: "bar", x: ["Jan"], y: [100] }] },
+      add_to_dashboard: true,
+    });
+    await stream.send("done");
+    await stream.end();
+
+    expect(tools.createWidgetWithMetadata).toHaveBeenCalledTimes(1);
+    expect(tools.createWidgetWithMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({
+        widgetType: "plugin",
+        pluginArtifact: expect.objectContaining({
+          plugin: { id: "plotly-charts", widget: "chart" },
+        }),
+        artifact: { uuid: "p1", name: "Sales", chatUuid: "chat-1" },
+      }),
+      { name: "Sales", description: "Sales by month" },
+    );
+  });
+
+  it("leaves a plugin component in the chat when the agent does not ask for the dashboard", async () => {
+    tools.createWidgetWithMetadata.mockClear();
+    const stream = await startAsking();
+    await stream.send("copilotMessageArtifact", {
+      type: "plugin",
+      uuid: "p2",
+      name: "Sales",
+      plugin: { id: "plotly-charts", widget: "chart" },
+      data: {},
+    });
+    await stream.send("done");
+    await stream.end();
+
+    expect(tools.createWidgetWithMetadata).not.toHaveBeenCalled();
   });
 
   it("carries the follow-up suggestions that arrive before the stream is done", async () => {
@@ -539,6 +595,28 @@ describe("concurrent chats", () => {
     });
     expect(getChatStreamingState("chat-1").loading).toBe(false);
     expect(getChatStreamingState("chat-2").command).toBe("A draft");
+  });
+
+  it("keeps a background chat's dashboard component in that chat instead of placing it", async () => {
+    tools.createWidgetWithMetadata.mockClear();
+    const first = await startAsking();
+    await switchToSecondChat();
+    await first.send("copilotMessageArtifact", {
+      type: "plugin",
+      uuid: "p3",
+      name: "Sales",
+      plugin: { id: "plotly-charts", widget: "chart" },
+      data: {},
+      add_to_dashboard: true,
+    });
+    await first.send("done");
+    await first.end();
+
+    expect(tools.createWidgetWithMetadata).not.toHaveBeenCalled();
+    expect(useCopilotStore.getState().getChat("chat-1")?.artifacts).toEqual([
+      expect.objectContaining({ uuid: "p3" }),
+    ]);
+    expect(useCopilotStore.getState().getChat("chat-2")?.artifacts).toEqual([]);
   });
 
   it("titles the originating conversation when its response finishes in the background", async () => {

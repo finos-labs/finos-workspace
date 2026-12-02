@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { textItem, webCitationItem, type ContentItem } from "../../lib/typed.ts";
-import { describePage, fetchPage } from "../../../../src/lib/html-page.ts";
+import { describePage } from "../../../../src/lib/html-page.ts";
 import { renderOverview } from "../../../../src/lib/page-text.ts";
 import { getLogger } from "../../lib/logger.ts";
+import { fetchWebPage } from "../../lib/page-fetch.ts";
 import { holdPage, pageIdFor } from "../../lib/page-store.ts";
 import { conversationIdSchema, scopeProblem, scopeSigSchema } from "../../lib/scope-check.ts";
 import { urlProblem, urlSigSchema } from "../../lib/url-check.ts";
@@ -42,7 +43,7 @@ export async function fetchWebpageHandler(args: {
   if (problem) return { content: [textItem(problem)] };
   try {
     const chat = chatToHold(args);
-    const { page, status } = await fetchPage(url, !!chat && visualSearchAvailable());
+    const { page, status, title: servedTitle } = await fetchWebPage(url, !!chat && visualSearchAvailable());
     const id = await pageIdFor(url);
     if (page.image && chat) {
       const title = new URL(page.url).pathname.split("/").filter(Boolean).at(-1) || hostOf(page.url);
@@ -56,7 +57,7 @@ export async function fetchWebpageHandler(args: {
       ] };
     }
     const overview = await describePage(page, logger);
-    const title = overview.title || hostOf(url);
+    const title = overview.title || servedTitle || hostOf(url);
 
     const held =
       chat !== null &&

@@ -56,6 +56,31 @@ describe("buildSystemPrompt — what an administrator switched off for the user"
   });
 });
 
+describe("buildSystemPrompt — Web Search switched off in the chat", () => {
+  it("tells the model to say so at once instead of looking for another way", () => {
+    const out = buildSystemPrompt(req(), { ...withTools(), webSearch: "off" });
+    expect(out).toContain("WEB SEARCH IS OFF");
+    expect(out).toContain("do not look for tools and do not fetch pages");
+    expect(out).toContain("turn it on in the chat's settings");
+  });
+
+  it("says nothing when it is on, and leaves the administrator's wording when search is off for the user anyway", () => {
+    expect(buildSystemPrompt(req(), withTools())).not.toContain("WEB SEARCH IS OFF");
+    const both = buildSystemPrompt(req(), { ...withTools(), webSearch: "off", disabledCapabilities: ["SEARCH_WEB"] });
+    expect(both).toContain("your administrator has switched off searching the web");
+    expect(both).not.toContain("WEB SEARCH IS OFF");
+  });
+});
+
+describe("buildSystemPrompt — web search failed earlier in the answer", () => {
+  it("tells the model the tool is gone and to say so instead of retrying another way", () => {
+    const out = buildSystemPrompt(req(), { ...withTools(), webSearch: "failed" });
+    expect(out).toContain("WEB SEARCH FAILED");
+    expect(out).toContain("do not fetch pages to make up for it");
+    expect(out).not.toContain("WEB SEARCH IS OFF");
+  });
+});
+
 describe("buildSystemPrompt — base content", () => {
   it("always includes the base rules", () => {
     const out = buildSystemPrompt(req());
@@ -446,10 +471,11 @@ describe("buildSystemPrompt — tool groups", () => {
 
     const on = buildSystemPrompt(req(), withTools(["sql"]));
     expect(on).toContain("SQL TOOLS:");
-    expect(on).toContain("prefer a suitable offered table component");
+    expect(on).toContain("prefer a suitable offered table component of the `components` group");
     expect(on).toContain("Use create_artifact for static HTML or when no offered table component fits");
     expect(on).toContain("create_artifact renders an inline HTML table of up to 500 rows");
-    expect(on).toContain("Prefer a suitable offered chart component unless the user requests HTML/SVG");
+    expect(on).toContain("Prefer a suitable offered chart component of the `components` group unless the user requests HTML/SVG");
+    expect(on).not.toContain("no chart artifact");
     expect(on).toContain("create_html_artifact");
     expect(on).toContain("never invent trend columns from a snapshot table");
     expect(on).toContain("a widget id or name is not a table until get_widget_data has fetched it");
@@ -474,7 +500,8 @@ describe("buildSystemPrompt — tool groups", () => {
     expect(on).toContain("update_widget_in_dashboard");
     expect(on).toContain("operation 'create'");
     expect(on).toContain("add_widget_to_dashboard adds a connected/catalog widget to the current tab");
-    expect(on).toContain("add_generative_widget creates inline note/table/chart/html content");
+    expect(on).toContain("add_generative_widget creates inline note or html content");
+    expect(on).toContain("a plugin component goes on the dashboard through show_plugin_artifact with add_to_dashboard");
     expect(on).toContain("get_params_options when needed");
     expect(on).toContain("Omit optional IDs you have no concrete value for");
     expect(on).toContain("update only widgets that actually expose the parameter");

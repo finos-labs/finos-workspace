@@ -11,26 +11,20 @@ const sdk = vi.hoisted(() => ({
   transportOptions: [] as unknown[],
 }));
 
-vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
+vi.mock("@modelcontextprotocol/client", () => ({
   Client: class {
     connect = sdk.connect;
     request = sdk.request;
   },
-}));
-
-vi.mock("@modelcontextprotocol/sdk/client/streamableHttp.js", () => ({
   StreamableHTTPClientTransport: class {
     close = vi.fn().mockResolvedValue(undefined);
     constructor(_url: URL, options: unknown) {
       sdk.transportOptions.push(options);
     }
   },
-  StreamableHTTPError: class extends Error {
-    code?: number;
+  SdkHttpError: class extends Error {
+    status?: number;
   },
-}));
-
-vi.mock("@modelcontextprotocol/sdk/client/sse.js", () => ({
   SSEClientTransport: class {
     close = vi.fn().mockResolvedValue(undefined);
   },
@@ -117,14 +111,14 @@ describe("useMcp", () => {
     await waitFor(() => expect(result.current.state).toBe("ready"));
     const { signal } = new AbortController();
     await result.current.callTool("query_documents", { query: "late chart" }, signal);
-    expect(sdk.request.mock.lastCall?.[2]).toEqual({
+    expect(sdk.request.mock.lastCall?.[1]).toEqual({
       timeout: 300_000,
       signal,
       resetTimeoutOnProgress: true,
       onprogress: expect.any(Function),
     });
     await result.current.callTool("list_documents", {}, signal);
-    expect(sdk.request.mock.lastCall?.[2]).toEqual({ timeout: 300_000, signal });
+    expect(sdk.request.mock.lastCall?.[1]).toEqual({ timeout: 300_000, signal });
   });
 
   it("connects a remote server through the API proxy with no credential of its own", async () => {

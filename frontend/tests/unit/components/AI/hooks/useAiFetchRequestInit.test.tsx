@@ -303,6 +303,28 @@ describe("useAiFetchRequestInit", () => {
     }
   });
 
+  it("tells the agent when the user switched Web Search off, and when on", async () => {
+    (mockState.selectedCopilot.features as Record<string, unknown>)[
+      "workspace-web-search"
+    ] = {
+      label: "Web Search",
+      default: true,
+    };
+    try {
+      mockState.customFeatureStates = { "workspace-web-search": false };
+      for (const payload of await getPayloads())
+        expect(payload.workspace_options["workspace-web-search"]).toBe(false);
+
+      mockState.customFeatureStates = { "workspace-web-search": true };
+      for (const payload of await getPayloads())
+        expect(payload.workspace_options["workspace-web-search"]).toBe(true);
+    } finally {
+      delete (mockState.selectedCopilot.features as Record<string, unknown>)[
+        "workspace-web-search"
+      ];
+    }
+  });
+
   it("sends no provider keys: the agent gets them from the API", async () => {
     const payloads = await getPayloads();
 

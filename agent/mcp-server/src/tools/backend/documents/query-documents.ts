@@ -5,8 +5,7 @@ import {
   errorItem,
   type ContentItem,
 } from "../../../lib/typed.ts";
-import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
-import type { ServerNotification, ServerRequest } from "@modelcontextprotocol/sdk/types.js";
+import type { ServerContext } from "@modelcontextprotocol/server";
 import { documentExtractionProfile, documentVisionProfile } from "./ingest.ts";
 import { indexPassages } from "./index-passages.ts";
 import { retrieve } from "./retrieve.ts";
@@ -75,7 +74,7 @@ export const queryDocumentsDescription =
   "For a file widget being read for the first time, load it with get_widget_data first.";
 
 type NewDocPayload = ShippedDocument;
-type ToolContext = Pick<RequestHandlerExtra<ServerRequest, ServerNotification>, "signal" | "_meta" | "sendNotification">;
+type ToolContext = { mcpReq: Pick<ServerContext["mcpReq"], "signal" | "_meta" | "notify"> };
 
 async function ingestDocument(
   conversationId: string,
@@ -166,13 +165,13 @@ export async function queryDocumentsHandler(args: {
     };
   }
 
-  const signal = context?.signal;
+  const signal = context?.mcpReq.signal;
   signal?.throwIfAborted();
-  const progressToken = context?._meta?.progressToken;
+  const progressToken = context?.mcpReq._meta?.progressToken;
   let step = 0;
   const progress = (message: string) => {
     if (context && progressToken !== undefined && !signal?.aborted) {
-      void context.sendNotification({ method: "notifications/progress", params: { progressToken, progress: ++step, message } })
+      void context.mcpReq.notify({ method: "notifications/progress", params: { progressToken, progress: ++step, message } })
         .catch(() => logger.debug("Document progress notification could not be delivered", { conversationId }));
     }
   };

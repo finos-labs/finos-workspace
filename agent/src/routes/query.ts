@@ -24,6 +24,11 @@ import { ANONYMOUS, type AppEnv, type Principal, type Services } from "../auth/m
 import type { Billing } from "../auth/limits.ts";
 import type { Capability, Failure, ToolRef } from "../auth/workspace-client.ts";
 import { runAgentLoop } from "../agent/loop.ts";
+import { toolResultHasError } from "../mcp/results.ts";
+import { sameMcpServer } from "../mcp/agent-mcp.ts";
+import { keptToolResults, withKeptToolResults } from "../agent/agent-tool-results.ts";
+import { WORKSPACE_SERVER_ID } from "../protocol/workspace-server.ts";
+import { endsWithCanonical } from "../agent/tool-groups.ts";
 import { AGENT_ID } from "./agents.ts";
 
 const logger = getLogger(["app", "routes", "query"]);
@@ -406,6 +411,19 @@ async function answerQuery(
 
   const workspace = services?.workspace ?? null;
 
+  const chatId = c.req.header("X-Trace-Id") ?? c.req.header("x-trace-id") ?? "";
+  const conversationId = workspace ? scopeKey(principal.userId, chatId) : chatId;
+  const agentMcp = workspace ? (services?.agentMcp ?? null) : null;
+  const browserHistoryLength = body.messages.length;
+  if (agentMcp) {
+    body.messages = withKeptToolResults(body.messages, await keptToolResults(conversationId));
+    if (body.tools) {
+      body.tools = body.tools.map((tool) =>
+        tool.server_id !== WORKSPACE_SERVER_ID && sameMcpServer(tool.url, agentMcp.url) ? { ...tool, url: agentMcp.url } : tool,
+      );
+    }
+  }
+
   const lastMessage = body.messages.at(-1);
   const opts = (raw.workspace_options ?? {}) as Record<string, boolean | string>;
   const hasOption = (key: string): boolean => Boolean(opts[key]);
@@ -413,6 +431,18 @@ async function answerQuery(
     const v = opts[key];
     return typeof v === "string" ? v : undefined;
   };
+  const turn = body.messages.slice(body.messages.findLastIndex((m) => m.role === "human") + 1);
+  const webSearchFailed = turn.some(
+    (m) =>
+      m.role === "tool" &&
+      typeof m.input_arguments?.tool_name === "string" &&
+      endsWithCanonical(m.input_arguments.tool_name, "web_search") &&
+      toolResultHasError(m),
+  );
+  const webSearch = opts["workspace-web-search"] === false ? "off" : webSearchFailed ? "failed" : undefined;
+  if (webSearch && body.tools) {
+    body.tools = body.tools.filter((t) => toolRef(t).toolName !== "web_search");
+  }
 
   const rawModelId = getOption("model") || process.env.DEFAULT_MODEL;
   if (!rawModelId) {
@@ -424,9 +454,6 @@ async function answerQuery(
     return chatNotice(`The model ${rawModelId} is not available here.`);
   }
   const workspaceState = parseWorkspaceState(body.workspace_state);
-
-  const chatId = c.req.header("X-Trace-Id") ?? c.req.header("x-trace-id") ?? "";
-  const conversationId = workspace ? scopeKey(principal.userId, chatId) : chatId;
 
   let disabledCapabilities: Capability[] = [];
   let personalOpenAiKey: string | undefined;
@@ -528,7 +555,15 @@ async function answerQuery(
         promptSuggestionsEnabled,
         conversationId,
         scopeSecret: services?.config.scopeSecret ?? null,
+        agentTools: agentMcp
+          ? {
+              mcp: agentMcp,
+              historyLength: browserHistoryLength,
+              noteCall: () => (services && conversationId ? services.limits.noteRequest(conversationId) : Promise.resolve(true)),
+            }
+          : undefined,
         disabledCapabilities,
+        webSearch,
         onUsage,
         signal: clientGone.signal,
       }),
