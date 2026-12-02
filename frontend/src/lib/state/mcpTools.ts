@@ -1,4 +1,4 @@
-import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import type { ToolAnnotations } from "@modelcontextprotocol/client";
 import { type DebouncedFunc, debounce } from "lodash";
 import isEqual from "lodash.isequal";
 import { toast } from "sonner";

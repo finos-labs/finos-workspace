@@ -191,7 +191,7 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
   },
 ];
 
-function endsWithCanonical(name: string, canonical: string): boolean {
+export function endsWithCanonical(name: string, canonical: string): boolean {
   return name === canonical || name.endsWith(`_${canonical}`);
 }
 

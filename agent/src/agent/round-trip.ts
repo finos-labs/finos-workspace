@@ -649,6 +649,18 @@ function invalidateEmptyWidgetFetchTables(toolMsg: ToolMessage, ctx: RoundTripCo
   return removed;
 }
 
+export function mcpResultStatus(summary: McpResultSummary, queue: SSEEvent[], artifactStartIdx: number): SSEEvent | null {
+  const displayName = mcpDisplayName(summary.serverId, summary.toolName);
+  const queuedArtifacts = peekQueuedArtifacts(queue, artifactStartIdx);
+  const artifacts = [
+    ...queuedArtifacts,
+    ...(queuedArtifacts.length === 0 ? mcpOutputArtifacts(summary, displayName) : []),
+  ];
+  if (!shouldEmitMcpResultStatus(summary, artifacts)) return null;
+  const details = artifacts.length > 0 && summary.errorCount === 0 ? undefined : mcpResultDetails(summary, displayName);
+  return reasoningStep(mcpResultMessage(summary, displayName), summary.errorCount > 0 ? "WARNING" : "INFO", details, artifacts);
+}
+
 export function injectWidgetData(
   widgetItems: WidgetItem[],
   ctx: RoundTripContext,
@@ -863,23 +875,8 @@ export async function* injectFromReboot(
         pendingTables: ctx.pendingTables,
         conversationId: ctx.conversationId,
       });
-      const displayName = mcpDisplayName(summary.serverId, summary.toolName);
-      const queuedArtifacts = peekQueuedArtifacts(ctx.artifactQueue, artifactStartIdx);
-      const artifacts = [
-        ...queuedArtifacts,
-        ...(queuedArtifacts.length === 0 ? mcpOutputArtifacts(summary, displayName) : []),
-      ];
-      if (shouldEmitMcpResultStatus(summary, artifacts)) {
-        const details = artifacts.length > 0 && summary.errorCount === 0
-          ? undefined
-          : mcpResultDetails(summary, displayName);
-        yield reasoningStep(
-          mcpResultMessage(summary, displayName),
-          summary.errorCount > 0 ? "WARNING" : "INFO",
-          details,
-          artifacts,
-        );
-      }
+      const status = mcpResultStatus(summary, ctx.artifactQueue, artifactStartIdx);
+      if (status) yield status;
       return {};
     }
 
