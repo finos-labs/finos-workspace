@@ -123,6 +123,15 @@ def write_agent_env(jwt_secret: str) -> Path | None:
     return AGENT_TARGET
 
 
+def existing_jwt_secret() -> str:
+    if TARGET.exists():
+        for line in TARGET.read_text().splitlines():
+            key, sign, value = line.partition("=")
+            if sign and key == "JWT_SECRET":
+                return value.strip()
+    return ""
+
+
 def render(example: str, values: dict[str, str]) -> str:
     lines = example.splitlines()
     remaining = dict(values)
@@ -139,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Write envs/.env and scripts/cfgs/config.toml for docker compose."
     )
     parser.add_argument(
-        "--admin-email", required=True, help="Email address of the first administrator"
+        "--admin-email", help="Email address of the first administrator (required unless --agent-only)"
     )
     parser.add_argument("--entity-name", default="FINOS Workspace", help="Name of the organization")
     parser.add_argument(
@@ -152,6 +161,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Write only scripts/cfgs/config.toml and leave the environment file alone",
     )
+    parser.add_argument(
+        "--agent-only",
+        action="store_true",
+        help=(
+            "Write only agent/.env, from the JWT_SECRET already in envs/.env: adds the agent's "
+            "settings to an existing install and keeps its secrets and database"
+        ),
+    )
     parser.add_argument("--force", action="store_true", help="Overwrite existing files")
     parser.add_argument(
         "--no-extra-admins",
@@ -162,6 +179,22 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     args = parser.parse_args(argv)
+
+    if args.agent_only:
+        if args.config_only or args.sqlite:
+            parser.error("--agent-only cannot be combined with --config-only or --sqlite")
+        jwt_secret = existing_jwt_secret()
+        if not jwt_secret:
+            sys.stderr.write(f"{TARGET} has no JWT_SECRET; run without --agent-only to create it\n")
+            return 1
+        agent = write_agent_env(jwt_secret)
+        if not agent:
+            sys.stderr.write(f"{AGENT_EXAMPLE} not found\n")
+            return 1
+        sys.stdout.write(f"Wrote {agent}. Recreate the agent containers to load it.\n")
+        return 0
+    if not args.admin_email:
+        parser.error("--admin-email is required unless --agent-only is given")
 
     example, target = (SQLITE_EXAMPLE, SQLITE_TARGET) if args.sqlite else (EXAMPLE, TARGET)
     for path in (CONFIG,) if args.config_only else (target, CONFIG):

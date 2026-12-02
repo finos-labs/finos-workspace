@@ -154,7 +154,7 @@ Services: `mysql`, `valkey`, `init`, `api` (8000), `worker`, `web` (3000), `agen
 
 The root `web` image serves `/config.js` from its container variables, which `docker-compose.yml` takes from the shell: `API_URL` (also the agent's `WORKSPACE_PUBLIC_URL`), `AI_API_URL`, `AI_COPILOT_ENABLED`, `ALLOW_HTML_JS_EXECUTION`, `UI_SHOW_COMPANION_MCP_MODE`. `WEB_URL` sets the agent's `WORKSPACE_ORIGIN` and `AGENT_CORS_ORIGINS`. Both stacks take `WORKSPACE_PLUGINS_DIR` (default `widget-plugins/` at the repo root); the root agent takes `AGENT_MEM_LIMIT` (default `4g`).
 
-To regenerate the settings, run this, then reset the database of the stack in use: `JWT_SECRET` and `WORKSPACE_AES_KEY` change. `--force` keeps `AGENT_SCOPE_SECRET` and the other settings in `agent/.env` and writes a new `AGENT_METERING_TOKEN`; `--config-only --force` rewrites only `config.toml`.
+To regenerate the settings, run this, then reset the database of the stack in use: `JWT_SECRET` and `WORKSPACE_AES_KEY` change. `--force` keeps `AGENT_SCOPE_SECRET` and the other settings in `agent/.env` and writes a new `AGENT_METERING_TOKEN`; `--config-only --force` rewrites only `config.toml`. To add the two agent settings to an install whose `agent/.env` lacks them, without changing any other secret or the database, run `python3 -m scripts.create_local_env --agent-only` in `backend-api/backend`, then recreate `agent` and `agent-mcp`.
 
 ```bash
 (cd backend-api/backend && python3 -m scripts.create_local_env --admin-email <your-email> --force)

@@ -434,3 +434,39 @@ def test_config_only_and_sqlite_leave_agent_alone(agent, tmp_path, monkeypatch):
     assert local_env.main([*ADMIN, "--sqlite", "--force"]) == 0
 
     assert not agent.exists()
+
+
+def test_agent_only_adds_the_agent_settings_and_keeps_the_install(agent, tmp_path):
+    (tmp_path / ".env").write_text("JWT_SECRET=existing-secret\nDB_NAME=kept\n")
+    agent.write_text("DEFAULT_MODEL=provider:model\nNVIDIA_API_KEY=a-key\n")
+
+    assert local_env.main(["--agent-only"]) == 0
+
+    written = parse(agent.read_text())
+    jwt.decode(written["AGENT_METERING_TOKEN"], "existing-secret", algorithms=["HS256"])
+    assert len(written["AGENT_SCOPE_SECRET"]) >= 16
+    assert written["DEFAULT_MODEL"] == "provider:model"
+    assert written["NVIDIA_API_KEY"] == "a-key"
+    assert (tmp_path / ".env").read_text() == "JWT_SECRET=existing-secret\nDB_NAME=kept\n"
+    assert not (tmp_path / "cfgs").exists()
+
+
+def test_agent_only_keeps_the_scope_secret(agent, tmp_path):
+    (tmp_path / ".env").write_text("JWT_SECRET=existing-secret\n")
+    agent.write_text("AGENT_SCOPE_SECRET=keep-this-secret\n")
+
+    assert local_env.main(["--agent-only"]) == 0
+
+    assert parse(agent.read_text())["AGENT_SCOPE_SECRET"] == "keep-this-secret"
+
+
+def test_agent_only_needs_an_existing_jwt_secret(agent, capsys):
+    assert local_env.main(["--agent-only"]) == 1
+
+    assert "no JWT_SECRET" in capsys.readouterr().err
+    assert not agent.exists()
+
+
+def test_admin_email_is_required_without_agent_only(agent):
+    with pytest.raises(SystemExit):
+        local_env.main([])
