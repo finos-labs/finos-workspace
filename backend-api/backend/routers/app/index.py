@@ -30,6 +30,9 @@ from fastapi.responses import (
 from loguru import logger
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import RowMapping, and_, delete, insert, select, update
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -356,6 +359,7 @@ async def finish_sign_in(  # noqa: PLR0914
         "entity_theme_settings": entity_theme_settings,
         "show_changelog": show_changelog,
         "copilot_chats": chats,
+        "copilot_access": await app_helpers.get_user_copilot_access(db, db_user.uuid),
         "questions_history": questions_history,
         "dash_sync": dashboards_complete,
         "user_apps": user_apps_complete,
@@ -984,60 +988,37 @@ async def put_usage(
     db: Annotated[AsyncSession, Depends(aget_write_db)],
     user=Depends(auth_helpers.GetCurrentUser(["uuid"], app_session=True, agent=True)),
 ):
-    limits = await schemas.UsageGet.check_cache(db, user)
-    row = (
-        await db.execute(
-            select(
-                models.UserUsage.number_copilot_calls_day_count,
-                models.UserUsage.number_copilot_tokens_day_count,
-            ).where(models.UserUsage.user_uuid == user.uuid)
-        )
-    ).first()
-    calls, tokens = (row[0] or 0, row[1] or 0) if row else (0, 0)
-    if usage.reset_copilot_count:
-        calls, tokens = 0, 0
-
-    add_count = usage.add_copilot_count
-    new_calls = max(0, calls + add_count - usage.subtract_copilot_count)
-
-    if add_count:
-        if limits.copilot_calls_limit is not None and new_calls > limits.copilot_calls_limit:
-            return schemas.UsageLimitError.limit_error(
-                limits.model_copy(update={"number_copilot_calls_day_count": calls})
-            )
-        if limits.copilot_tokens_limit is not None and tokens >= limits.copilot_tokens_limit:
-            return schemas.UsageLimitError.limit_error(
-                limits.model_copy(update={"number_copilot_tokens_day_count": tokens}),
-                tokens=True,
-            )
-
-    if row is None:
-        query = insert(models.UserUsage).values(
-            user_uuid=user.uuid,
-            number_copilot_calls_day_count=new_calls,
-            number_copilot_tokens_day_count=usage.add_copilot_tokens,
-        )
-    elif usage.reset_copilot_count:
-        query = (
-            update(models.UserUsage)
-            .where(models.UserUsage.user_uuid == user.uuid)
-            .values(
-                number_copilot_calls_day_count=new_calls,
-                number_copilot_tokens_day_count=usage.add_copilot_tokens,
-            )
-        )
+    dialect = db.get_bind().dialect.name
+    if dialect == "mysql":
+        create = mysql_insert(models.UserUsage).values(user_uuid=user.uuid).on_duplicate_key_update(user_uuid=user.uuid)
     else:
-        query = (
-            update(models.UserUsage)
-            .where(models.UserUsage.user_uuid == user.uuid)
-            .values(
-                number_copilot_calls_day_count=new_calls,
-                number_copilot_tokens_day_count=models.UserUsage.number_copilot_tokens_day_count
-                + usage.add_copilot_tokens,
+        create = (sqlite_insert if dialect == "sqlite" else pg_insert)(models.UserUsage).values(user_uuid=user.uuid)
+        create = create.on_conflict_do_nothing(index_elements=["user_uuid"])
+    await db.execute(create)
+    row = (
+        await db.scalars(select(models.UserUsage).where(models.UserUsage.user_uuid == user.uuid).with_for_update())
+    ).one()
+    calls = 0 if usage.reset_copilot_count else row.number_copilot_calls_day_count
+    tokens = 0 if usage.reset_copilot_count else row.number_copilot_tokens_day_count
+    add_count = usage.add_copilot_count or 0
+    new_calls = max(0, calls + add_count - (usage.subtract_copilot_count or 0))
+    if add_count:
+        limits = await app_helpers.get_user_limits(db, user.uuid)
+        calls_over = limits.copilot_calls_day is not None and new_calls > limits.copilot_calls_day
+        tokens_over = limits.copilot_tokens_day is not None and tokens >= limits.copilot_tokens_day
+        if calls_over or tokens_over:
+            current = schemas.UsageGet(
+                number_copilot_calls_day_count=calls,
+                number_copilot_tokens_day_count=tokens,
+                total_file_upload_size_gb_count=row.total_file_upload_size_gb_count,
+                copilot_calls_limit=limits.copilot_calls_day,
+                copilot_tokens_limit=limits.copilot_tokens_day,
+                file_upload_size_limit=limits.upload_size_gb,
             )
-        )
-
-    await db.execute(query)
+            await db.rollback()
+            return schemas.UsageLimitError.limit_error(current, tokens=not calls_over)
+    row.number_copilot_calls_day_count = new_calls
+    row.number_copilot_tokens_day_count = tokens + (usage.add_copilot_tokens or 0)
     await db.commit()
     return await helpers.get_user_usage(user)
 
