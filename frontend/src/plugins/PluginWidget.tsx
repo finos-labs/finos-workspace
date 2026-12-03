@@ -30,7 +30,7 @@ import { LIMITS } from "~/lib/types/widgetsContract";
 import { cn, uuidv4 } from "~/lib/utils";
 import { fetchRequest, sourceStreamHref } from "~/lib/utils/fetch";
 import { bodyParamNames, buildWidgetRequest } from "~/lib/utils/widgetRequest";
-import { provideWidgetRows } from "~/lib/widgetRowsRegistry";
+import { provideWidgetContext, provideWidgetRows } from "~/lib/widgetRowsRegistry";
 import { useActionIcon } from "./actionIcon";
 import {
   assetPath,
@@ -809,6 +809,15 @@ function PluginWidgetBody({
       })
       .catch(() => undefined);
   }, [wantsCopilotContext, data]);
+  useEffect(() => {
+    if (!wantsCopilotContext) return;
+    return provideWidgetContext(widget.id, async () => {
+      const frame = frameRef.current;
+      if (!frame) throw new Error("the widget is not running");
+      const value = await frame.callExport("copilotContext", []);
+      return jsonSize(value) <= MAX_COPILOT_CONTEXT_BYTES ? value : undefined;
+    });
+  }, [wantsCopilotContext, widget.id]);
 
   const providesRows =
     !widget.raw &&
