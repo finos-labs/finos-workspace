@@ -10,6 +10,7 @@ from workspace_mcp.models import (
 )
 from workspace_mcp.server._guidance import describe_tool
 from workspace_mcp.server._helpers import CommandRunner, ToolResponse
+from workspace_mcp.server.access import tool_options
 
 
 def register(server: FastMCP, run: CommandRunner) -> None:
@@ -20,7 +21,8 @@ def register(server: FastMCP, run: CommandRunner) -> None:
                 "Get assigned_holder_url and assigned_agent_id from "
                 "get_workspace_snapshot; do not invent them."
             ),
-        )
+        ),
+        **tool_options("assign_tasks_to_agents"),
     )
     async def assign_tasks_to_agents(
         task_requests: Annotated[
@@ -43,15 +45,17 @@ def register(server: FastMCP, run: CommandRunner) -> None:
     @server.tool(
         description=describe_tool(
             "Load one skill body from the FINOS Workspace skill library.",
-        )
+            "Works for user, plugin and agent skills. Get the slug from list_skills or snapshot.skills.",
+        ),
+        **tool_options("get_skill_content"),
     )
     async def get_skill_content(
         slug: Annotated[
             str,
             Field(
                 description=(
-                    "Exact skill slug from the latest workspace snapshot "
-                    "(snapshot.skills)."
+                    "Exact skill slug from list_skills or the latest workspace "
+                    "snapshot (snapshot.skills)."
                 )
             ),
         ],

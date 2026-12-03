@@ -16,6 +16,7 @@ from api import base, crud, database, models, schemas, source_proxy
 from api.auth_helpers import CustomRow
 from api.widget_plugins import service as widget_plugin_service
 from utilities.config import settings
+from workspace_mcp.server.access import WORKSPACE_TOOLS_SERVER_URL
 
 EXCEPTION_401 = HTTPException(
     status.HTTP_401_UNAUTHORIZED,
@@ -896,6 +897,16 @@ async def _live_roles(db: AsyncSession, entity_uuid: UUID, names: list[str]) -> 
     return {row.name: row.uuid for row in rows}
 
 
+async def grant_workspace_tools(db: AsyncSession, role_uuid: UUID) -> None:
+    await db.execute(
+        insert(models.RoleMcpAccess).values(
+            role_uuid=role_uuid,
+            server_url=WORKSPACE_TOOLS_SERVER_URL,
+            tool_name=schemas.ALL_MCP_TOOLS,
+        )
+    )
+
+
 async def create_default_roles(db: AsyncSession, entity_uuid: UUID) -> dict[str, UUID]:
     roles = await _live_roles(db, entity_uuid, list(DEFAULT_ROLES))
     for name, role_settings in DEFAULT_ROLES.items():
@@ -922,6 +933,7 @@ async def create_default_roles(db: AsyncSession, entity_uuid: UUID) -> dict[str,
                         tool_name=schemas.ALL_MCP_TOOLS,
                     )
                 )
+            await grant_workspace_tools(db, roles[name])
     return roles
 
 

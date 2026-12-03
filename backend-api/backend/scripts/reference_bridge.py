@@ -28,9 +28,26 @@ COMMAND_MEANINGS = {
     "navigate_workspace": "Moves the tab to a dashboard or to an inner tab.",
     "manage_backends": "Lists, adds, updates, refreshes or removes data backends.",
     "manage_apps": "Lists, reads or instantiates apps, which are dashboard templates.",
+    "list_mcp_servers": (
+        "Lists the user's MCP servers and the servers that their backends declare, without the values of the headers."
+    ),
+    "save_mcp_server": "Adds a user MCP server or changes one, and waits for its connection to settle.",
+    "remove_mcp_servers": "Removes user MCP servers.",
+    "search_mcp_tools": "Searches the tools of the enabled MCP servers.",
+    "execute_agent_tool": "Calls one tool of an enabled MCP server.",
+    "list_skills": "Lists the user, plugin and agent skills.",
+    "save_skill": "Adds a user skill or changes one.",
+    "delete_skills": "Deletes user skills.",
+    "list_prompts": "Lists the saved prompts.",
+    "save_prompt": "Saves a prompt or changes a saved one.",
+    "delete_prompts": "Deletes saved prompts.",
 }
 
-COMMAND_TOOLS = {"update_dashboard_layout": "update_widget_layout", "get_widgets_schema": None}
+COMMAND_TOOLS = {
+    "update_dashboard_layout": "update_widget_layout",
+    "execute_agent_tool": "call_mcp_tool",
+    "get_widgets_schema": None,
+}
 
 MESSAGE_MEANINGS = {
     "session_ready": (
