@@ -57,7 +57,7 @@ import {
   buildWidgetRequest,
   type RequestProblem,
 } from "~/lib/utils/widgetRequest";
-import { widgetRows } from "~/lib/widgetRowsRegistry";
+import { widgetContext, widgetRows } from "~/lib/widgetRowsRegistry";
 import { fileAnswerOf } from "~/plugins/fileAnswer";
 import { resolveVizHandler } from "~/plugins/registry";
 import { buildHtmlWidget, buildNoteWidget } from "./buildWidget";
@@ -320,6 +320,7 @@ export function useFunctionCall() {
           continue;
         }
 
+        let liveContext: Promise<unknown> | undefined;
         if (dataSource.origin !== "the backend") {
           const { origin, id, input_args } = dataSource;
           const widgetUuid = dataSource.widget_uuid;
@@ -331,14 +332,18 @@ export function useFunctionCall() {
               args: input_args,
             })
           ) {
+            liveContext = widgetContext(widgetUuid)?.catch(() => undefined);
             const rows = widgetRows(widgetUuid);
             if (rows) {
               finalResults.push(
-                await rows.then(convertToCopilotData, (error) =>
-                  toFunctionCallError(
-                    error,
-                    `Reading the rows of ${describeDataSource(dataSource)} failed.`,
+                await withWidgetContext(
+                  await rows.then(convertToCopilotData, (error) =>
+                    toFunctionCallError(
+                      error,
+                      `Reading the rows of ${describeDataSource(dataSource)} failed.`,
+                    ),
                   ),
+                  liveContext,
                 ),
               );
               continue;
@@ -350,7 +355,12 @@ export function useFunctionCall() {
               );
               const cachedData = widgetData?.data;
               if (widgetData && isTruthy(cachedData)) {
-                finalResults.push(convertToCopilotData(cachedData));
+                finalResults.push(
+                  await withWidgetContext(
+                    convertToCopilotData(cachedData),
+                    liveContext,
+                  ),
+                );
                 continue;
               }
             } catch (error) {
@@ -392,7 +402,9 @@ export function useFunctionCall() {
               );
               break;
           }
-          finalResults.push(convertToCopilotData(result));
+          finalResults.push(
+            await withWidgetContext(convertToCopilotData(result), liveContext),
+          );
         } catch (error) {
           console.error("Error fetching data", error);
           finalResults.push(
@@ -1113,6 +1125,25 @@ function binaryFileFormat(mime: string) {
   return (["png", "jpeg", "gif", "webp"] as const).find(
     (format) => contentType === `image/${format}`,
   );
+}
+
+export async function withWidgetContext(
+  result: CopilotDataT | CopilotFunctionCallError,
+  context: Promise<unknown> | undefined,
+): Promise<CopilotDataT | CopilotFunctionCallError> {
+  if (!context || !("items" in result)) return result;
+  const value = await context;
+  if (value === undefined || value === null) return result;
+  return {
+    ...result,
+    items: [
+      ...result.items,
+      {
+        content: JSON.stringify({ widget_context: value }),
+        data_format: { data_type: "object", parse_as: "text" },
+      },
+    ],
+  };
 }
 
 export function convertToCopilotData(data: unknown): CopilotDataT {
