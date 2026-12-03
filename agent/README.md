@@ -148,7 +148,7 @@ Stateless / heavy / cold-start capabilities, exposed over Streamable HTTP MCP. N
 src/                           # Agent (port 7777) — the standalone product
 ├── server.ts                  # Hono entry
 ├── routes/
-│   ├── agents.ts              # GET /agents.json
+│   ├── agents.ts              # GET /agents.json, GET /v1/skills/:slug
 │   ├── status.ts              # GET /status
 │   ├── query.ts               # POST /v1/query
 │   └── generate/              # Auxiliary single-shot LLM endpoints
@@ -363,7 +363,7 @@ The FINOS Workspace can be read and changed in three ways, and they are not the 
 |---|---|---|---|
 | The FINOS Workspace's own tools | The agent, and any agent that replaces it, in the web app | `execute_agent_tool` with server id `workspace`: the user's tab runs it, as the signed-in user | The API (`/app/workspace-tools`), the web app (`useWorkspaceToolExecutor`), `src/mcp/factory.ts`, `src/agent/tool-groups.ts` |
 | Own function calls (Path A) | The agent, for a request without the FINOS Workspace's tools | Native SSE `copilotFunctionCall { function: <command>, input_arguments }` | `src/agent/tools/workspace.ts` + `src/protocol/bridge-commands.ts` |
-| Path B | Claude Desktop, other MCP clients | Standard MCP `tools/call` with `_json` string args | `mcp-server/src/tools/workspace/*` (18 wrappers) |
+| Path B | Claude Desktop, other MCP clients | Standard MCP `tools/call` with `_json` string args | `mcp-server/src/tools/workspace/*` (29 wrappers) |
 
 External hosts of the FINOS Workspace's own MCP server (`/mcp` of the API) are another thing again: they sign in with the user's personal access token and reach the browser through a bridge session that the user opens. None of that is used by the agent in the web app.
 
@@ -373,7 +373,7 @@ The agent's `body.tools` filter drops the Path-B wrappers whenever it sees a nam
 
 The agent is built for a deployment shared by many users, and leaves to the FINOS Workspace what the FINOS Workspace already knows.
 
-- **Sign-in.** Every request to `/v1/*` carries the user's session token, and `GET /app/user` on the FINOS Workspace API says whose it is (remembered for `AGENT_AUTH_CACHE_SECONDS`). The `X-User-Id` header the web app also sends is ignored: a client could put anything in it. If the API cannot be asked, the request fails with 503 rather than going on unchecked. What the API is asked is bounded, since anyone can send any token: a token it turned down is not asked about again for 10 seconds, concurrent requests with one token share one question, and at most 32 questions are under way (some more wait, the rest get 503 with `Retry-After`), so a flood of made-up tokens cannot become a flood to the API.
+- **Sign-in.** Every request to `/v1/*` but `GET /v1/skills/:slug` carries the user's session token, and `GET /app/user` on the FINOS Workspace API says whose it is (remembered for `AGENT_AUTH_CACHE_SECONDS`). The `X-User-Id` header the web app also sends is ignored: a client could put anything in it. If the API cannot be asked, the request fails with 503 rather than going on unchecked. What the API is asked is bounded, since anyone can send any token: a token it turned down is not asked about again for 10 seconds, concurrent requests with one token share one question, and at most 32 questions are under way (some more wait, the rest get 503 with `Retry-After`), so a flood of made-up tokens cannot become a flood to the API.
 - **The web tools.** `SEARCH_WEB` (`web_search`) and `FETCH_FROM_WEB` (`fetch_webpage`) are on for everyone, and an administrator can switch either off for an entity or for one user (see "The web tools" below).
 - **Roles and limits.** The agent asks `POST /app/copilot/authorize` which model and MCP tools the user's roles allow on each query request. The API also supplies the signed-in user's saved OpenAI key. For an allowed `openai:` model, the agent uses that key for the request and its in-process model tools. The query response identifies the payer in `X-Copilot-Billing` as `personal-openai` or `workspace`. The agent calls `PUT /app/usage` once per Workspace-funded question to check its daily allowance, then reports the tokens for each request. Personal OpenAI calls draw on the user's OpenAI account. Concurrency and per-turn request limits apply to both payment sources. If the payment source changes while the browser executes a tool, the agent asks the user to start a new question. The authorize and usage calls require both the user's token and `AGENT_METERING_TOKEN`.
 - **One user's chats are theirs.** Everything kept for a chat (widget rows, documents, fetched pages) is filed under `<user>:<chat>`. The browser makes the calls to the MCP tools, so it could name any chat; the agent signs each scope with `AGENT_SCOPE_SECRET` and the tools that keep state (`query_documents`, `list_documents`) refuse a call without a valid signature.
@@ -505,7 +505,7 @@ OTEL_RECORD_PROMPTS                 # "true" puts prompts, widget rows and SQL r
 AGENT_SCOPE_SECRET       # Shared with the agent. When set, the tools that keep state for a chat act only on a scope the agent signed
 MCP_METRICS_PORT        # Prometheus metrics (default 9465; 0 turns them off)
 LOG_LEVEL, LOG_FORMAT   # As for the agent
-COMPANION_TOOLS_ENABLED # "true" registers the 18 Path-B workspace bridge tools + prompts + app-builder resources (default false)
+COMPANION_TOOLS_ENABLED # "true" registers the 29 Path-B workspace bridge tools + prompts + app-builder resources (default false)
 AGENT_FETCH_ANY_URL      # "true" lets fetch_webpage fetch any address; by default only one the agent signed (see Hardening)
 AGENT_INGEST_CHUNKS_PER_HOUR  # Chunks one user may have embedded in an hour (default 20000)
 REDIS_URL               # Optional — persists the document-RAG store across restarts (in-memory if unset)
@@ -522,6 +522,7 @@ MCP_PORT                # MCP server port (default 8787)
 
 **Agent:**
 - `GET /agents.json` — agent descriptor (name, features, the models on offer, the skills that come with the agent); public
+- `GET /v1/skills/:slug` — one skill that comes with the agent, as `{ slug, description, content }` (404 for a slug the agent does not have); the web app shows it and the MCP companion's `get_skill_content` falls back to it; public
 - `GET /status` — the process is up (the container's health check); public
 - `GET /ready` — 200 when the FINOS Workspace API answers, 503 when it does not; public
 - `POST /v1/query` — main query endpoint (SSE); needs a signed-in user

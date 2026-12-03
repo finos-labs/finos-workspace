@@ -179,6 +179,88 @@ const ManageAppsCommandSchema = z.object({
   activate: z.boolean().nullable().optional(),
 });
 
+export const McpServerHeaderSchema = z.object({
+  key: z.string().min(1),
+  value: z.string().nullable(),
+});
+
+const ListMcpServersCommandSchema = z.object({
+  command: z.literal("list_mcp_servers"),
+  ...baseCommand,
+  query: z.string().nullable().optional(),
+});
+
+const SaveMcpServerCommandSchema = z.object({
+  command: z.literal("save_mcp_server"),
+  ...baseCommand,
+  server_id: z.string().nullable().optional(),
+  name: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
+  headers: z.array(McpServerHeaderSchema).nullable().optional(),
+  enabled: z.boolean().nullable().optional(),
+});
+
+const RemoveMcpServersCommandSchema = z.object({
+  command: z.literal("remove_mcp_servers"),
+  ...baseCommand,
+  server_ids: z.array(z.string()).min(1).max(20),
+});
+
+const SearchMcpToolsCommandSchema = z.object({
+  command: z.literal("search_mcp_tools"),
+  ...baseCommand,
+  query: z.string().nullable().optional(),
+  server_id: z.string().nullable().optional(),
+});
+
+const ExecuteAgentToolCommandSchema = z.object({
+  command: z.literal("execute_agent_tool"),
+  ...baseCommand,
+  server_id: z.string(),
+  tool_name: z.string(),
+  parameters: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+
+const ListSkillsCommandSchema = z.object({
+  command: z.literal("list_skills"),
+  ...baseCommand,
+  query: z.string().nullable().optional(),
+});
+
+const SaveSkillCommandSchema = z.object({
+  command: z.literal("save_skill"),
+  ...baseCommand,
+  slug: z.string(),
+  description: z.string().max(500).nullable().optional(),
+  content: z.string().max(20000).nullable().optional(),
+});
+
+const DeleteSkillsCommandSchema = z.object({
+  command: z.literal("delete_skills"),
+  ...baseCommand,
+  slugs: z.array(z.string()).min(1).max(20),
+});
+
+const ListPromptsCommandSchema = z.object({
+  command: z.literal("list_prompts"),
+  ...baseCommand,
+  query: z.string().nullable().optional(),
+});
+
+const SavePromptCommandSchema = z.object({
+  command: z.literal("save_prompt"),
+  ...baseCommand,
+  prompt_id: z.string().nullable().optional(),
+  prompt: z.string(),
+  widgets: z.array(z.string()).nullable().optional(),
+});
+
+const DeletePromptsCommandSchema = z.object({
+  command: z.literal("delete_prompts"),
+  ...baseCommand,
+  prompt_ids: z.array(z.string()).min(1).max(50),
+});
+
 const WorkspaceCommandSchema = z.discriminatedUnion("command", [
   GetWidgetDataCommandSchema,
   ListAvailableWidgetsCommandSchema,
@@ -199,6 +281,17 @@ const WorkspaceCommandSchema = z.discriminatedUnion("command", [
   GetWorkspaceSnapshotCommandSchema,
   ManageBackendsCommandSchema,
   ManageAppsCommandSchema,
+  ListMcpServersCommandSchema,
+  SaveMcpServerCommandSchema,
+  RemoveMcpServersCommandSchema,
+  SearchMcpToolsCommandSchema,
+  ExecuteAgentToolCommandSchema,
+  ListSkillsCommandSchema,
+  SaveSkillCommandSchema,
+  DeleteSkillsCommandSchema,
+  ListPromptsCommandSchema,
+  SavePromptCommandSchema,
+  DeletePromptsCommandSchema,
 ]);
 export type WorkspaceCommand = z.infer<typeof WorkspaceCommandSchema>;
 
