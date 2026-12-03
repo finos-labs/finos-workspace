@@ -29,6 +29,8 @@ const mockGetAllUserApps = vi.fn();
 const mockGetAllSharedUserApps = vi.fn();
 const mockCreateCustomTemplateTab = vi.fn();
 const mockAddTab = vi.fn();
+const mockHandleLibraryCommand = vi.fn();
+const mockFetchAgentSkill = vi.fn();
 
 const backendApiSource = {
   id: "backend-1",
@@ -228,6 +230,14 @@ vi.mock("~/components/AI/hooks/mcp/useMcpExecutor", () => ({
   useMcpExecutor: () => mockExecuteAgentTool,
 }));
 
+vi.mock("~/components/AI/hooks/bridge/libraryCommands", () => ({
+  handleLibraryCommand: (...args: unknown[]) => mockHandleLibraryCommand(...args),
+}));
+
+vi.mock("~/api/agentSkills.api", () => ({
+  fetchAgentSkill: (...args: unknown[]) => mockFetchAgentSkill(...args),
+}));
+
 vi.mock("~/lib/state/skillsLibrary", () => ({
   useShallowSkillsLibraryStore: (selector: (state: unknown) => unknown) =>
     selector({ getSkillBySlug: mockGetSkillBySlug }),
@@ -241,6 +251,8 @@ vi.mock("~/lib/state/app", () => ({
 
 import { useWorkspaceBridgeCommandHandler } from "~/components/AI/hooks/useWorkspaceBridgeCommandHandler";
 import type { WidgetT } from "~/components/types";
+import { type UserAccess, useAccessStore } from "~/lib/state/access";
+import { useSharedAppStore } from "~/lib/state/sharedApp";
 import {
   installWidgetsSchemaFixture,
   widgetsSchema,
@@ -250,6 +262,18 @@ import type { DeepPartial } from "../../../mocks";
 describe("useWorkspaceBridgeCommandHandler", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useAccessStore.setState({ access: { user_type: "Admin", sharing: "share" } });
+    useSharedAppStore.setState({ sharedItems: null });
+    mockHandleLibraryCommand.mockImplementation(
+      async (command: { command: string }) => ({
+        ok: true,
+        command: command.command,
+        request_id: null,
+        message: "Library command handled.",
+        data: {},
+      }),
+    );
+    mockFetchAgentSkill.mockResolvedValue(null);
     mockGetSnapshot.mockReturnValue({ generated_at: 123 });
     mockCreateWidget.mockResolvedValue("widget-created");
     mockUpdateWidget.mockResolvedValue(undefined);
@@ -2146,5 +2170,179 @@ describe("useWorkspaceBridgeCommandHandler", () => {
         },
       },
     });
+  });
+  const runCommand = async (command: Record<string, unknown>) => {
+    const { result } = renderHook(() => useWorkspaceBridgeCommandHandler());
+    let response: Awaited<ReturnType<typeof result.current>> | undefined;
+    await act(async () => {
+      response = await result.current(command as never);
+    });
+    return response;
+  };
+
+  const setAccess = (access: UserAccess | null) => useAccessStore.setState({ access });
+
+  it("falls back to the agent's skill when the library has no skill of that slug", async () => {
+    mockGetSkillBySlug.mockReturnValue(undefined);
+    mockFetchAgentSkill.mockResolvedValue({
+      slug: "html-report",
+      description: "Write an HTML report",
+      content: "# HTML report",
+    });
+
+    const response = await runCommand({
+      command: "get_skill_content",
+      slug: "html-report",
+    });
+
+    expect(mockFetchAgentSkill).toHaveBeenCalledWith("html-report", undefined);
+    expect(response).toMatchObject({
+      ok: true,
+      data: {
+        skill: {
+          slug: "html-report",
+          description: "Write an HTML report",
+          contentMarkdown: "# HTML report",
+          source: "model_selected",
+        },
+      },
+    });
+  });
+
+  it("reports a skill neither the library nor the agent has", async () => {
+    mockGetSkillBySlug.mockReturnValue(undefined);
+    mockFetchAgentSkill.mockRejectedValue(new Error("offline"));
+
+    const response = await runCommand({ command: "get_skill_content", slug: "nope" });
+
+    expect(response).toMatchObject({ ok: false, error: { code: "command_failed" } });
+  });
+
+  describe("account type", () => {
+    it.each([
+      ["User", { user_type: "User", sharing: "none" } as UserAccess, "User"],
+      ["unknown", null, "unknown"],
+    ])("refuses connections commands to a %s account", async (_label, access, shown) => {
+      setAccess(access);
+
+      for (const command of [
+        "manage_backends",
+        "save_mcp_server",
+        "remove_mcp_servers",
+        "save_skill",
+        "delete_skills",
+        "save_prompt",
+        "delete_prompts",
+      ]) {
+        const response = await runCommand({
+          command,
+          request_id: "req-9",
+          operation: "list",
+        });
+        expect(response).toEqual({
+          ok: false,
+          command,
+          request_id: "req-9",
+          message: `${command} needs an Admin or Developer account. Your account type is ${shown}; add it in the FINOS Workspace UI instead.`,
+          error: {
+            code: "unauthorized",
+            message: `${command} needs an Admin or Developer account. Your account type is ${shown}; add it in the FINOS Workspace UI instead.`,
+          },
+        });
+      }
+      expect(mockHandleLibraryCommand).not.toHaveBeenCalled();
+    });
+
+    it("lets a User run the commands every account can run", async () => {
+      setAccess({ user_type: "User", sharing: "none" });
+
+      const list = await runCommand({ command: "list_skills" });
+      const snapshot = await runCommand({ command: "get_workspace_snapshot" });
+
+      expect(list).toMatchObject({ ok: true, command: "list_skills" });
+      expect(snapshot).toMatchObject({ ok: true, command: "get_workspace_snapshot" });
+    });
+
+    it("hands the library commands of a Developer to the library handler", async () => {
+      setAccess({ user_type: "Developer", sharing: "none" });
+
+      const response = await runCommand({ command: "save_skill", slug: "a-skill" });
+
+      expect(mockHandleLibraryCommand).toHaveBeenCalledWith(
+        { command: "save_skill", slug: "a-skill" },
+        { signal: undefined },
+      );
+      expect(response).toMatchObject({ ok: true, command: "save_skill" });
+    });
+  });
+
+  describe("organization backends", () => {
+    beforeEach(() => {
+      const deleteApiSource = vi.fn();
+      mockGetApiSourceById.mockReturnValue({
+        id: "org-backend",
+        name: "Org Backend",
+        url: "https://org.example.com",
+        isEntityBackend: true,
+      });
+      mockBackendConnectorState.mockReturnValue({
+        getApiSourceById: mockGetApiSourceById,
+        apiSources: [],
+        deleteApiSource,
+      });
+    });
+
+    it.each([
+      "update",
+      "remove",
+    ])("refuses to %s an organization backend", async (operation) => {
+      const response = await runCommand({
+        command: "manage_backends",
+        operation,
+        backend_id: "org-backend",
+        name: "Renamed",
+      });
+
+      expect(response).toMatchObject({
+        ok: false,
+        error: { code: "unauthorized" },
+      });
+      expect(response?.message).toContain("Org Backend");
+      expect(
+        mockBackendConnectorState().deleteApiSource as ReturnType<typeof vi.fn>,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  it("refuses to create a dashboard with the id of a dashboard shared with the user", async () => {
+    useSharedAppStore.setState({
+      sharedItems: {
+        "shared-dash": {
+          index: "shared-dash",
+          children: [],
+          data: { name: "Shared", widgets: [], groups: [] },
+        },
+      },
+    });
+
+    const response = await runCommand({
+      command: "manage_dashboard",
+      operation: "create",
+      name: "Mine",
+      dashboard_id: "shared-dash",
+    });
+
+    expect(response).toMatchObject({ ok: false, error: { code: "invalid_request" } });
+    expect(mockCreateDashboard).not.toHaveBeenCalled();
+  });
+
+  it("leaves shared saved apps out of manage_apps for an account that cannot receive shares", async () => {
+    setAccess({ user_type: "Developer", sharing: "none" });
+
+    const response = await runCommand({ command: "manage_apps", operation: "list" });
+
+    const { apps } = response?.data as { apps: { name: string }[] };
+    expect(apps.map((app) => app.name)).toContain("My Saved App");
+    expect(apps.map((app) => app.name)).not.toContain("Teammate Saved App");
   });
 });

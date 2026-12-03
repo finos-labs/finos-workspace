@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useActiveWorkspaceDashboardId } from "~/components/AI/hooks/useActiveWorkspaceDashboardId";
 import type { WorkspaceStateT } from "~/components/AI/hooks/useAiFetchRequestInit";
 import { ALL_AI_FEATURES } from "~/lib/constants";
+import { canAddConnections, canShare, useAccessStore } from "~/lib/state/access";
 import { type Item, useAppStore } from "~/lib/state/app";
 import { useAuthStore } from "~/lib/state/auth";
 import { useCopilotStore } from "~/lib/state/copilot";
@@ -133,6 +134,7 @@ export function useWorkspaceBridgeSnapshot() {
         is_active: item.index === currentDashboardId,
         widget_count: item.data?.widgets?.length || 0,
         tab_count: getDashboardTabCount(item),
+        locked: item.data?.locked === true,
       }))
       .sort((a, b) => {
         if (a.is_active !== b.is_active) {
@@ -174,8 +176,15 @@ export function useWorkspaceBridgeSnapshot() {
       }
     }
 
+    const access = useAccessStore.getState().access;
+
     return {
       generated_at: Date.now(),
+      access: {
+        user_type: access?.user_type ?? null,
+        may_add_connections: canAddConnections(access),
+        can_share: canShare(access),
+      },
       workspace_state: workspaceState,
       workspace_options: Array.from(enabledOptions),
       dashboards,

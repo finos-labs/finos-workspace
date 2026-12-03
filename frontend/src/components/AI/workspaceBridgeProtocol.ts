@@ -163,6 +163,72 @@ type ManageAppsCommand = CommandBase<"manage_apps"> & {
   activate?: boolean | null;
 };
 
+type ListMcpServersCommand = CommandBase<"list_mcp_servers"> & {
+  query?: string | null;
+};
+
+export type McpServerHeaderInput = {
+  key: string;
+  value: string | null;
+};
+
+type SaveMcpServerCommand = CommandBase<"save_mcp_server"> & {
+  server_id?: string | null;
+  name?: string | null;
+  url?: string | null;
+  headers?: McpServerHeaderInput[] | null;
+  enabled?: boolean | null;
+};
+
+type RemoveMcpServersCommand = CommandBase<"remove_mcp_servers"> & {
+  server_ids?: string[] | null;
+};
+
+type SearchMcpToolsCommand = CommandBase<"search_mcp_tools"> & {
+  query?: string | null;
+  server_id?: string | null;
+};
+
+type ListSkillsCommand = CommandBase<"list_skills"> & {
+  query?: string | null;
+};
+
+type SaveSkillCommand = CommandBase<"save_skill"> & {
+  slug?: string | null;
+  description?: string | null;
+  content?: string | null;
+};
+
+type DeleteSkillsCommand = CommandBase<"delete_skills"> & {
+  slugs?: string[] | null;
+};
+
+type ListPromptsCommand = CommandBase<"list_prompts"> & {
+  query?: string | null;
+};
+
+type SavePromptCommand = CommandBase<"save_prompt"> & {
+  prompt_id?: string | null;
+  prompt?: string | null;
+  widgets?: string[] | null;
+};
+
+type DeletePromptsCommand = CommandBase<"delete_prompts"> & {
+  prompt_ids?: string[] | null;
+};
+
+export type LibraryBridgeCommand =
+  | ListMcpServersCommand
+  | SaveMcpServerCommand
+  | RemoveMcpServersCommand
+  | SearchMcpToolsCommand
+  | ListSkillsCommand
+  | SaveSkillCommand
+  | DeleteSkillsCommand
+  | ListPromptsCommand
+  | SavePromptCommand
+  | DeletePromptsCommand;
+
 export type WorkspaceBridgeCommand =
   | GetWorkspaceSnapshotCommand
   | GetWidgetDataCommand
@@ -183,7 +249,8 @@ export type WorkspaceBridgeCommand =
   | ExecuteAgentToolCommand
   | GetSkillContentCommand
   | ManageBackendsCommand
-  | ManageAppsCommand;
+  | ManageAppsCommand
+  | LibraryBridgeCommand;
 
 const COMMAND_NAMES: Record<WorkspaceBridgeCommand["command"], true> = {
   get_workspace_snapshot: true,
@@ -206,6 +273,16 @@ const COMMAND_NAMES: Record<WorkspaceBridgeCommand["command"], true> = {
   get_skill_content: true,
   manage_backends: true,
   manage_apps: true,
+  list_mcp_servers: true,
+  save_mcp_server: true,
+  remove_mcp_servers: true,
+  search_mcp_tools: true,
+  list_skills: true,
+  save_skill: true,
+  delete_skills: true,
+  list_prompts: true,
+  save_prompt: true,
+  delete_prompts: true,
 };
 export const BRIDGE_COMMAND_NAMES = Object.keys(
   COMMAND_NAMES,

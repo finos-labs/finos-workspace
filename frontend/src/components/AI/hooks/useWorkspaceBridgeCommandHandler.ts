@@ -1,8 +1,10 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { v4 as uuidv4 } from "uuid";
+import { fetchAgentSkill } from "~/api/agentSkills.api";
 import { getApiSources, postApiSource } from "~/api/auth.api";
 import * as workspaceApi from "~/api/workspace.api";
+import { handleLibraryCommand } from "~/components/AI/hooks/bridge/libraryCommands";
 import { useMcpExecutor } from "~/components/AI/hooks/mcp/useMcpExecutor";
 import { useActiveWorkspaceDashboardId } from "~/components/AI/hooks/useActiveWorkspaceDashboardId";
 import { useAiFetchRequestInit } from "~/components/AI/hooks/useAiFetchRequestInit";
@@ -23,6 +25,7 @@ import type {
 import type { WidgetT } from "~/components/types";
 import type { WidgetId } from "~/components/Widgets";
 import { type ProcessedTemplate, useSharedTemplates } from "~/hooks/useSharedTemplates";
+import { canReceiveShares, useAccessStore } from "~/lib/state/access";
 import { fetchAgent } from "~/lib/state/agentToken";
 import { useAppStore } from "~/lib/state/app";
 import {
@@ -31,6 +34,7 @@ import {
   useBackendConnectorStore,
 } from "~/lib/state/backendConnector";
 import type { Copilot, CopilotCommandResultT } from "~/lib/state/copilot";
+import { useSharedAppStore } from "~/lib/state/sharedApp";
 import { useShallowSkillsLibraryStore } from "~/lib/state/skillsLibrary";
 import { type UserGeneratedApp, useUserAppsStore } from "~/lib/state/userApps";
 import { duplicateTabItem } from "~/lib/utils";
@@ -48,6 +52,7 @@ import {
   getDashboardInfo,
   serializeDashboardTabId,
 } from "~/lib/utils/workspaceDashboard";
+import { commandRefusal, commandTool } from "~/lib/workspaceBridge/access";
 import type { SkillPayload } from "~/types/auth.type";
 import { getWidgetOrigin } from "./utils";
 
@@ -72,6 +77,7 @@ type CommandHandlerDeps = {
   manageNavigationBar: ManageNavigationBarApi;
   executeAgentTool: ExecuteAgentToolFn;
   getSkillBySlug: (slug: string) => WorkspaceSkill | null | undefined;
+  getAgentSkill: (slug: string) => Promise<WorkspaceSkill | null>;
   forwardMessageToAgent: (
     message: string,
     fromAgentId: string,
@@ -138,15 +144,11 @@ function successResult(
   };
 }
 
-const MCP_TOOL_NAME_OVERRIDES: Record<string, string> = {
-  update_dashboard_layout: "update_widget_layout",
-};
-
 const BACKEND_AUTHORING_HINT =
   "For the expected widgets.json/apps.json shape, read the MCP resources workspace://specs/widgets-json, workspace://specs/apps-json, and workspace://validation/common-errors (index: workspace://app-builder/index).";
 
 function toMcpToolName(command: string): string {
-  return MCP_TOOL_NAME_OVERRIDES[command] ?? command;
+  return commandTool(command);
 }
 
 function commandFailedResult(
@@ -757,6 +759,12 @@ async function handleDashboardCommand(
           }
 
           const dashboardId = command.dashboard_id?.trim() || uuidv4();
+          if (useSharedAppStore.getState().sharedItems?.[dashboardId]) {
+            return errorResult(
+              "invalid_request",
+              `dashboard_id '${dashboardId}' is a dashboard shared with the user. Omit dashboard_id to create a new dashboard.`,
+            );
+          }
 
           try {
             workspaceApi.createDashboard(dashboardId, { name: command.name.trim() });
@@ -1324,6 +1332,7 @@ async function handleAgentAndSkillCommand(
     | "forwardMessageToAgent"
     | "executeAgentTool"
     | "getSkillBySlug"
+    | "getAgentSkill"
   >,
 ): Promise<WorkspaceBridgeCommandResult> {
   const { errorResult, successResult, completeCopilotCommand } =
@@ -1363,7 +1372,8 @@ async function handleAgentAndSkillCommand(
         return errorResult("invalid_request", "get_skill_content requires slug.");
       }
 
-      const skill = deps.getSkillBySlug(command.slug);
+      const skill =
+        deps.getSkillBySlug(command.slug) ?? (await deps.getAgentSkill(command.slug));
       if (!skill) {
         return errorResult(
           "command_failed",
@@ -1498,6 +1508,13 @@ async function handleManageBackendsCommand(
     return errorResult("command_failed", `Backend '${command.backend_id}' not found.`);
   }
 
+  if ((operation === "update" || operation === "remove") && existing.isEntityBackend) {
+    return errorResult(
+      "unauthorized",
+      `Backend '${existing.name}' belongs to the organization: the organization manages it, so manage_backends cannot ${operation} it.`,
+    );
+  }
+
   if (operation === "remove") {
     const removed = await store.deleteApiSource({
       id: existing.id,
@@ -1616,10 +1633,10 @@ function collectAppEntries(
   }
 
   const userAppsStore = useUserAppsStore.getState();
-  for (const app of [
-    ...userAppsStore.getAllUserApps(),
-    ...userAppsStore.getAllSharedUserApps(),
-  ]) {
+  const sharedApps = canReceiveShares(useAccessStore.getState().access)
+    ? userAppsStore.getAllSharedUserApps()
+    : [];
+  for (const app of [...userAppsStore.getAllUserApps(), ...sharedApps]) {
     entries.push({ kind: "saved", app });
   }
 
@@ -1856,6 +1873,15 @@ export function useWorkspaceBridgeCommandHandler() {
       chatUuid?: string,
       signal?: AbortSignal,
     ): Promise<WorkspaceBridgeCommandResult> => {
+      const refusal = commandRefusal(command.command, useAccessStore.getState().access);
+      if (refusal) {
+        return errorResult(
+          command.command,
+          command.request_id,
+          "unauthorized",
+          refusal,
+        );
+      }
       try {
         switch (command.command) {
           case "get_workspace_snapshot":
@@ -1900,7 +1926,19 @@ export function useWorkspaceBridgeCommandHandler() {
               executeAgentTool: (server, tool, parameters) =>
                 executeAgentTool(server, tool, parameters, signal),
               getSkillBySlug,
+              getAgentSkill: (slug) => fetchAgentSkill(slug, signal).catch(() => null),
             });
+          case "list_mcp_servers":
+          case "save_mcp_server":
+          case "remove_mcp_servers":
+          case "search_mcp_tools":
+          case "list_skills":
+          case "save_skill":
+          case "delete_skills":
+          case "list_prompts":
+          case "save_prompt":
+          case "delete_prompts":
+            return await handleLibraryCommand(command, { signal });
           case "manage_backends":
             return await handleManageBackendsCommand(command);
           case "manage_apps":
