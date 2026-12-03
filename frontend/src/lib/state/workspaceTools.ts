@@ -1,4 +1,9 @@
-import { getWorkspaceTools } from "~/api/workspaceTools.api";
+import { useQuery } from "@tanstack/react-query";
+import {
+  getWorkspaceTools,
+  type WorkspaceToolDefinition,
+  type WorkspaceToolsResponse,
+} from "~/api/workspaceTools.api";
 import { useAuthStore } from "./auth";
 import type { AgentToolConfig } from "./mcpTools";
 
@@ -13,14 +18,26 @@ export function workspaceToolName(agentToolName: string): string {
     : agentToolName;
 }
 
-let cached: { userUuid: string; tools: Promise<AgentToolConfig[]> } | null = null;
+let cached: { userUuid: string; response: Promise<WorkspaceToolsResponse> } | null =
+  null;
+
+function loadWorkspaceTools(userUuid: string): Promise<WorkspaceToolsResponse> {
+  if (cached?.userUuid === userUuid) return cached.response;
+  const response: Promise<WorkspaceToolsResponse> = getWorkspaceTools().catch(
+    (error: unknown) => {
+      if (cached?.response === response) cached = null;
+      throw error;
+    },
+  );
+  cached = { userUuid, response };
+  return response;
+}
 
 export function getWorkspaceAgentTools(): Promise<AgentToolConfig[]> {
   const userUuid = useAuthStore.getState().user?.uuid;
   if (!userUuid) return Promise.resolve([]);
-  if (cached?.userUuid === userUuid) return cached.tools;
 
-  const tools = getWorkspaceTools()
+  return loadWorkspaceTools(userUuid)
     .then(({ url, tools }) =>
       tools.map<AgentToolConfig>((tool) => ({
         server_id: WORKSPACE_SERVER_ID,
@@ -36,13 +53,37 @@ export function getWorkspaceAgentTools(): Promise<AgentToolConfig[]> {
         "[FINOS Workspace tools] Could not load the FINOS Workspace's tools",
         error,
       );
-      if (cached?.userUuid === userUuid) cached = null;
       return [];
     });
-  cached = { userUuid, tools };
-  return tools;
 }
 
 export function resetWorkspaceAgentTools(): void {
   cached = null;
+}
+
+const NO_TOOLS: WorkspaceToolDefinition[] = [];
+
+export interface WorkspaceToolsServer {
+  url: string | null;
+  tools: WorkspaceToolDefinition[];
+  name: string | null;
+  instructions: string | null;
+  status: "pending" | "error" | "success";
+}
+
+export function useWorkspaceToolsServer(): WorkspaceToolsServer {
+  const userUuid = useAuthStore((state) => state.user?.uuid);
+  const { data, status } = useQuery({
+    queryKey: ["workspace-tools", userUuid],
+    queryFn: () => loadWorkspaceTools(userUuid ?? ""),
+    enabled: !!userUuid,
+    retry: false,
+  });
+  return {
+    url: data?.url ?? null,
+    tools: data?.tools ?? NO_TOOLS,
+    name: data?.name ?? null,
+    instructions: data?.instructions ?? null,
+    status,
+  };
 }

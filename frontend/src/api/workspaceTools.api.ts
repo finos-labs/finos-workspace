@@ -1,14 +1,25 @@
 import { apiClient } from "~/api/api";
 import type { McpInputSchema } from "~/lib/state/mcpTools";
 
-interface WorkspaceToolDefinition {
+export interface WorkspaceToolAnnotations {
+  title?: string | null;
+  readOnlyHint?: boolean | null;
+  destructiveHint?: boolean | null;
+  idempotentHint?: boolean | null;
+  openWorldHint?: boolean | null;
+}
+
+export interface WorkspaceToolDefinition {
   name: string;
   description?: string | null;
   inputSchema: McpInputSchema;
+  annotations?: WorkspaceToolAnnotations | null;
 }
 
-interface WorkspaceToolsResponse {
+export interface WorkspaceToolsResponse {
   url: string;
+  name?: string | null;
+  instructions?: string | null;
   tools: WorkspaceToolDefinition[];
 }
 
