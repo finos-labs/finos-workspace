@@ -59,6 +59,8 @@ class TestWorkspaceTools:
             assert tool["description"] == external[name]["description"]
             assert tool["inputSchema"] == external[name]["parameters"]
             assert tool["annotations"] is not None
+        assert listed["get_workspace_snapshot"]["annotations"]["readOnlyHint"] is True
+        assert listed["delete_widget"]["annotations"]["destructiveHint"] is True
 
     @pytest.mark.asyncio
     async def test_the_tools_only_for_outside_clients_are_not_listed(self, auth_client, every_tool_granted):

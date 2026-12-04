@@ -106,7 +106,11 @@ async def get_workspace_tools(
                 name=tool.name,
                 description=tool.description,
                 input_schema=tool.parameters,
-                annotations=(tool.annotations.model_dump(mode="json", exclude_none=True) if tool.annotations else None),
+                annotations=(
+                    tool.annotations.model_dump(mode="json", by_alias=True, exclude_none=True)
+                    if tool.annotations
+                    else None
+                ),
             )
         )
     return WorkspaceTools(url=server_url(), name=server.name, instructions=SERVER_INSTRUCTIONS, tools=tools)
