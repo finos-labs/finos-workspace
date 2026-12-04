@@ -205,6 +205,12 @@ describe("the components group", () => {
     expect(renderToolCatalog(c, new Set())).toContain("Funnel: Pipeline stages");
   });
 
+  it("puts get_component_schema with show_plugin_artifact", () => {
+    const c = buildToolCatalog(["show_plugin_artifact", "get_component_schema"], [], [component("Funnel", "Stages.")]);
+    expect(c.groups.find((g) => g.id === "components")?.tools).toEqual(["show_plugin_artifact", "get_component_schema"]);
+    expect(c.groupOf.get("get_component_schema")).toBe("components");
+  });
+
   it("lists at most twelve, each cut short", () => {
     const many = Array.from({ length: 20 }, (_, i) => component(`C${i}`, "x".repeat(500)));
     const group = buildToolCatalog(["show_plugin_artifact"], [], many).groups[0];
