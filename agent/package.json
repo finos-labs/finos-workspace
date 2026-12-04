@@ -46,7 +46,7 @@
     "exceljs": "4.4.0",
     "gpt-tokenizer": "^3.4.0",
     "hono": "^4.13.16",
-    "ioredis": "5.10.1",
+    "ioredis": "6.1.0",
     "jpeg-js": "0.4.4",
     "jszip": "3.10.2",
     "mammoth": "^1.13.0",
