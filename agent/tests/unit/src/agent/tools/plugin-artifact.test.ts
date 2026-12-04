@@ -235,6 +235,22 @@ describe("pluginArtifactSchema", () => {
   });
 });
 
+describe("a schema mismatch", () => {
+  it("gives a short schema whole, and points to get_component_schema when the schema is cut", () => {
+    const context = { catalog: [bars], pendingTables: new Map(), artifactQueue: [] as SSEEvent[] };
+    const short = runPluginArtifact({ component: "chart-kit/bars", name: "S", data: {} }, context);
+    expect(short).toContain('"required":["rows"]');
+    expect(short).not.toContain("cut short");
+
+    const long = {
+      ...bars,
+      data_schema: { ...bars.data_schema, description: "z".repeat(5_000) },
+    };
+    const cut = runPluginArtifact({ component: "chart-kit/bars", name: "S", data: {} }, { ...context, catalog: [long] });
+    expect(cut).toContain('cut short; call get_component_schema with "chart-kit/bars"');
+  });
+});
+
 describe("get_component_schema", () => {
   it("returns the data and config schemas of the one component asked for", () => {
     const result = JSON.parse(runGetComponentSchema({ component: "chart-kit/bars" }, [bars, plain]));

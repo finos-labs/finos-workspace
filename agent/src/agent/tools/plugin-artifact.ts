@@ -97,6 +97,13 @@ function problems(error: z.ZodError): string {
     .join("; ");
 }
 
+function schemaHint(schema: Record<string, unknown>, component: string): string {
+  const text = JSON.stringify(schema);
+  return text.length <= MAX_SCHEMA_HINT_CHARS
+    ? text
+    : `${text.slice(0, MAX_SCHEMA_HINT_CHARS)}… (cut short; call get_component_schema with "${component}" for all of it)`;
+}
+
 export function runPluginArtifact(args: PluginArtifactArgs, ctx: PluginArtifactContext): string {
   const entry = ctx.catalog.find((e) => entryId(e) === args.component);
   if (!entry) {
@@ -125,7 +132,7 @@ export function runPluginArtifact(args: PluginArtifactArgs, ctx: PluginArtifactC
   if (!checked.success) {
     return (
       `Error: data does not match the schema of ${args.component}: ${problems(checked.error)}. ` +
-      `Schema: ${JSON.stringify(entry.data_schema).slice(0, MAX_SCHEMA_HINT_CHARS)}`
+      `Schema: ${schemaHint(entry.data_schema, args.component)}`
     );
   }
   const accepted = checked.data as Record<string, unknown>;
@@ -139,7 +146,10 @@ export function runPluginArtifact(args: PluginArtifactArgs, ctx: PluginArtifactC
     if (!entry.config_schema) return `Error: ${args.component} takes no config.`;
     const configChecked = jsonSchemaToZod(entry.config_schema).safeParse(args.config);
     if (!configChecked.success) {
-      return `Error: config does not match the schema of ${args.component}: ${problems(configChecked.error)}.`;
+      return (
+        `Error: config does not match the schema of ${args.component}: ${problems(configChecked.error)}. ` +
+        `Config schema: ${schemaHint(entry.config_schema, args.component)}`
+      );
     }
     config = configChecked.data as Record<string, unknown>;
   }
