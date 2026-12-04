@@ -375,6 +375,73 @@ describe("handleLibraryCommand", () => {
       expect(mockPostMCPServers).toHaveBeenCalled();
     });
 
+    it("lists a default server with the origin default", async () => {
+      useMcpToolsStore.setState({ servers: [server({ isDefault: true })] });
+      const response = await run({ command: "list_mcp_servers" });
+      expect(response.data).toMatchObject({
+        servers: [{ id: "srv-1", origin: "default" }],
+      });
+    });
+
+    it("only switches a default server on or off", async () => {
+      useMcpToolsStore.setState({
+        servers: [server({ isDefault: true })],
+        mcpConnectionRegistry: { "srv-1": connection() },
+      });
+      for (const change of [
+        { name: "Renamed" },
+        { url: "https://other.example.com/mcp" },
+        { headers: [{ key: "X-Key", value: "v" }] },
+      ]) {
+        const refused = await run({
+          command: "save_mcp_server",
+          server_id: "srv-1",
+          ...change,
+        });
+        expect(refused).toMatchObject({
+          ok: false,
+          error: { code: "invalid_request" },
+        });
+        expect(refused.message).toContain("switched on or off");
+      }
+      expect(mockPostMCPServers).not.toHaveBeenCalled();
+
+      const off = await run({
+        command: "save_mcp_server",
+        server_id: "srv-1",
+        enabled: false,
+      });
+      expect(off).toMatchObject({
+        ok: true,
+        data: { change: "edited", server: { enabled: false, origin: "default" } },
+      });
+    });
+
+    it("refuses to remove a default server", async () => {
+      useMcpToolsStore.setState({
+        servers: [
+          server(),
+          server({ id: "srv-2", name: "Agent Tools", isDefault: true }),
+        ],
+      });
+      const response = await run({
+        command: "remove_mcp_servers",
+        server_ids: ["srv-1", "srv-2"],
+      });
+      expect(response).toMatchObject({
+        ok: true,
+        data: {
+          removed: [{ id: "srv-1", name: "Research" }],
+          refused: [
+            { id: "srv-2", reason: expect.stringContaining("switched on or off") },
+          ],
+        },
+      });
+      expect(useMcpToolsStore.getState().servers.map((item) => item.id)).toEqual([
+        "srv-2",
+      ]);
+    });
+
     it("errors when no server can be removed", async () => {
       const response = await run({ command: "remove_mcp_servers", server_ids: ["x"] });
       expect(response).toMatchObject({ ok: false, error: { code: "invalid_request" } });

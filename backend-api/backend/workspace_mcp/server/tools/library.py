@@ -69,10 +69,10 @@ def _too_long(command: str, field: str, value: str | None, limit: int) -> ToolRe
 def register(server: FastMCP, run: CommandRunner) -> None:  # noqa: C901, PLR0915
     @server.tool(
         description=describe_tool(
-            "List the MCP servers of the FINOS Workspace user: their own servers and the servers that their data "
-            "backends declare.",
+            "List the MCP servers of the FINOS Workspace user: their own servers, the servers that their data "
+            "backends declare and the default servers of the deployment.",
             "Each server has id, name, url (query values hidden), enabled, connected, status, tool_count, "
-            "header_names and origin ('user' or 'backend'). Header values are never returned.",
+            "header_names and origin ('user', 'backend' or 'default'). Header values are never returned.",
             "Call it before save_mcp_server or remove_mcp_servers to get the server_id.",
         ),
         **tool_options("list_mcp_servers"),
@@ -88,7 +88,8 @@ def register(server: FastMCP, run: CommandRunner) -> None:  # noqa: C901, PLR091
             "list_mcp_servers and the fields to change.",
             "headers is write-only: a header that the list leaves out stays as it is, and a header with value null "
             "is deleted.",
-            "Names are unique. Servers that a data backend declares cannot be changed.",
+            "Names are unique. Servers that a data backend declares cannot be changed. A default server can only "
+            "be switched on or off with enabled.",
             "Returns the server, what changed ('added', 'edited' or 'unchanged') and its connection status.",
         ),
         **tool_options("save_mcp_server"),
@@ -150,7 +151,7 @@ def register(server: FastMCP, run: CommandRunner) -> None:  # noqa: C901, PLR091
             "Remove user MCP servers from the FINOS Workspace AI Library.",
             NEEDS_CONNECTIONS,
             f"Accepts 1 to {MCP_SERVER_IDS_MAX} server ids from list_mcp_servers. Servers that a data backend "
-            "declares are refused.",
+            "declares and default servers are refused.",
             "Returns the removed servers and the refused ids with a reason.",
         ),
         **tool_options("remove_mcp_servers"),

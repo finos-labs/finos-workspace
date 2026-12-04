@@ -178,8 +178,14 @@ export function summarizeMcpServer(server: McpServer) {
     status,
     tool_count: connection?.tools?.length || server.tools.length,
     header_names: [...(server.customHeaderNames ?? [])],
-    origin: server.sourceId ? ("backend" as const) : ("user" as const),
+    origin: originOf(server),
   };
+}
+
+function originOf(server: McpServer) {
+  if (server.sourceId) return "backend" as const;
+  if (server.isDefault) return "default" as const;
+  return "user" as const;
 }
 
 function findServer(reference: string): McpServer | undefined {
@@ -193,6 +199,9 @@ function findServer(reference: string): McpServer | undefined {
 
 const BACKEND_SERVER_REASON =
   "A data backend declares this MCP server: change or remove it with its backend.";
+
+const DEFAULT_SERVER_REASON =
+  "The deployment sets up this MCP server for every user: it can only be switched on or off, with enabled.";
 
 const SETTLED_STATES = new Set(["ready", "failed", "authenticating"]);
 
@@ -250,6 +259,12 @@ async function saveMcpServer(
     );
   }
   if (existing?.sourceId) throw invalid(BACKEND_SERVER_REASON);
+  if (
+    existing?.isDefault &&
+    (command.name != null || command.url != null || command.headers != null)
+  ) {
+    throw invalid(DEFAULT_SERVER_REASON);
+  }
 
   const name = (command.name ?? existing?.name ?? "").trim();
   const url = (command.url ?? existing?.url ?? "").trim();
@@ -347,6 +362,8 @@ async function removeMcpServers(
     if (!server) refused.push({ id: reference, reason: "No MCP server has this id." });
     else if (server.sourceId)
       refused.push({ id: reference, reason: BACKEND_SERVER_REASON });
+    else if (server.isDefault)
+      refused.push({ id: reference, reason: DEFAULT_SERVER_REASON });
     else found.set(server.id, server);
   }
   if (found.size === 0) {

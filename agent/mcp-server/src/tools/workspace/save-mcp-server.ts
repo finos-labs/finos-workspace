@@ -26,7 +26,7 @@ export const saveMcpServerDescription = describeTool(
   "Add an MCP server to the FINOS Workspace user's servers, or edit one of them.",
   "Omit server_id and pass name and url to add a server. Pass server_id from list_mcp_servers to edit it.",
   "headers_json is a JSON array of {\"key\", \"value\"}; a null value deletes the header and omitted headers are kept.",
-  "Servers that a data backend declares cannot be edited.",
+  "Servers that a data backend declares cannot be edited. A default server can only be switched on or off with enabled.",
   "Returns {server, change} where change is added, edited or unchanged.",
   WRITE_ACCESS_NOTE,
 );

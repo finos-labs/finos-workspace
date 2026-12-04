@@ -14,7 +14,7 @@ export const removeMcpServersSchema = {
 
 export const removeMcpServersDescription = describeTool(
   "Remove MCP servers from the FINOS Workspace user's servers.",
-  "Pass server_ids from list_mcp_servers. Only the user's own servers are removed; servers that a data backend declares are refused.",
+  "Pass server_ids from list_mcp_servers. Only the user's own servers are removed; servers that a data backend declares and default servers are refused.",
   "Returns {removed, refused}.",
   WRITE_ACCESS_NOTE,
 );

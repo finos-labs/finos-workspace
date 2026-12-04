@@ -393,6 +393,13 @@ const MCPServerCard = memo((props: McpServerCardProps) => {
       <LibrarySection
         title={server.name}
         count={toolCount}
+        description={
+          server.isDefault && (
+            <Tooltip message="Set up by your deployment for every user">
+              <Tag color="grey">Default</Tag>
+            </Tooltip>
+          )
+        }
         open={isExpanded && !userClosed}
         onOpenChange={() =>
           canExpand &&
@@ -404,24 +411,26 @@ const MCPServerCard = memo((props: McpServerCardProps) => {
         disabled={!canExpand}
         rightSection={
           <div className="flex items-center gap-3">
-            <div className="group-hover:opacity-100 opacity-0 flex items-center gap-1 transition-opacity duration-200">
-              <Tooltip message="Edit">
-                <button
-                  className="ws-small-navbar-btn rounded flex items-center justify-center size-5"
-                  onClick={handleEdit}
-                >
-                  <Icon id="pencil-02" className="size-3.5" />
-                </button>
-              </Tooltip>
-              <Tooltip message="Delete">
-                <button
-                  className="ws-small-navbar-btn rounded flex items-center justify-center size-5"
-                  onClick={handleDelete}
-                >
-                  <Icon id="trash-04" className="size-3.5" />
-                </button>
-              </Tooltip>
-            </div>
+            {!server.isDefault && (
+              <div className="group-hover:opacity-100 opacity-0 flex items-center gap-1 transition-opacity duration-200">
+                <Tooltip message="Edit">
+                  <button
+                    className="ws-small-navbar-btn rounded flex items-center justify-center size-5"
+                    onClick={handleEdit}
+                  >
+                    <Icon id="pencil-02" className="size-3.5" />
+                  </button>
+                </Tooltip>
+                <Tooltip message="Delete">
+                  <button
+                    className="ws-small-navbar-btn rounded flex items-center justify-center size-5"
+                    onClick={handleDelete}
+                  >
+                    <Icon id="trash-04" className="size-3.5" />
+                  </button>
+                </Tooltip>
+              </div>
+            )}
             <ConnectionStatusDot status={dotStatus} label={statusLabel} size="md" />
             <Button onClick={handleToggleConnection} variant="secondary" size="xs">
               {isConnected ? "Disconnect" : "Connect"}

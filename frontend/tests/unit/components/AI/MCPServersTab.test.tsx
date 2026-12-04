@@ -205,6 +205,7 @@ const makeServer = (
     url: string;
     enabled: boolean;
     tools: Array<{ id: string; name: string; description?: string; enabled: boolean }>;
+    isDefault: boolean;
   }> = {},
 ) => ({
   id: overrides.id ?? "server-1",
@@ -212,6 +213,7 @@ const makeServer = (
   url: overrides.url ?? "https://mcp.example.com",
   enabled: overrides.enabled ?? true,
   tools: overrides.tools ?? [makeTool()],
+  isDefault: overrides.isDefault ?? false,
 });
 
 const MOCK_SERVERS = [
@@ -790,6 +792,30 @@ describe("MCPServersTab", () => {
       expect(mockToastSuccess).toHaveBeenCalledWith(
         "Alpha Server deleted successfully",
       );
+    });
+
+    it("shows a default server of the deployment as Default, with no edit or delete control", async () => {
+      setupStore(
+        [
+          makeServer({
+            id: "agent-tools",
+            name: "Agent Tools",
+            url: "http://agent-mcp:8787/mcp",
+            enabled: true,
+            isDefault: true,
+          }),
+        ],
+        { "agent-tools": makeConnectionReady() },
+      );
+      await renderMCPServersTab();
+
+      const row = within(
+        required(screen.getByText("Agent Tools").closest(".border-b") as HTMLElement),
+      );
+      expect(row.getByText("Default")).toBeInTheDocument();
+      expect(row.queryByTitle("Edit")).not.toBeInTheDocument();
+      expect(row.queryByTitle("Delete")).not.toBeInTheDocument();
+      expect(row.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
     });
   });
 

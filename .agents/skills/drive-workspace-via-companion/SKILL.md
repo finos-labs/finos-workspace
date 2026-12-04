@@ -107,9 +107,9 @@ All names are snake_case; so are the JSON payloads. The exact arg lists live in 
 | `list_prompts` | The user's saved prompts, with `id`. |
 | `save_prompt` | Add a prompt, or edit one by `prompt_id`. Admin or Developer only. |
 | `delete_prompts` | Remove saved prompts by `prompt_id`. Admin or Developer only. |
-| `list_mcp_servers` | The user's MCP servers, with `id`, status, tool count and header names. Header values are never returned. |
-| `save_mcp_server` | Add an MCP server with `name` and `url` (for example a backend's `/mcp` address), or edit one by `server_id`. `headers` are `{key, value}` objects; a `null` value removes a header and omitted headers are kept. Servers that a data backend declares are read-only. Admin or Developer only. |
-| `remove_mcp_servers` | Remove the user's MCP servers by id. Admin or Developer only. |
+| `list_mcp_servers` | The user's MCP servers, with `id`, status, tool count, header names and `origin` (`user`, `backend` or `default`). Header values are never returned. |
+| `save_mcp_server` | Add an MCP server with `name` and `url` (for example a backend's `/mcp` address), or edit one by `server_id`. `headers` are `{key, value}` objects; a `null` value removes a header and omitted headers are kept. Servers that a data backend declares are read-only, and the deployment's default servers can only be switched on or off with `enabled`. Admin or Developer only. |
+| `remove_mcp_servers` | Remove the user's MCP servers by id. Servers that a data backend declares and the deployment's default servers are refused. Admin or Developer only. |
 | `search_mcp_tools` | Find tools of the user's connected MCP servers by keyword. Returns `server_id` and `tool_name`. |
 | `call_mcp_tool` | Call a tool that `search_mcp_tools` returned, with `server_id`, `tool_name` and its `parameters`. The admin's tool allowlist applies. |
 

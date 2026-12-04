@@ -55,8 +55,9 @@ async def get_mcp_servers(db: AsyncSession, user: models.User) -> schemas.MCPSer
             stored = row.servers or []
             headers = row.headers or {}
     has = {schemas.normalize_mcp_url(server["url"]) for server in stored}
+    default_urls = {schemas.normalize_mcp_url(server.url) for server in settings.DEFAULT_MCP_SERVERS}
     defaults = [
-        schemas.MCPServer(id=server.id, name=server.name, url=server.url, enabled=True)
+        schemas.MCPServer(id=server.id, name=server.name, url=server.url, enabled=True, is_default=True)
         for server in settings.DEFAULT_MCP_SERVERS
         if schemas.normalize_mcp_url(server.url) not in has
     ]
@@ -64,6 +65,7 @@ async def get_mcp_servers(db: AsyncSession, user: models.User) -> schemas.MCPSer
         {
             **server,
             **schemas.mcp_header_flags(headers.get(schemas.normalize_mcp_url(server["url"]))),
+            "is_default": schemas.normalize_mcp_url(server["url"]) in default_urls,
         }
         for server in stored
     ]
