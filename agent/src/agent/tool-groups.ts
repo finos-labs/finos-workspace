@@ -108,21 +108,21 @@ function describeWebGroup(tools: readonly string[]): { summary: string; notes: s
 }
 
 const MAX_LISTED_COMPONENTS = 12;
-const MAX_COMPONENT_CHARS = 140;
+const MAX_COMPONENT_NAME_CHARS = 60;
 
+// The group is loaded whenever the request has components, so show_plugin_artifact
+// is in the tool list and its `component` field says what each one is for. The
+// summary names them only, so each description is sent once per step, not twice.
 function describeComponentsGroup(
   _tools: readonly string[],
   components: readonly PluginArtifactEntry[],
 ): { summary: string; notes: string } {
   const listed = components
     .slice(0, MAX_LISTED_COMPONENTS)
-    .map((c) => {
-      const text = `${c.name}: ${c.description}`;
-      return text.length > MAX_COMPONENT_CHARS ? `${text.slice(0, MAX_COMPONENT_CHARS - 1)}…` : text;
-    })
-    .join(" | ");
+    .map((c) => (c.name.length > MAX_COMPONENT_NAME_CHARS ? `${c.name.slice(0, MAX_COMPONENT_NAME_CHARS - 1)}…` : c.name))
+    .join(", ");
   const remaining = components.length - MAX_LISTED_COMPONENTS;
-  const more = remaining > 0 ? ` | ${remaining} more available in this group` : "";
+  const more = remaining > 0 ? `, and ${remaining} more` : "";
   return {
     summary: `show one of the user's plugin components in the chat, filled with your data (the user can add it to a dashboard): ${listed}${more}`,
     notes: COMPONENT_NOTES,

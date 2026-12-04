@@ -207,8 +207,6 @@ export function runGetComponentSchema(
   }
   return JSON.stringify({
     component: entryId(entry),
-    name: entry.name,
-    description: entry.description,
     data_schema: entry.data_schema,
     ...(entry.config_schema ? { config_schema: entry.config_schema } : {}),
   });
