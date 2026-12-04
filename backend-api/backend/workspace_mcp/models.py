@@ -71,28 +71,6 @@ class BrowserSessionStartResponse(Model):
     websocket_url: str
 
 
-class AgentFeatureSelectOption(BaseModel):
-    label: str
-    value: str
-
-
-class AgentFeatureOption(BaseModel):
-    label: str
-    type: Literal["toggle", "text", "select"] | None = None
-    default: bool | str | None = None
-    description: str | None = None
-    placeholder: str | None = None
-    options: list[AgentFeatureSelectOption] | None = None
-
-
-class WorkspaceAgent(BaseModel):
-    holder_url: str | None = None
-    id: str
-    name: str
-    description: str | None = None
-    features: dict[str, bool | AgentFeatureOption] = Field(default_factory=dict)
-
-
 class CopiedFrom(BaseModel):
     widget_uuid: str
     name: str
@@ -127,7 +105,6 @@ class DashboardInfo(BaseModel):
 
 class WorkspaceState(BaseModel):
     action_history: list[str] | None = None
-    agents: list[WorkspaceAgent] | None = None
     current_dashboard_uuid: UUID | None = None
     current_dashboard_info: DashboardInfo | None = None
     current_page_context: str | None = None
@@ -370,17 +347,6 @@ class AddGenerativeWidgetCommand(Model):
     inner_tab: str | None = Field(default=None, description="An existing inner tab to place the widget on.")
 
 
-class AssignTasksToAgentsCommand(Model):
-    command: Literal["assign_tasks_to_agents"]
-    request_id: RequestId = None
-    task_requests: BridgePayloadList = Field(
-        default_factory=list,
-        description=(
-            "The tasks to assign. Each has an id, a description, the URL of the agent's holder and the id of the agent."
-        ),
-    )
-
-
 class GetSkillContentCommand(Model):
     command: Literal["get_skill_content"]
     request_id: RequestId = None
@@ -410,17 +376,6 @@ class NavigationTabInput(Model):
         if not value.strip():
             raise ValueError("name must not be blank")
         return value
-
-
-class TaskRequest(Model):
-    id: str = Field(description="The id that identifies the task.")
-    description: str = Field(description="What the agent is to do.")
-    assigned_holder_url: str = Field(
-        description="The address of the agent holder that serves the agent. Take it from get_workspace_snapshot.",
-    )
-    assigned_agent_id: str = Field(
-        description="The id of the agent that does the task. Take it from get_workspace_snapshot.",
-    )
 
 
 class ManageBackendsCommand(Model):
@@ -598,7 +553,6 @@ type WorkspaceCommand = Annotated[
     | NavigateWorkspaceCommand
     | ManageNavigationBarCommand
     | AddGenerativeWidgetCommand
-    | AssignTasksToAgentsCommand
     | GetSkillContentCommand
     | GetWorkspaceSnapshotCommand
     | ManageBackendsCommand

@@ -24,7 +24,6 @@ TOOL_ACCESS: dict[str, AccessLevel] = {
     "navigate_workspace": "any",
     "manage_navigation_bar": "any",
     "manage_apps": "any",
-    "assign_tasks_to_agents": "any",
     "get_skill_content": "any",
     "list_mcp_servers": "any",
     "search_mcp_tools": "any",

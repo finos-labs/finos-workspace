@@ -23,7 +23,6 @@ COMMAND_MEANINGS = {
     "update_dashboard_layout": "Moves or resizes a widget on the dashboard grid.",
     "manage_navigation_bar": "Creates or changes the navigation tabs of a dashboard.",
     "add_generative_widget": "Adds a markdown note or an HTML widget from inline content.",
-    "assign_tasks_to_agents": "Assigns tasks to configured external agents.",
     "get_skill_content": "Loads one skill from the skill library.",
     "navigate_workspace": "Moves the tab to a dashboard or to an inner tab.",
     "manage_backends": "Lists, adds, updates, refreshes or removes data backends.",

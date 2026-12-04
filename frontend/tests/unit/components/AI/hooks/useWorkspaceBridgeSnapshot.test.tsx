@@ -215,12 +215,10 @@ describe("useWorkspaceBridgeSnapshot", () => {
     const snapshot = result.current();
 
     expect(snapshot.workspace_options).toEqual(
-      expect.arrayContaining([
-        "agent-orchestration",
-        "mcp-tools",
-        "widget-global-search",
-      ]),
+      expect.arrayContaining(["mcp-tools", "widget-global-search"]),
     );
+    expect(snapshot.workspace_options).not.toContain("agent-orchestration");
+    expect(snapshot.workspace_state).not.toHaveProperty("agents");
   });
 
   it("omits mcp-tools when no tools are enabled even if the feature is on", () => {

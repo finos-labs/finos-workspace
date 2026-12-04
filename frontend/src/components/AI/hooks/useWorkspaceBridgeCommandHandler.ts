@@ -7,7 +7,6 @@ import * as workspaceApi from "~/api/workspace.api";
 import { handleLibraryCommand } from "~/components/AI/hooks/bridge/libraryCommands";
 import { useMcpExecutor } from "~/components/AI/hooks/mcp/useMcpExecutor";
 import { useActiveWorkspaceDashboardId } from "~/components/AI/hooks/useActiveWorkspaceDashboardId";
-import { useAiFetchRequestInit } from "~/components/AI/hooks/useAiFetchRequestInit";
 import { useFunctionCall } from "~/components/AI/hooks/useFunctionCall";
 import { useGetWidgetsStore } from "~/components/AI/hooks/useGetAppWidgets";
 import {
@@ -26,14 +25,13 @@ import type { WidgetT } from "~/components/types";
 import type { WidgetId } from "~/components/Widgets";
 import { type ProcessedTemplate, useSharedTemplates } from "~/hooks/useSharedTemplates";
 import { canReceiveShares, useAccessStore } from "~/lib/state/access";
-import { fetchAgent } from "~/lib/state/agentToken";
 import { useAppStore } from "~/lib/state/app";
 import {
   type BackendTemplate,
   type Source,
   useBackendConnectorStore,
 } from "~/lib/state/backendConnector";
-import type { Copilot, CopilotCommandResultT } from "~/lib/state/copilot";
+import type { CopilotCommandResultT } from "~/lib/state/copilot";
 import { useSharedAppStore } from "~/lib/state/sharedApp";
 import { useShallowSkillsLibraryStore } from "~/lib/state/skillsLibrary";
 import { type UserGeneratedApp, useUserAppsStore } from "~/lib/state/userApps";
@@ -72,17 +70,11 @@ type CommandHandlerDeps = {
   getSnapshot: () => unknown;
   getWidgetData: FunctionCallApi["getWidgetData"];
   getParamOptions: FunctionCallApi["getParamOptions"];
-  assignTasksToAgents: FunctionCallApi["assignTasksToAgents"];
   addGenerativeWidget: FunctionCallApi["addGenerativeWidget"];
   manageNavigationBar: ManageNavigationBarApi;
   executeAgentTool: ExecuteAgentToolFn;
   getSkillBySlug: (slug: string) => WorkspaceSkill | null | undefined;
   getAgentSkill: (slug: string) => Promise<WorkspaceSkill | null>;
-  forwardMessageToAgent: (
-    message: string,
-    fromAgentId: string,
-    targetAgent: Copilot,
-  ) => Promise<void>;
 };
 
 type DashboardScopedCommand = {
@@ -557,75 +549,6 @@ function createdWidgetUuidFromResults(results: CopilotCommandResultT[]) {
   }
 
   return undefined;
-}
-
-function handleAgentEvent(event: string, data: string): void {
-  if (event !== "copilotStatusUpdate") return;
-
-  const payload = JSON.parse(data) as { eventType?: string; message?: string };
-  if (payload.eventType === "ERROR") {
-    throw new Error(payload.message || "Assigned agent reported an error.");
-  }
-}
-
-async function drainAgentResponse(response: Response): Promise<void> {
-  const contentType = response.headers.get("content-type") || "";
-  if (!contentType.includes("text/event-stream")) {
-    try {
-      await response.json();
-      return;
-    } catch {
-      await response.text();
-      return;
-    }
-  }
-
-  const reader = response.body?.getReader();
-  if (!reader) {
-    throw new Error("Invalid streaming response from assigned agent.");
-  }
-
-  const decoder = new TextDecoder("utf-8");
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-    const chunks = buffer.split(/\r\n\r\n|\r\r|\n\n/g);
-    buffer = chunks.pop() || "";
-
-    for (const chunk of chunks) {
-      let event = "";
-      let data = "";
-
-      for (const line of chunk.split(/\n|\r|\r\n/g)) {
-        const match = /(?<field>[^:]+)(?:: ?(?<value>.*))?/.exec(line);
-        if (!match?.groups) {
-          continue;
-        }
-
-        if (match.groups.field === "event") {
-          event = match.groups.value || "";
-        }
-        if (match.groups.field === "data") {
-          data += `${match.groups.value || ""}\n`;
-        }
-      }
-
-      if (!data) {
-        continue;
-      }
-
-      handleAgentEvent(event, data.endsWith("\n") ? data.slice(0, -1) : data);
-    }
-
-    if (done) {
-      if (buffer.trim()) {
-        handleAgentEvent("", buffer.trim());
-      }
-      return;
-    }
-  }
 }
 
 function buildSkillPayload(skill: WorkspaceSkill): SkillPayload {
@@ -1323,28 +1246,14 @@ async function handleWorkspaceMutationCommand(
 }
 
 async function handleAgentAndSkillCommand(
-  command: WorkspaceBridgeCommandT<
-    "assign_tasks_to_agents" | "execute_agent_tool" | "get_skill_content"
-  >,
+  command: WorkspaceBridgeCommandT<"execute_agent_tool" | "get_skill_content">,
   deps: Pick<
     CommandHandlerDeps,
-    | "assignTasksToAgents"
-    | "forwardMessageToAgent"
-    | "executeAgentTool"
-    | "getSkillBySlug"
-    | "getAgentSkill"
+    "executeAgentTool" | "getSkillBySlug" | "getAgentSkill"
   >,
 ): Promise<WorkspaceBridgeCommandResult> {
-  const { errorResult, successResult, completeCopilotCommand } =
-    getResultFuncs(command);
+  const { errorResult, successResult } = getResultFuncs(command);
   switch (command.command) {
-    case "assign_tasks_to_agents": {
-      const results = await deps.assignTasksToAgents(
-        normalizeList(command.task_requests),
-        deps.forwardMessageToAgent,
-      );
-      return completeCopilotCommand("Tasks assigned to agents.", results, { results });
-    }
     case "execute_agent_tool": {
       if (!command.server_id || !command.tool_name) {
         return errorResult(
@@ -1827,10 +1736,8 @@ async function handleManageAppsCommand(
 export function useWorkspaceBridgeCommandHandler() {
   const currentDashboardId = useActiveWorkspaceDashboardId();
   const navigate = useNavigate();
-  const [getQueryFetchParams] = useAiFetchRequestInit();
   const getSnapshot = useWorkspaceBridgeSnapshot();
-  const { getWidgetData, getParamOptions, assignTasksToAgents, addGenerativeWidget } =
-    useFunctionCall();
+  const { getWidgetData, getParamOptions, addGenerativeWidget } = useFunctionCall();
   const manageNavigationBar = useManageNavigationBar();
   const executeAgentTool = useMcpExecutor();
   const getSkillBySlug = useShallowSkillsLibraryStore((s) => s.getSkillBySlug);
@@ -1838,33 +1745,6 @@ export function useWorkspaceBridgeCommandHandler() {
   const getSharedTemplates = useCallback(
     () => sharedTemplatesData ?? [],
     [sharedTemplatesData],
-  );
-
-  const forwardMessageToAgent = useCallback(
-    async (
-      message: string,
-      targetAgent: Copilot,
-      chatUuid?: string,
-      signal?: AbortSignal,
-    ) => {
-      const { queryUrl, init } = await getQueryFetchParams({
-        incomingMessage: message,
-        abortSignal: signal ?? new AbortController().signal,
-        targetAgent,
-        chatUuid,
-      });
-      if (!queryUrl) {
-        throw new Error(`Agent '${targetAgent.name}' is missing a query endpoint.`);
-      }
-
-      const response = await fetchAgent(queryUrl, init);
-      if (!response.ok) {
-        throw new Error(response.statusText || "Assigned agent request failed.");
-      }
-
-      await drainAgentResponse(response);
-    },
-    [getQueryFetchParams],
   );
 
   return useCallback(
@@ -1916,13 +1796,9 @@ export function useWorkspaceBridgeCommandHandler() {
               addGenerativeWidget: (config, options) =>
                 addGenerativeWidget(config, { ...options, chatUuid, signal }),
             });
-          case "assign_tasks_to_agents":
           case "execute_agent_tool":
           case "get_skill_content":
             return await handleAgentAndSkillCommand(command, {
-              assignTasksToAgents,
-              forwardMessageToAgent: (message, _fromAgentId, agent) =>
-                forwardMessageToAgent(message, agent, chatUuid, signal),
               executeAgentTool: (server, tool, parameters) =>
                 executeAgentTool(server, tool, parameters, signal),
               getSkillBySlug,
@@ -1974,10 +1850,8 @@ export function useWorkspaceBridgeCommandHandler() {
     },
     [
       addGenerativeWidget,
-      assignTasksToAgents,
       currentDashboardId,
       executeAgentTool,
-      forwardMessageToAgent,
       getParamOptions,
       getSharedTemplates,
       getSkillBySlug,

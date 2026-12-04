@@ -34,11 +34,11 @@ describe("the companion tools as an MCP client lists them", () => {
     return { client, tools: (await client.listTools()).tools };
   }
 
-  it("serves the 29 workspace tools, the 11 library tools among them", async () => {
+  it("serves the 28 workspace tools, the 11 library tools among them", async () => {
     const { client, tools } = await listed();
     await client.close();
     const workspace = TOOLS.filter((entry) => entry.group === "workspace").map((entry) => entry.name);
-    expect(workspace).toHaveLength(29);
+    expect(workspace).toHaveLength(28);
     for (const name of [
       "list_mcp_servers",
       "save_mcp_server",

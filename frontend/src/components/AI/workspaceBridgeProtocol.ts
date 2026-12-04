@@ -1,6 +1,5 @@
 import type {
   AddGenerativeWidgetInputArgumentsT,
-  AssignTasksToAgentInputArgumentsT,
   GetParamOptionsInputArgumentsT,
   GetWidgetDataInputArgumentsT,
   ManageNavigationBarInputArgumentsT,
@@ -117,10 +116,6 @@ type AddGenerativeWidgetCommand = CommandBase<"add_generative_widget"> &
   AddGenerativeWidgetInputArgumentsT & {
     dashboard_id?: string | null;
   };
-
-type AssignTasksToAgentsCommand = CommandBase<"assign_tasks_to_agents"> & {
-  task_requests?: AssignTasksToAgentInputArgumentsT["task_requests"] | null;
-};
 
 type ExecuteAgentToolCommand = CommandBase<"execute_agent_tool"> & {
   server_id?: string | null;
@@ -245,7 +240,6 @@ export type WorkspaceBridgeCommand =
   | DeleteWidgetCommand
   | ManageNavigationBarCommand
   | AddGenerativeWidgetCommand
-  | AssignTasksToAgentsCommand
   | ExecuteAgentToolCommand
   | GetSkillContentCommand
   | ManageBackendsCommand
@@ -268,7 +262,6 @@ const COMMAND_NAMES: Record<WorkspaceBridgeCommand["command"], true> = {
   delete_widget: true,
   manage_navigation_bar: true,
   add_generative_widget: true,
-  assign_tasks_to_agents: true,
   execute_agent_tool: true,
   get_skill_content: true,
   manage_backends: true,

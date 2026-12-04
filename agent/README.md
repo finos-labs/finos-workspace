@@ -259,7 +259,7 @@ The FINOS Workspace gives the agent in its web app the tools it has for itself, 
 What the agent does with them:
 
 - **Reading a widget** is `get_widget_data`, under its own name, with the schema the FINOS Workspace gives it (`origin`, `widget_id`, `data_args`, `widget_uuid`). The result is taken in as the widget's data, tables the model queries (`src/agent/workspace-widget-data.ts`). A request without the FINOS Workspace's tool still has the agent's own `get_widget_data`. For data a widget does not show, the model uses the MCP tools of the widget's own backend.
-- **Everything else** (`create_widget`, `update_widget`, `update_widget_layout`, `delete_widget`, `manage_dashboard`, `manage_navigation_bar`, `navigate_workspace`, `add_generative_widget`, `get_params_options`, `list_available_widgets`, `get_widget_schema`, `read_widget`, `get_workspace_snapshot`, `manage_backends`, `manage_apps`, `assign_tasks_to_agents`) is always registered, whatever page the user is on, and is the `workspace` tool group the model loads with `load_tools`. `get_skill_content` stays the agent's own.
+- **Everything else** (`create_widget`, `update_widget`, `update_widget_layout`, `delete_widget`, `manage_dashboard`, `manage_navigation_bar`, `navigate_workspace`, `add_generative_widget`, `get_params_options`, `list_available_widgets`, `get_widget_schema`, `read_widget`, `get_workspace_snapshot`, `manage_backends`, `manage_apps`) is always registered, whatever page the user is on, and is the `workspace` tool group the model loads with `load_tools`. `get_skill_content` stays the agent's own.
 - **The agent's own function calls for the FINOS Workspace are not registered** when the request carries any of the FINOS Workspace's tools: one way to do each thing, the tool the FINOS Workspace describes.
 - **Calls made together run in model order.** Each browser response carries one function call. The remaining calls of the step travel in `extra_state.pending_tool_calls`, including calls to different MCP servers, built-in bridge commands, widget fetches and skills. The agent drains the queue before asking the model again. On each request it checks queued calls against the current tool definitions and adds document or URL parameters at dispatch time.
 - **A widget is named by its `origin` and `widget_id`**, which the prompt's widget lists show (`[origin: …]`, and the name's parentheses) and `search_widgets` returns.
@@ -363,7 +363,7 @@ The FINOS Workspace can be read and changed in three ways, and they are not the 
 |---|---|---|---|
 | The FINOS Workspace's own tools | The agent, and any agent that replaces it, in the web app | `execute_agent_tool` with server id `workspace`: the user's tab runs it, as the signed-in user | The API (`/app/workspace-tools`), the web app (`useWorkspaceToolExecutor`), `src/mcp/factory.ts`, `src/agent/tool-groups.ts` |
 | Own function calls (Path A) | The agent, for a request without the FINOS Workspace's tools | Native SSE `copilotFunctionCall { function: <command>, input_arguments }` | `src/agent/tools/workspace.ts` + `src/protocol/bridge-commands.ts` |
-| Path B | Claude Desktop, other MCP clients | Standard MCP `tools/call` with `_json` string args | `mcp-server/src/tools/workspace/*` (29 wrappers) |
+| Path B | Claude Desktop, other MCP clients | Standard MCP `tools/call` with `_json` string args | `mcp-server/src/tools/workspace/*` (28 wrappers) |
 
 External hosts of the FINOS Workspace's own MCP server (`/mcp` of the API) are another thing again: they sign in with the user's personal access token and reach the browser through a bridge session that the user opens. None of that is used by the agent in the web app.
 
@@ -505,7 +505,7 @@ OTEL_RECORD_PROMPTS                 # "true" puts prompts, widget rows and SQL r
 AGENT_SCOPE_SECRET       # Shared with the agent. When set, the tools that keep state for a chat act only on a scope the agent signed
 MCP_METRICS_PORT        # Prometheus metrics (default 9465; 0 turns them off)
 LOG_LEVEL, LOG_FORMAT   # As for the agent
-COMPANION_TOOLS_ENABLED # "true" registers the 29 Path-B workspace bridge tools + prompts + app-builder resources (default false)
+COMPANION_TOOLS_ENABLED # "true" registers the 28 Path-B workspace bridge tools + prompts + app-builder resources (default false)
 AGENT_FETCH_ANY_URL      # "true" lets fetch_webpage fetch any address; by default only one the agent signed (see Hardening)
 AGENT_INGEST_CHUNKS_PER_HOUR  # Chunks one user may have embedded in an hour (default 20000)
 REDIS_URL               # Optional — persists the document-RAG store across restarts (in-memory if unset)

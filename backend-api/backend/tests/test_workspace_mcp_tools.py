@@ -357,7 +357,6 @@ async def test_not_supported_sentences_present(server):
     assert "Dashboard deletion is not available through this MCP surface." in tools["manage_dashboard"]
     assert "There is no app update or delete through this MCP surface." in tools["manage_apps"]
     assert "call get_skill_content with its slug" in tools["get_workspace_snapshot"]
-    assert "do not invent them" in tools["assign_tasks_to_agents"]
     assert "one FINOS Workspace data source" in tools["get_widget_data"]
     assert "one parameter option query" in tools["get_params_options"]
     assert (

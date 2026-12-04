@@ -107,11 +107,6 @@ import {
   getParamsOptionsDescription,
 } from "./tools/workspace/get-params-options.ts";
 import {
-  assignTasksToAgentsSchema,
-  assignTasksToAgentsHandler,
-  assignTasksToAgentsDescription,
-} from "./tools/workspace/assign-tasks-to-agents.ts";
-import {
   getSkillContentSchema,
   getSkillContentHandler,
   getSkillContentDescription,
@@ -271,7 +266,6 @@ export const TOOLS: readonly Tool[] = [
   workspaceTool("add_generative_widget", addGenerativeWidgetDescription, addGenerativeWidgetSchema, addGenerativeWidgetHandler, WRITE),
   workspaceTool("get_widget_data", getWidgetDataDescription, getWidgetDataSchema, getWidgetDataHandler, READ),
   workspaceTool("get_params_options", getParamsOptionsDescription, getParamsOptionsSchema, getParamsOptionsHandler, READ),
-  workspaceTool("assign_tasks_to_agents", assignTasksToAgentsDescription, assignTasksToAgentsSchema, assignTasksToAgentsHandler, WRITE),
   workspaceTool("get_skill_content", getSkillContentDescription, getSkillContentSchema, getSkillContentHandler, READ),
   workspaceTool("manage_backends", manageBackendsDescription, manageBackendsSchema, manageBackendsHandler, DESTRUCTIVE),
   workspaceTool("manage_apps", manageAppsDescription, manageAppsSchema, manageAppsHandler, WRITE),

@@ -15,21 +15,6 @@ import {
   serializeDashboardTabId,
 } from "~/lib/utils/workspaceDashboard";
 
-function toFeatureKeys(features: unknown): Record<string, boolean> {
-  if (!features || typeof features !== "object") return {};
-
-  try {
-    return Object.fromEntries(
-      Object.entries(features).map(([key, value]) => [
-        key,
-        typeof value === "boolean" ? value : typeof value === "object",
-      ]),
-    );
-  } catch {
-    return {};
-  }
-}
-
 function getPageContext(
   lastVisitedPage: string | undefined,
   currentDashboardId: string,
@@ -91,37 +76,6 @@ export function useWorkspaceBridgeSnapshot() {
     const innerTab = currentTab || appState.getLastInnerTab(currentDashboardId) || "";
     const pageContext = getPageContext(authState.lastVisitedPage, currentDashboardId);
 
-    const workspaceAgents = copilotState.orchestrationModeEnabled
-      ? copilotState.externalCopilotHolders
-          .filter((holder) => holder.enabled !== false)
-          .flatMap((holder) =>
-            (holder.copilots || []).map((agent) => {
-              if (copilotState.agentOrchestrationMap[holder.uuid]?.includes(agent.id)) {
-                return {
-                  holder_url: holder.url,
-                  id: agent.id,
-                  name: agent.name,
-                  description: agent.description,
-                  features: toFeatureKeys(agent.features),
-                };
-              }
-
-              if (copilotState.selectedCopilot?.id === agent.id) {
-                return {
-                  holder_url: "local",
-                  id: agent.id,
-                  name: agent.name,
-                  description: agent.description,
-                  features: toFeatureKeys(agent.features),
-                };
-              }
-
-              return null;
-            }),
-          )
-          .filter(Boolean)
-      : undefined;
-
     const currentDashboardInfo: DashboardInfoT =
       pageContext === "dashboard"
         ? getDashboardInfo(currentDashboardId, innerTab)
@@ -145,7 +99,6 @@ export function useWorkspaceBridgeSnapshot() {
       });
 
     const workspaceState = {
-      agents: workspaceAgents as WorkspaceStateT["agents"],
       current_dashboard_uuid: currentDashboardId || undefined,
       current_dashboard_info: currentDashboardInfo,
       current_page_context: pageContext,
@@ -156,8 +109,6 @@ export function useWorkspaceBridgeSnapshot() {
     const enabledOptions = new Set<string>();
 
     if (features["widget-global-search"]) enabledOptions.add("widget-global-search");
-    if (features["agent-orchestration"] && copilotState.orchestrationModeEnabled)
-      enabledOptions.add("agent-orchestration");
     if (features["mcp-tools"] && mcpToolsState.getEnabledToolCount() > 0)
       enabledOptions.add("mcp-tools");
 

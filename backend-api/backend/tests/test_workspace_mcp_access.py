@@ -38,16 +38,6 @@ TOOL_SAMPLES: dict[str, dict] = {
     "add_generative_widget": {"widget_type": "note", "data": "text"},
     "manage_backends": {"operation": "list"},
     "manage_apps": {"operation": "list"},
-    "assign_tasks_to_agents": {
-        "task_requests": [
-            {
-                "id": "t",
-                "description": "d",
-                "assigned_holder_url": "https://agent.example.com",
-                "assigned_agent_id": "a",
-            }
-        ]
-    },
     "get_skill_content": {"slug": "s"},
     "list_mcp_servers": {},
     "save_mcp_server": {"name": "n", "url": "https://mcp.example.com/mcp"},

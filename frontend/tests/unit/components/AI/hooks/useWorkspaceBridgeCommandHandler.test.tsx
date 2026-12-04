@@ -2,7 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockGetSnapshot = vi.fn(() => ({ generated_at: 123 }));
-const mockGetQueryFetchParams = vi.fn();
 const mockReadWidget = vi.fn();
 const mockCreateWidget = vi.fn();
 const mockUpdateWidget = vi.fn();
@@ -14,7 +13,6 @@ const mockUpdateDashboard = vi.fn();
 const mockUpdateDashboardLayout = vi.fn();
 const mockGetWidgetData = vi.fn();
 const mockGetParamOptions = vi.fn();
-const mockAssignTasksToAgents = vi.fn();
 const mockAddGenerativeWidget = vi.fn();
 const mockManageNavigationBar = vi.fn();
 const mockExecuteAgentTool = vi.fn();
@@ -164,10 +162,6 @@ vi.mock("~/components/AI/hooks/useActiveWorkspaceDashboardId", () => ({
   useActiveWorkspaceDashboardId: () => "current-dashboard-id",
 }));
 
-vi.mock("~/components/AI/hooks/useAiFetchRequestInit", () => ({
-  useAiFetchRequestInit: () => [mockGetQueryFetchParams],
-}));
-
 vi.mock("~/api/workspace.api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/api/workspace.api")>()),
   readWidget: (...args: unknown[]) => mockReadWidget(...args),
@@ -185,7 +179,6 @@ vi.mock("~/components/AI/hooks/useFunctionCall", () => ({
   useFunctionCall: () => ({
     getWidgetData: (...args: unknown[]) => mockGetWidgetData(...args),
     getParamOptions: (...args: unknown[]) => mockGetParamOptions(...args),
-    assignTasksToAgents: (...args: unknown[]) => mockAssignTasksToAgents(...args),
     addGenerativeWidget: (...args: unknown[]) => mockAddGenerativeWidget(...args),
   }),
 }));
@@ -290,9 +283,6 @@ describe("useWorkspaceBridgeCommandHandler", () => {
     mockGetParamOptions.mockResolvedValue([
       { items: [{ content: '{"param": "symbol"}' }] },
     ]);
-    mockAssignTasksToAgents.mockResolvedValue([
-      { status: "success", message: "Task completed" },
-    ]);
     mockManageNavigationBar.mockResolvedValue([
       { status: "success", message: "Added tabs: Charts" },
     ]);
@@ -310,10 +300,6 @@ describe("useWorkspaceBridgeCommandHandler", () => {
       slug: "equity-research",
       description: "Equity research instructions",
       content: "# Equity research",
-    });
-    mockGetQueryFetchParams.mockResolvedValue({
-      queryUrl: "https://example.com/query",
-      init: { method: "POST" },
     });
     mockGetAppWidget.mockImplementation((widgetId: string) =>
       Array.from(mockBackendNameToWidgetMap.values())
@@ -1758,100 +1744,22 @@ describe("useWorkspaceBridgeCommandHandler", () => {
     });
   });
 
-  it("assigns tasks through the existing agent-orchestration hook", async () => {
+  it("does not run assign_tasks_to_agents, which the companion no longer has", async () => {
     const { result } = renderHook(() => useWorkspaceBridgeCommandHandler());
 
     let response: Awaited<ReturnType<typeof result.current>> | undefined;
     await act(async () => {
       response = await result.current({
         command: "assign_tasks_to_agents",
-        task_requests: [
-          {
-            id: "task-1",
-            description: "Review the dashboard",
-            assigned_holder_url: "https://agents.example.com",
-            assigned_agent_id: "agent-1",
-          },
-        ],
-      });
+        task_requests: [{ id: "task-1", description: "Review the dashboard" }],
+      } as unknown as Parameters<typeof result.current>[0]);
     });
 
-    expect(mockAssignTasksToAgents).toHaveBeenCalledWith(
-      [
-        {
-          id: "task-1",
-          description: "Review the dashboard",
-          assigned_holder_url: "https://agents.example.com",
-          assigned_agent_id: "agent-1",
-        },
-      ],
-      expect.any(Function),
-    );
-    expect(response).toMatchObject({
-      ok: true,
-      command: "assign_tasks_to_agents",
-      data: {
-        results: [{ status: "success", message: "Task completed" }],
-      },
-    });
-  });
-
-  it("surfaces streamed agent errors during task assignment", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        'event: copilotStatusUpdate\ndata: {"eventType":"ERROR","message":"Assigned agent failed"}\n\n',
-        {
-          headers: { "content-type": "text/event-stream" },
-        },
-      ),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    mockAssignTasksToAgents.mockImplementation(async (tasks, forwardMessageToAgent) => {
-      try {
-        await forwardMessageToAgent(tasks[0].description, "source-agent", {
-          name: "Agent 1",
-        });
-        return [{ status: "success", message: "Task completed" }];
-      } catch (error) {
-        return [
-          {
-            status: "error",
-            message: error instanceof Error ? error.message : "Assigned agent failed",
-          },
-        ];
-      }
-    });
-
-    const { result } = renderHook(() => useWorkspaceBridgeCommandHandler());
-
-    let response: Awaited<ReturnType<typeof result.current>> | undefined;
-    await act(async () => {
-      response = await result.current({
-        command: "assign_tasks_to_agents",
-        task_requests: [
-          {
-            id: "task-2",
-            description: "Run the delegated task",
-            assigned_holder_url: "https://agents.example.com",
-            assigned_agent_id: "agent-1",
-          },
-        ],
-      });
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith("https://example.com/query", {
-      method: "POST",
-    });
     expect(response).toMatchObject({
       ok: false,
       command: "assign_tasks_to_agents",
-      error: {
-        code: "command_failed",
-        message: "Assigned agent failed",
-      },
+      error: { code: "invalid_request" },
     });
-
-    vi.unstubAllGlobals();
   });
 
   it("returns a bridge error when generative-widget creation fails", async () => {

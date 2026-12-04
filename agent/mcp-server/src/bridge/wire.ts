@@ -139,12 +139,6 @@ const AddGenerativeWidgetCommandSchema = z.object({
   inner_tab: z.string().nullable().optional(),
 });
 
-const AssignTasksToAgentsCommandSchema = z.object({
-  command: z.literal("assign_tasks_to_agents"),
-  ...baseCommand,
-  task_requests: z.array(z.record(z.string(), z.unknown())).default([]),
-});
-
 const GetSkillContentCommandSchema = z.object({
   command: z.literal("get_skill_content"),
   ...baseCommand,
@@ -276,7 +270,6 @@ const WorkspaceCommandSchema = z.discriminatedUnion("command", [
   NavigateWorkspaceCommandSchema,
   ManageNavigationBarCommandSchema,
   AddGenerativeWidgetCommandSchema,
-  AssignTasksToAgentsCommandSchema,
   GetSkillContentCommandSchema,
   GetWorkspaceSnapshotCommandSchema,
   ManageBackendsCommandSchema,

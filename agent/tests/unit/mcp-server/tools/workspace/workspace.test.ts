@@ -56,8 +56,6 @@ const {
   navigateWorkspaceSchema,
   addGenerativeWidgetHandler,
   addGenerativeWidgetSchema,
-  assignTasksToAgentsHandler,
-  assignTasksToAgentsSchema,
   listMcpServersHandler,
   saveMcpServerHandler,
   saveMcpServerSchema,
@@ -95,7 +93,6 @@ const {
     apps,
     navigate,
     addGen,
-    assign,
     listServers,
     saveServer,
     removeServers,
@@ -125,7 +122,6 @@ const {
     import(`${TOOLS}/manage-apps.ts`),
     import(`${TOOLS}/navigate-workspace.ts`),
     import(`${TOOLS}/add-generative-widget.ts`),
-    import(`${TOOLS}/assign-tasks-to-agents.ts`),
     import(`${TOOLS}/list-mcp-servers.ts`),
     import(`${TOOLS}/save-mcp-server.ts`),
     import(`${TOOLS}/remove-mcp-servers.ts`),
@@ -169,8 +165,6 @@ const {
     navigateWorkspaceSchema: navigate.navigateWorkspaceSchema,
     addGenerativeWidgetHandler: addGen.addGenerativeWidgetHandler,
     addGenerativeWidgetSchema: addGen.addGenerativeWidgetSchema,
-    assignTasksToAgentsHandler: assign.assignTasksToAgentsHandler,
-    assignTasksToAgentsSchema: assign.assignTasksToAgentsSchema,
     listMcpServersHandler: listServers.listMcpServersHandler,
     saveMcpServerHandler: saveServer.saveMcpServerHandler,
     saveMcpServerSchema: saveServer.saveMcpServerSchema,
@@ -620,27 +614,6 @@ describe("add_generative_widget", () => {
     });
     expect(lastCommand).toBeNull();
     expect(res.content[0].text).toContain("chart_params");
-  });
-});
-
-describe("assign_tasks_to_agents", () => {
-  it("schema requires task_requests_json", () => {
-    expect(() => z.object(assignTasksToAgentsSchema).parse({})).toThrow();
-  });
-
-  it("forwards task_requests when JSON parses as a list", async () => {
-    await assignTasksToAgentsHandler({
-      task_requests_json: '[{"id":"t1","description":"d","assigned_holder_url":"u","assigned_agent_id":"a"}]',
-    });
-    const cmd = lastCmd<{ task_requests: Array<Record<string, unknown>> }>();
-    expect(cmd.command).toBe("assign_tasks_to_agents");
-    expect(cmd.task_requests[0].id).toBe("t1");
-  });
-
-  it("returns json error on malformed input", async () => {
-    const res = await assignTasksToAgentsHandler({ task_requests_json: "not json" });
-    expect(lastCommand).toBeNull();
-    expect(res.content[0].text).toContain("task_requests_json");
   });
 });
 

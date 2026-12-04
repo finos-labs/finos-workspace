@@ -409,65 +409,6 @@
       {
         "annotations": {
           "destructiveHint": false,
-          "openWorldHint": false,
-          "readOnlyHint": false
-        },
-        "description": "Assign tasks to configured external FINOS Workspace agents. Get assigned_holder_url and assigned_agent_id from get_workspace_snapshot; do not invent them.",
-        "meta": {
-          "workspace/access": "any"
-        },
-        "name": "assign_tasks_to_agents",
-        "output_schema": {
-          "additionalProperties": true,
-          "type": "object"
-        },
-        "parameters": {
-          "additionalProperties": false,
-          "properties": {
-            "task_requests": {
-              "description": "Array of objects shaped like {id, description, assigned_holder_url, assigned_agent_id}.",
-              "items": {
-                "additionalProperties": false,
-                "properties": {
-                  "assigned_agent_id": {
-                    "description": "The id of the agent that does the task. Take it from get_workspace_snapshot.",
-                    "type": "string"
-                  },
-                  "assigned_holder_url": {
-                    "description": "The address of the agent holder that serves the agent. Take it from get_workspace_snapshot.",
-                    "type": "string"
-                  },
-                  "description": {
-                    "description": "What the agent is to do.",
-                    "type": "string"
-                  },
-                  "id": {
-                    "description": "The id that identifies the task.",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "id",
-                  "description",
-                  "assigned_holder_url",
-                  "assigned_agent_id"
-                ],
-                "type": "object"
-              },
-              "type": "array"
-            }
-          },
-          "required": [
-            "task_requests"
-          ],
-          "type": "object"
-        },
-        "tags": [],
-        "title": null
-      },
-      {
-        "annotations": {
-          "destructiveHint": false,
           "openWorldHint": true,
           "readOnlyHint": false
         },
