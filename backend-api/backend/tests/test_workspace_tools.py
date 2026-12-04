@@ -5,19 +5,26 @@ from unittest.mock import patch
 
 import pytest
 
-from api import schemas
-from tests.fixtures.base import TEST_BASE_URL
+from api import models, schemas
+from tests.fixtures.organization import MEMBER_UUID
+from tests.test_workspace_mcp_access import TOOL_SAMPLES
+from workspace_mcp.server import SERVER_INSTRUCTIONS
+from workspace_mcp.server.access import COMPANION_ONLY_TAG, TOOL_ACCESS, WORKSPACE_TOOLS_SERVER_URL
 
 SURFACE = Path(__file__).parent / "fixtures" / "workspace_mcp_sidecar_surface.json"
 PATH = "/app/workspace-tools"
 PREPARE = f"{PATH}/prepare"
-URL = f"{TEST_BASE_URL}{PATH}"
-ACCESS = "routers.app.workspace_tools.app_helpers.get_user_copilot_access"
+URL = WORKSPACE_TOOLS_SERVER_URL
+ACCESS = "routers.app.helpers.get_user_copilot_access"
 
 
 def external_tools() -> dict[str, dict]:
     tools = json.loads(SURFACE.read_text(encoding="utf-8"))["surface"]["tools"]
     return {tool["name"]: tool for tool in tools}
+
+
+def in_app_tools() -> dict[str, dict]:
+    return {name: tool for name, tool in external_tools().items() if COMPANION_ONLY_TAG not in tool["tags"]}
 
 
 def restricted_to(url: str, *names: str) -> schemas.CopilotAccess:
@@ -46,21 +53,45 @@ class TestWorkspaceTools:
         response = await auth_client.get(PATH)
         assert response.status_code == 200, response.text
         listed = {tool["name"]: tool for tool in response.json()["tools"]}
-        external = external_tools()
+        external = in_app_tools()
         assert listed.keys() == external.keys()
         for name, tool in listed.items():
             assert tool["description"] == external[name]["description"]
             assert tool["inputSchema"] == external[name]["parameters"]
+            assert tool["annotations"] is not None
+        assert listed["get_workspace_snapshot"]["annotations"]["readOnlyHint"] is True
+        assert listed["delete_widget"]["annotations"]["destructiveHint"] is True
 
     @pytest.mark.asyncio
-    async def test_the_tools_say_where_their_server_is(self, auth_client):
+    async def test_the_tools_only_for_outside_clients_are_not_listed(self, auth_client, every_tool_granted):
+        listed = {tool["name"] for tool in (await auth_client.get(PATH)).json()["tools"]}
+        assert {"search_mcp_tools", "call_mcp_tool"}.isdisjoint(listed)
+        assert {"list_mcp_servers", "save_skill", "list_prompts"} <= listed
+
+    @pytest.mark.asyncio
+    async def test_the_tools_say_which_key_grants_them(self, auth_client):
         url = (await auth_client.get(PATH)).json()["url"]
-        assert url == URL
+        assert url == "workspace://tools"
 
     @pytest.mark.asyncio
-    async def test_the_server_is_where_the_proxy_prefix_says(self, auth_client):
-        response = await auth_client.get(PATH, headers={"X-Forwarded-Prefix": "/api/"})
-        assert response.json()["url"] == f"{TEST_BASE_URL}/api{PATH}"
+    async def test_the_key_does_not_follow_the_host_or_the_proxy_prefix(self, auth_client):
+        response = await auth_client.get(PATH, headers={"X-Forwarded-Prefix": "/api/", "Host": "other.example.com"})
+        assert response.json()["url"] == WORKSPACE_TOOLS_SERVER_URL
+
+    @pytest.mark.asyncio
+    async def test_the_server_gives_its_name_and_instructions(self, auth_client):
+        body = (await auth_client.get(PATH)).json()
+        assert body["name"] == "FINOS Workspace MCP"
+        assert body["instructions"] == SERVER_INSTRUCTIONS
+
+    @pytest.mark.asyncio
+    async def test_a_user_account_does_not_see_the_tools_that_need_connections(
+        self, organization, auth_client, every_tool_granted
+    ):
+        await organization.set_type(MEMBER_UUID, models.USER_TYPE)
+        listed = {tool["name"] for tool in (await auth_client.get(PATH)).json()["tools"]}
+        connections = {name for name, level in TOOL_ACCESS.items() if level == "connections"}
+        assert listed == in_app_tools().keys() - connections
 
     @pytest.mark.asyncio
     async def test_only_the_tools_the_roles_grant_are_listed(self, auth_client):
@@ -181,6 +212,22 @@ class TestPrepare:
         assert allowed.json()["command"]["command"] == "read_widget"
 
     @pytest.mark.asyncio
+    async def test_a_tool_only_for_outside_clients_is_refused(self, auth_client):
+        response = await auth_client.post(
+            PREPARE, json={"name": "call_mcp_tool", "arguments": {"server_id": "s", "tool_name": "t"}}
+        )
+        assert response.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_a_user_account_is_refused_the_tools_that_need_connections(self, organization, auth_client):
+        await organization.set_type(MEMBER_UUID, models.USER_TYPE)
+        refused = await auth_client.post(PREPARE, json={"name": "save_skill", "arguments": {"slug": "s", "content": "c"}})
+        allowed = await auth_client.post(PREPARE, json={"name": "list_skills", "arguments": {}})
+        assert refused.status_code == 403
+        assert "needs an Admin or Developer account" in refused.json()["detail"]
+        assert allowed.json()["command"]["command"] == "list_skills"
+
+    @pytest.mark.asyncio
     async def test_calls_at_the_same_time_do_not_take_each_others_commands(self):
         from routers.app.workspace_tools import prepare
 
@@ -189,39 +236,8 @@ class TestPrepare:
 
     @pytest.mark.asyncio
     async def test_every_tool_of_the_server_can_be_prepared(self, auth_client):
-        samples: dict[str, dict] = {
-            "get_workspace_snapshot": {},
-            "get_widget_data": {"origin": "o", "widget_id": "w"},
-            "list_available_widgets": {},
-            "get_widget_schema": {"origin": "o", "widget_id": "w"},
-            "get_params_options": {"origin": "o", "widget_id": "w", "param_name": "p"},
-            "read_widget": {"widget_uuid": "u"},
-            "create_widget": {"origin": "o", "widget_id": "w"},
-            "update_widget": {"widget_uuid": "u", "data_args": {"a": 1}},
-            "update_widget_layout": {"widget_uuid": "u", "x": 0, "y": 0, "w": 1, "h": 1},
-            "delete_widget": {"widget_uuid": "u"},
-            "manage_dashboard": {"operation": "read", "dashboard_id": "d"},
-            "manage_navigation_bar": {
-                "operation": "create",
-                "tabs": [{"name": "Tab"}],
-            },
-            "navigate_workspace": {"operation": "dashboard", "dashboard_id": "d"},
-            "add_generative_widget": {"widget_type": "note", "data": "text"},
-            "manage_backends": {"operation": "list"},
-            "manage_apps": {"operation": "list"},
-            "assign_tasks_to_agents": {
-                "task_requests": [
-                    {
-                        "id": "t",
-                        "description": "d",
-                        "assigned_holder_url": "https://agent.example.com",
-                        "assigned_agent_id": "a",
-                    }
-                ]
-            },
-            "get_skill_content": {"slug": "s"},
-        }
-        assert samples.keys() == external_tools().keys()
+        assert TOOL_SAMPLES.keys() == external_tools().keys()
+        samples = {name: TOOL_SAMPLES[name] for name in in_app_tools()}
         for name, arguments in samples.items():
             response = await auth_client.post(PREPARE, json={"name": name, "arguments": arguments})
             assert response.status_code == 200, (name, response.text)

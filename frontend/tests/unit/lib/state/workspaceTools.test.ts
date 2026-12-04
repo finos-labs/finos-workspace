@@ -1,3 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getWorkspaceTools } from "~/api/workspaceTools.api";
 import { useAuthStore } from "~/lib/state/auth";
@@ -6,6 +9,7 @@ import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import {
   getWorkspaceAgentTools,
   resetWorkspaceAgentTools,
+  useWorkspaceToolsServer,
   WORKSPACE_SERVER_ID,
   workspaceToolName,
 } from "~/lib/state/workspaceTools";
@@ -174,5 +178,67 @@ describe("the tools of the agent request", () => {
       );
 
     expect(await useMcpToolsStore.getState().getEnabledToolsForAgent()).toEqual([]);
+  });
+});
+
+describe("the Workspace Tools server of the AI Library", () => {
+  const renderServer = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    return renderHook(() => useWorkspaceToolsServer(), { wrapper });
+  };
+
+  it("has the tools, name and instructions the FINOS Workspace describes", async () => {
+    const annotated = {
+      ...TOOLS,
+      name: "FINOS Workspace MCP",
+      instructions: "Call get_workspace_snapshot first.",
+      tools: [
+        { ...TOOLS.tools[0], annotations: { readOnlyHint: true } },
+        TOOLS.tools[1],
+      ],
+    };
+    vi.mocked(getWorkspaceTools).mockResolvedValue(annotated);
+
+    const { result } = renderServer();
+
+    expect(result.current.status).toBe("pending");
+    await waitFor(() => expect(result.current.status).toBe("success"));
+    expect(result.current.name).toBe("FINOS Workspace MCP");
+    expect(result.current.instructions).toBe("Call get_workspace_snapshot first.");
+    expect(result.current.tools.map((tool) => tool.name)).toEqual([
+      "get_widget_data",
+      "read_widget",
+    ]);
+    expect(result.current.tools[0].annotations?.readOnlyHint).toBe(true);
+  });
+
+  it("shares the request with the agent's tools", async () => {
+    const { result } = renderServer();
+    await waitFor(() => expect(result.current.status).toBe("success"));
+
+    await getWorkspaceAgentTools();
+
+    expect(getWorkspaceTools).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not asked for without a signed-in user", () => {
+    signIn(undefined);
+    const { result } = renderServer();
+
+    expect(result.current.status).toBe("pending");
+    expect(result.current.tools).toEqual([]);
+    expect(getWorkspaceTools).not.toHaveBeenCalled();
+  });
+
+  it("reports an error when the FINOS Workspace cannot say", async () => {
+    vi.mocked(getWorkspaceTools).mockRejectedValueOnce(new Error("offline"));
+
+    const { result } = renderServer();
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.tools).toEqual([]);
+    expect(result.current.name).toBeNull();
   });
 });
