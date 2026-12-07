@@ -160,7 +160,6 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
       "add_generative_widget",
       "manage_navigation_bar",
       "get_params_options",
-      "assign_tasks_to_agents",
     ],
   },
   {

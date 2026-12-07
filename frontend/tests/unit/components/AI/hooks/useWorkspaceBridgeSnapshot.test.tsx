@@ -98,10 +98,8 @@ describe("useWorkspaceBridgeSnapshot", () => {
       lastVisitedPage: "/app/dashboard/dashboard-1",
     });
     mockUseCopilotStoreGetState.mockReturnValue({
-      orchestrationModeEnabled: false,
       externalCopilotHolders: [],
       selectedCopilot: null,
-      agentOrchestrationMap: {},
       customFeatureStates: {},
     });
     mockUseMcpToolsStoreGetState.mockReturnValue({
@@ -194,17 +192,14 @@ describe("useWorkspaceBridgeSnapshot", () => {
 
   it("includes enabled feature flags as workspace_options", () => {
     mockUseCopilotStoreGetState.mockReturnValue({
-      orchestrationModeEnabled: true,
       externalCopilotHolders: [],
       selectedCopilot: {
         id: "copilot-1",
         features: {
-          "agent-orchestration": true,
           "mcp-tools": true,
           "widget-global-search": true,
         },
       },
-      agentOrchestrationMap: {},
       customFeatureStates: {},
     });
     mockUseMcpToolsStoreGetState.mockReturnValue({
@@ -217,19 +212,16 @@ describe("useWorkspaceBridgeSnapshot", () => {
     expect(snapshot.workspace_options).toEqual(
       expect.arrayContaining(["mcp-tools", "widget-global-search"]),
     );
-    expect(snapshot.workspace_options).not.toContain("agent-orchestration");
     expect(snapshot.workspace_state).not.toHaveProperty("agents");
   });
 
   it("omits mcp-tools when no tools are enabled even if the feature is on", () => {
     mockUseCopilotStoreGetState.mockReturnValue({
-      orchestrationModeEnabled: false,
       externalCopilotHolders: [],
       selectedCopilot: {
         id: "copilot-1",
         features: { "mcp-tools": true },
       },
-      agentOrchestrationMap: {},
       customFeatureStates: {},
     });
     mockUseMcpToolsStoreGetState.mockReturnValue({

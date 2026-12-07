@@ -8,15 +8,8 @@ import { cn } from "~/lib/utils";
 import { McpToolsDropdown } from "./McpToolsDropdown";
 
 export function McpToolsButton() {
-  const contextEnabled = useShallowCopilotStore(
-    (s) =>
-      Boolean(s.selectedCopilot?.features?.["mcp-tools"]) ||
-      (s.orchestrationModeEnabled &&
-        s.externalCopilotHolders?.some(
-          (holder) =>
-            holder.enabled !== false &&
-            holder.copilots?.some((agent) => agent.features?.["mcp-tools"] === true),
-        )),
+  const contextEnabled = useShallowCopilotStore((s) =>
+    Boolean(s.selectedCopilot?.features?.["mcp-tools"]),
   );
 
   const [dropdownOpen, setDropdownOpen] = useState(false);

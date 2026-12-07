@@ -18,7 +18,6 @@ const mockState = vi.hoisted(() => {
     features: {
       "widget-global-search": true,
       "mcp-tools": false,
-      "agent-orchestration": false,
     },
   };
 
@@ -60,11 +59,7 @@ vi.mock("~/components/AI/hooks/useGetFinalMessagesAndWidgets", () => ({
 }));
 vi.mock("~/lib/constants", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
-  ALL_AI_FEATURES: new Set([
-    "widget-global-search",
-    "mcp-tools",
-    "agent-orchestration",
-  ]),
+  ALL_AI_FEATURES: new Set(["widget-global-search", "mcp-tools"]),
   getAiApiUrl: () => "https://ada.example",
   getDefaultCopilot: () => mockState.selectedCopilot,
   MAX_COPILOT_LINKS: 4,
@@ -82,7 +77,6 @@ vi.mock("~/lib/state/copilot", async (importOriginal) => ({
       getChat: (uuid: string) => ({ uuid, artifacts: [] }),
       selectedModelByAgent: {},
       customFeatureStates: mockState.customFeatureStates,
-      orchestrationModeEnabled: false,
     }),
 }));
 vi.mock("~/lib/state/copilotData", () => ({
@@ -99,7 +93,6 @@ vi.mock("~/lib/state/copilotData", () => ({
         temporaryWidgets: snapshot?.temporaryWidgets ?? mockState.temporaryWidgets,
         allWidgets: [mockState.allWidget],
         workspaceState: {
-          agents: [],
           action_history: [],
           current_dashboard_uuid: "dashboard-1",
           current_dashboard_info: null,

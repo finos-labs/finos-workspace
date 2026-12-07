@@ -327,10 +327,6 @@ function startSummary(toolName: string, input: unknown, options: ToolStatusOptio
       const name = asString(record.name);
       return `Adding ${name ? `"${name}" ` : ""}${widgetType ? `${widgetType} ` : ""}widget`;
     }
-    case "assign_tasks_to_agents": {
-      const tasks = Array.isArray(record.task_requests) ? record.task_requests.length : undefined;
-      return tasks ? `Assigning ${tasks} agent task${tasks === 1 ? "" : "s"}` : "Assigning agent tasks";
-    }
     case "navigate_workspace": {
       const operation = asString(record.operation);
       return operation === "tab" ? "Navigating to workspace tab" : "Navigating workspace";
