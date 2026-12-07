@@ -4,8 +4,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from api import models, schemas
+from routers.app.helpers import save_mcp_servers
+from routers.app.workspace_tools import DisabledWorkspaceTools, put_disabled_workspace_tools
 from tests.fixtures.organization import MEMBER_UUID
 from tests.test_workspace_mcp_access import TOOL_SAMPLES
 from workspace_mcp.server import SERVER_INSTRUCTIONS
@@ -170,6 +174,29 @@ class TestDisabledTools:
         saved = await auth_client.post("/app/mcp-servers", json=servers)
         assert saved.status_code == 200, saved.text
         assert (await auth_client.get(PATH)).json()["disabled"] == ["read_widget"]
+
+    @pytest.mark.asyncio
+    async def test_first_saves_at_the_same_time_keep_one_row(self, auth_client, db_session, every_tool_granted):
+        await db_session.execute(delete(models.MCPServers).where(models.MCPServers.user_uuid == MEMBER_UUID))
+        await db_session.commit()
+        sessions = async_sessionmaker(db_session.bind, expire_on_commit=False)
+        server = schemas.MCPServer(id="own", name="Own", url="https://mcp.example.com/mcp", enabled=True)
+
+        async def switch_off():
+            async with sessions() as session:
+                member = await session.get(models.User, MEMBER_UUID)
+                await put_disabled_workspace_tools(DisabledWorkspaceTools(disabled=["read_widget"]), session, member)
+
+        async def save_servers():
+            async with sessions() as session:
+                await save_mcp_servers(session, MEMBER_UUID, [server])
+
+        await asyncio.gather(switch_off(), save_servers(), switch_off(), save_servers(), switch_off())
+        query = select(models.MCPServers).where(models.MCPServers.user_uuid == MEMBER_UUID)
+        rows = (await db_session.scalars(query)).all()
+        assert len(rows) == 1
+        assert rows[0].disabled_workspace_tools == ["read_widget"]
+        assert [stored["url"] for stored in rows[0].servers] == ["https://mcp.example.com/mcp"]
 
 
 @pytest.mark.usefixtures("every_tool_granted")

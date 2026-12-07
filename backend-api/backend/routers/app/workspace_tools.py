@@ -16,6 +16,7 @@ from workspace_mcp.models import WorkspaceCommandResult, workspace_command_adapt
 from workspace_mcp.server import SERVER_INSTRUCTIONS, create_mcp_server, invalid_request
 from workspace_mcp.server.access import WORKSPACE_TOOLS_SERVER_URL
 
+from .helpers import lock_mcp_servers
 from .workspace_mcp.access import is_companion_only, load_caller
 
 router = APIRouter(tags=["workspace-tools"])
@@ -133,8 +134,11 @@ async def put_disabled_workspace_tools(
     tools = await _allowed_tools(db, user.uuid)
     allowed = {tool.name for tool in tools}
     disabled = sorted({name for name in payload.disabled if name in allowed})
+    await lock_mcp_servers(db, user.uuid)
     row = (
-        await db.execute(select(models.MCPServers.uuid).where(models.MCPServers.user_uuid == user.uuid).limit(1))
+        await db.execute(
+            select(models.MCPServers.uuid).where(models.MCPServers.user_uuid == user.uuid).limit(1).with_for_update()
+        )
     ).first()
     if row is None:
         await db.execute(insert(models.MCPServers).values(user_uuid=user.uuid, disabled_workspace_tools=disabled or None))

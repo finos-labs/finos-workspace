@@ -88,12 +88,18 @@ def merge_mcp_server_headers(
     return merged
 
 
+async def lock_mcp_servers(db: AsyncSession, user_uuid: UUID) -> None:
+    await db.execute(select(models.User.uuid).where(models.User.uuid == user_uuid).with_for_update())
+
+
 async def save_mcp_servers(db: AsyncSession, user_uuid: UUID, servers: list[schemas.MCPServer]) -> None:
+    await lock_mcp_servers(db, user_uuid)
     row = (
         await db.execute(
             select(models.MCPServers.uuid, models.MCPServers.headers)
             .where(models.MCPServers.user_uuid == user_uuid)
             .limit(1)
+            .with_for_update()
         )
     ).first()
     values = {
