@@ -48,6 +48,7 @@ import {
   getDashboardInfo,
   serializeDashboardTabId,
 } from "~/lib/utils/workspaceDashboard";
+import { widgetContext } from "~/lib/widgetRowsRegistry";
 import type { SkillPayload } from "~/types/auth.type";
 import { getWidgetOrigin } from "./utils";
 
@@ -1010,10 +1011,14 @@ async function handleWidgetCommand(
 
       try {
         const widget = workspaceApi.readWidget(dashboardId, widgetUuid);
+        const context = await widgetContext(widgetUuid)?.catch(() => undefined);
         return successResult("Widget loaded.", {
           dashboard_id: dashboardId,
           widget_uuid: widgetUuid,
-          widget,
+          widget:
+            widget && context !== undefined && context !== null
+              ? { ...widget, widget_context: context }
+              : widget,
         });
       } catch (error) {
         return errorResult(
