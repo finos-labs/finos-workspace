@@ -61,7 +61,7 @@ const RENDER_NOTES =
   "- create_table_from_text extracts queryable rows from pasted prose. Set `render: false` when a plugin will display the extracted table, then pass its returned table name to the component. Give already structured rows directly to the chosen component.";
 
 const COMPONENT_NOTES =
-  "- show_plugin_artifact shows a plugin's component (the `component` list in the tool says which, what each is for, and the data each takes) in the chat, filled with data you have. Give `data` as the component's schema says. For rows you loaded, use `sql` or `from_table_id` with `rows_key` instead of copying them. The user can add the card to a dashboard as a widget; set `add_to_dashboard` when the user asks for it on the dashboard, and it is placed on the current dashboard too. Prefer a component over an HTML drawing whenever one fits. Call it once per component shown, then go to the final answer and do not repeat the data.";
+  "- show_plugin_artifact shows a plugin's component (the `component` list in the tool says which and what each is for) in the chat, filled with data you have. First call get_component_schema for the one component you will use, then give `data` as its schema says. For rows you loaded, use `sql` or `from_table_id` with `rows_key` instead of copying them. The user can add the card to a dashboard as a widget; set `add_to_dashboard` when the user asks for it on the dashboard, and it is placed on the current dashboard too. Prefer a component over an HTML drawing whenever one fits. Call it once per component shown, then go to the final answer and do not repeat the data.";
 
 const PLANNING_NOTES =
   "- _llm_think: show a short plan before a multi-step workflow: `summary` is one concise sentence, the step-by-step plan goes only in `plan`. One workflow-level plan, not repeated planning between routine tool calls. Do not name tools, ids or tables in it.\n" +
@@ -108,21 +108,21 @@ function describeWebGroup(tools: readonly string[]): { summary: string; notes: s
 }
 
 const MAX_LISTED_COMPONENTS = 12;
-const MAX_COMPONENT_CHARS = 140;
+const MAX_COMPONENT_NAME_CHARS = 60;
 
+// The group is loaded whenever the request has components, so show_plugin_artifact
+// is in the tool list and its `component` field says what each one is for. The
+// summary names them only, so each description is sent once per step, not twice.
 function describeComponentsGroup(
   _tools: readonly string[],
   components: readonly PluginArtifactEntry[],
 ): { summary: string; notes: string } {
   const listed = components
     .slice(0, MAX_LISTED_COMPONENTS)
-    .map((c) => {
-      const text = `${c.name}: ${c.description}`;
-      return text.length > MAX_COMPONENT_CHARS ? `${text.slice(0, MAX_COMPONENT_CHARS - 1)}…` : text;
-    })
-    .join(" | ");
+    .map((c) => (c.name.length > MAX_COMPONENT_NAME_CHARS ? `${c.name.slice(0, MAX_COMPONENT_NAME_CHARS - 1)}…` : c.name))
+    .join(", ");
   const remaining = components.length - MAX_LISTED_COMPONENTS;
-  const more = remaining > 0 ? ` | ${remaining} more available in this group` : "";
+  const more = remaining > 0 ? `, and ${remaining} more` : "";
   return {
     summary: `show one of the user's plugin components in the chat, filled with your data (the user can add it to a dashboard): ${listed}${more}`,
     notes: COMPONENT_NOTES,
@@ -188,7 +188,7 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
     id: "components",
     summary: "show a plugin component in the chat, filled with your data",
     notes: COMPONENT_NOTES,
-    names: ["show_plugin_artifact"],
+    names: ["show_plugin_artifact", "get_component_schema"],
     describe: describeComponentsGroup,
   },
   {
