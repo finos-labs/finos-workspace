@@ -21,6 +21,7 @@ import {
   useShallowMcpToolsStore,
 } from "~/lib/state/mcpTools";
 import { useShallowSkillsLibraryStore } from "~/lib/state/skillsLibrary";
+import { workspaceToolsSwitchedOff } from "~/lib/state/workspaceTools";
 import { extractUrlsFromText } from "~/lib/utils";
 import { chatArtifactWidgetId } from "~/lib/utils/chatArtifactWidget";
 import { withMcpLinks } from "~/lib/utils/mcpLink";
@@ -220,6 +221,7 @@ export function useAiFetchRequestInit() {
       ] as CopilotContextItem[];
 
       const enabledTools = mcpToolsEnabled ? await getEnabledToolsForAgent() : [];
+      const workspaceToolsOff = mcpToolsEnabled && (await workspaceToolsSwitchedOff());
 
       const finalWorkspaceState = { ...(workspaceState || {}) } as WorkspaceStateT;
 
@@ -276,15 +278,18 @@ export function useAiFetchRequestInit() {
         context: context,
         urls: extractUrls(incomingMessage, MAX_COPILOT_LINKS),
         workspace_state: finalWorkspaceState,
-        workspace_options: Object.fromEntries(
-          Object.entries(
-            withGrantedModelSetting(
-              workspaceOptions,
-              agentForModel,
-              selectedModelByAgent,
-            ),
-          ).filter(([flag]) => features?.[flag]),
-        ),
+        workspace_options: {
+          ...Object.fromEntries(
+            Object.entries(
+              withGrantedModelSetting(
+                workspaceOptions,
+                agentForModel,
+                selectedModelByAgent,
+              ),
+            ).filter(([flag]) => features?.[flag]),
+          ),
+          ...(workspaceToolsOff ? { "workspace-tools": "off" } : {}),
+        },
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         tools: enabledTools,
         skills_catalog: skillsCatalog.length > 0 ? skillsCatalog : undefined,
@@ -352,6 +357,7 @@ export function useAiFetchRequestInit() {
         getEnabledFeatures(features);
 
       const enabledTools = mcpToolsEnabled ? await getEnabledToolsForAgent() : [];
+      const workspaceToolsOff = mcpToolsEnabled && (await workspaceToolsSwitchedOff());
 
       const { contextArtifacts, artifactWidgets } = getArtifactContext(
         chat,
@@ -412,15 +418,18 @@ export function useAiFetchRequestInit() {
         messages: finalMessages,
         context: context,
         workspace_state: finalWorkspaceState,
-        workspace_options: Object.fromEntries(
-          Object.entries(
-            withGrantedModelSetting(
-              workspaceOptions,
-              agentForModel,
-              selectedModelByAgent,
-            ),
-          ).filter(([flag]) => features?.[flag]),
-        ),
+        workspace_options: {
+          ...Object.fromEntries(
+            Object.entries(
+              withGrantedModelSetting(
+                workspaceOptions,
+                agentForModel,
+                selectedModelByAgent,
+              ),
+            ).filter(([flag]) => features?.[flag]),
+          ),
+          ...(workspaceToolsOff ? { "workspace-tools": "off" } : {}),
+        },
         tools: enabledTools,
         skills_catalog: skillsCatalog.length > 0 ? skillsCatalog : undefined,
         plugin_artifacts: pluginArtifacts.length > 0 ? pluginArtifacts : undefined,

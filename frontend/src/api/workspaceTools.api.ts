@@ -21,6 +21,7 @@ export interface WorkspaceToolsResponse {
   name?: string | null;
   instructions?: string | null;
   tools: WorkspaceToolDefinition[];
+  disabled?: string[];
 }
 
 interface PreparedWorkspaceToolCall {
@@ -30,6 +31,16 @@ interface PreparedWorkspaceToolCall {
 
 export async function getWorkspaceTools(): Promise<WorkspaceToolsResponse> {
   const resp = await apiClient.get<WorkspaceToolsResponse>("/app/workspace-tools");
+  return resp.data;
+}
+
+export async function putDisabledWorkspaceTools(
+  disabled: string[],
+): Promise<WorkspaceToolsResponse> {
+  const resp = await apiClient.put<WorkspaceToolsResponse>(
+    "/app/workspace-tools/disabled",
+    { disabled },
+  );
   return resp.data;
 }
 

@@ -2,20 +2,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getWorkspaceTools } from "~/api/workspaceTools.api";
+import { getWorkspaceTools, putDisabledWorkspaceTools } from "~/api/workspaceTools.api";
 import { useAuthStore } from "~/lib/state/auth";
 import { type CopilotAccess, useCopilotAccessStore } from "~/lib/state/copilotAccess";
 import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import {
   getWorkspaceAgentTools,
   resetWorkspaceAgentTools,
+  setWorkspaceToolsDisabled,
   useWorkspaceToolsServer,
   WORKSPACE_SERVER_ID,
   workspaceToolName,
+  workspaceToolsSwitchedOff,
 } from "~/lib/state/workspaceTools";
 
 vi.mock("~/api/workspaceTools.api", () => ({
   getWorkspaceTools: vi.fn(),
+  putDisabledWorkspaceTools: vi.fn(),
 }));
 
 const URL = "http://localhost:8000/app/workspace-tools";
@@ -34,6 +37,8 @@ const signIn = (uuid: string | undefined) =>
 beforeEach(() => {
   vi.mocked(getWorkspaceTools).mockReset();
   vi.mocked(getWorkspaceTools).mockResolvedValue(TOOLS);
+  vi.mocked(putDisabledWorkspaceTools).mockReset();
+  vi.mocked(putDisabledWorkspaceTools).mockResolvedValue(TOOLS);
   resetWorkspaceAgentTools();
   signIn("user-1");
 });
@@ -105,6 +110,49 @@ describe("the tools of the FINOS Workspace for an agent request", () => {
       "read_widget",
     ]);
     expect(getWorkspaceTools).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the tools the user switched off", () => {
+  it("are left out of the agent request, as the API keeps them", async () => {
+    vi.mocked(getWorkspaceTools).mockResolvedValue({
+      ...TOOLS,
+      disabled: ["read_widget"],
+    });
+    expect((await getWorkspaceAgentTools()).map((t) => t.tool_name)).toEqual([
+      "get_widget_data",
+    ]);
+  });
+
+  it("are left out at once, and saved once after the user stops changing them", async () => {
+    await getWorkspaceAgentTools();
+    vi.useFakeTimers();
+    try {
+      setWorkspaceToolsDisabled(["read_widget", "get_widget_data"], true);
+      setWorkspaceToolsDisabled(["get_widget_data"], false);
+      expect((await getWorkspaceAgentTools()).map((t) => t.tool_name)).toEqual([
+        "get_widget_data",
+      ]);
+      expect(putDisabledWorkspaceTools).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(putDisabledWorkspaceTools).toHaveBeenCalledTimes(1);
+    expect(putDisabledWorkspaceTools).toHaveBeenCalledWith(["read_widget"]);
+  });
+
+  it("say that the Workspace tools are switched off only when every one of them is", async () => {
+    expect(await workspaceToolsSwitchedOff()).toBe(false);
+    setWorkspaceToolsDisabled(["read_widget"], true);
+    expect(await workspaceToolsSwitchedOff()).toBe(false);
+    setWorkspaceToolsDisabled(["get_widget_data"], true);
+    expect(await workspaceToolsSwitchedOff()).toBe(true);
+  });
+
+  it("do not say that the tools are switched off for a user who has none of them", async () => {
+    vi.mocked(getWorkspaceTools).mockResolvedValue({ ...TOOLS, tools: [] });
+    expect(await workspaceToolsSwitchedOff()).toBe(false);
   });
 });
 

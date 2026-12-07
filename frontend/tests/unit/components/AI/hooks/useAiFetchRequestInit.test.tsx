@@ -36,6 +36,7 @@ const mockState = vi.hoisted(() => {
     servers: [] as Record<string, unknown>[],
     catalog: {} as Record<string, Record<string, unknown>>,
     customFeatureStates: {} as Record<string, boolean | string>,
+    workspaceToolsOff: false,
   };
 });
 
@@ -109,6 +110,9 @@ vi.mock("~/lib/state/mcpTools", () => ({
     }),
   useMcpToolsStore: { getState: () => ({ servers: mockState.servers }) },
 }));
+vi.mock("~/lib/state/workspaceTools", () => ({
+  workspaceToolsSwitchedOff: async () => mockState.workspaceToolsOff,
+}));
 vi.mock("~/components/AI/hooks/useGetAppWidgets", () => ({
   useGetWidgetsStore: {
     getState: () => ({
@@ -177,6 +181,7 @@ describe("useAiFetchRequestInit", () => {
     mockState.catalog = {};
     mockState.selectedCopilot.features["mcp-tools"] = false;
     mockState.customFeatureStates = {};
+    mockState.workspaceToolsOff = false;
     delete (mockState.selectedCopilot.features as Record<string, unknown>).model;
     useCopilotAccessStore.setState({ access: null });
   });
@@ -294,6 +299,20 @@ describe("useAiFetchRequestInit", () => {
       );
       expect(JSON.stringify(payload)).not.toContain("previous content");
     }
+  });
+
+  it("tells the agent when the user switched every Workspace tool off", async () => {
+    mockState.selectedCopilot.features["mcp-tools"] = true;
+    for (const payload of await getPayloads())
+      expect(payload.workspace_options["workspace-tools"]).toBeUndefined();
+
+    mockState.workspaceToolsOff = true;
+    for (const payload of await getPayloads())
+      expect(payload.workspace_options["workspace-tools"]).toBe("off");
+
+    mockState.selectedCopilot.features["mcp-tools"] = false;
+    for (const payload of await getPayloads())
+      expect(payload.workspace_options["workspace-tools"]).toBeUndefined();
   });
 
   it("tells the agent when the user switched Web Search off, and when on", async () => {

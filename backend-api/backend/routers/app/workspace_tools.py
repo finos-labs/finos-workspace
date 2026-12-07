@@ -1,15 +1,17 @@
 from contextvars import ContextVar
 from functools import cache
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastmcp import FastMCP
 from fastmcp.exceptions import NotFoundError, ToolError, ValidationError
 from pydantic import BaseModel, Field
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api import auth_helpers, schemas
-from api.database import aget_read_db
+from api import auth_helpers, models, schemas
+from api.database import aget_read_db, aget_write_db
 from workspace_mcp.models import WorkspaceCommandResult, workspace_command_adapter
 from workspace_mcp.server import SERVER_INSTRUCTIONS, create_mcp_server, invalid_request
 from workspace_mcp.server.access import WORKSPACE_TOOLS_SERVER_URL
@@ -36,6 +38,19 @@ class WorkspaceTools(BaseModel):
     instructions: str = Field(description="How a model uses the tools, in markdown.")
     tools: list[WorkspaceTool] = Field(
         description="The tools that the user's account type and roles allow, without the tools only for outside clients."
+    )
+    disabled: list[str] = Field(
+        default_factory=list,
+        description="The names of the listed tools that the user switched off for the Copilot.",
+    )
+
+
+class DisabledWorkspaceTools(BaseModel):
+    model_config = schemas.get_camel_config()
+    disabled: list[str] = Field(
+        max_length=200,
+        description="The names of the tools that the user switches off for the Copilot. Names of tools that the user "
+        "may not use are dropped.",
     )
 
 
@@ -88,17 +103,55 @@ def server_url() -> str:
     description=(
         "Returns the tools of FINOS Workspace's own MCP server that the signed-in user's account type and roles "
         "allow, each with its name, description, input schema and hints, and the server's name, instructions and the "
-        "key that identifies it in the roles' grants. The tools that only outside MCP clients use are left out."
+        "key that identifies it in the roles' grants, and the names of the listed tools that the user switched off. "
+        "The tools that only outside MCP clients use are left out."
     ),
 )
 async def get_workspace_tools(
     db: Annotated[AsyncSession, Depends(aget_read_db)],
     user=Depends(auth_helpers.GetCurrentUser(["uuid"], app_session=True)),
 ):
-    caller = await load_caller(db, user.uuid)
-    server = _server()
+    tools = await _allowed_tools(db, user.uuid)
+    return _listing(tools, await _stored_disabled(db, user.uuid))
+
+
+@router.put(
+    f"{PATH}/disabled",
+    response_model=WorkspaceTools,
+    summary="Switch tools off for the Copilot",
+    description=(
+        "Keeps the names of the tools that the signed-in user switches off for the Copilot, in place of the names kept "
+        "before. Names of tools that the user's account type and roles do not allow, and of tools that only outside MCP "
+        "clients use, are dropped. Returns the tools as the list of tools does."
+    ),
+)
+async def put_disabled_workspace_tools(
+    payload: DisabledWorkspaceTools,
+    db: Annotated[AsyncSession, Depends(aget_write_db)],
+    user=Depends(auth_helpers.GetCurrentUser(["uuid"], app_session=True)),
+):
+    tools = await _allowed_tools(db, user.uuid)
+    allowed = {tool.name for tool in tools}
+    disabled = sorted({name for name in payload.disabled if name in allowed})
+    row = (
+        await db.execute(select(models.MCPServers.uuid).where(models.MCPServers.user_uuid == user.uuid).limit(1))
+    ).first()
+    if row is None:
+        await db.execute(insert(models.MCPServers).values(user_uuid=user.uuid, disabled_workspace_tools=disabled or None))
+    else:
+        await db.execute(
+            update(models.MCPServers)
+            .where(models.MCPServers.user_uuid == user.uuid)
+            .values(disabled_workspace_tools=disabled or None)
+        )
+    await db.commit()
+    return _listing(tools, disabled)
+
+
+async def _allowed_tools(db: AsyncSession, user_uuid: UUID) -> list[WorkspaceTool]:
+    caller = await load_caller(db, user_uuid)
     tools = []
-    for tool in await server.list_tools():
+    for tool in await _server().list_tools():
         if is_companion_only(tool) or not caller.allows(tool.name):
             continue
         tools.append(
@@ -113,7 +166,28 @@ async def get_workspace_tools(
                 ),
             )
         )
-    return WorkspaceTools(url=server_url(), name=server.name, instructions=SERVER_INSTRUCTIONS, tools=tools)
+    return tools
+
+
+async def _stored_disabled(db: AsyncSession, user_uuid: UUID) -> list[str]:
+    stored = (
+        await db.execute(
+            select(models.MCPServers.disabled_workspace_tools).where(models.MCPServers.user_uuid == user_uuid).limit(1)
+        )
+    ).scalar_one_or_none()
+    return [name for name in stored or [] if isinstance(name, str)]
+
+
+def _listing(tools: list[WorkspaceTool], disabled: list[str]) -> WorkspaceTools:
+    names = {tool.name for tool in tools}
+    server = _server()
+    return WorkspaceTools(
+        url=server_url(),
+        name=server.name,
+        instructions=SERVER_INSTRUCTIONS,
+        tools=tools,
+        disabled=sorted(set(disabled) & names),
+    )
 
 
 async def prepare(name: str, arguments: dict[str, Any]) -> WorkspaceToolCallResult:

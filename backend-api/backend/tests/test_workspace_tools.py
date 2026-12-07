@@ -14,6 +14,7 @@ from workspace_mcp.server.access import COMPANION_ONLY_TAG, TOOL_ACCESS, WORKSPA
 SURFACE = Path(__file__).parent / "fixtures" / "workspace_mcp_sidecar_surface.json"
 PATH = "/app/workspace-tools"
 PREPARE = f"{PATH}/prepare"
+DISABLED = f"{PATH}/disabled"
 URL = WORKSPACE_TOOLS_SERVER_URL
 ACCESS = "routers.app.helpers.get_user_copilot_access"
 
@@ -117,6 +118,58 @@ class TestWorkspaceTools:
         with patch(ACCESS, return_value=access):
             response = await auth_client.get(PATH)
         assert response.json()["tools"] == []
+
+
+class TestDisabledTools:
+    @pytest.mark.asyncio
+    async def test_the_session_token_is_needed(self, client):
+        assert (await client.put(DISABLED, json={"disabled": []})).status_code in {401, 403}
+
+    @pytest.mark.asyncio
+    async def test_none_are_switched_off_at_first(self, auth_client, every_tool_granted):
+        assert (await auth_client.get(PATH)).json()["disabled"] == []
+
+    @pytest.mark.asyncio
+    async def test_the_tools_switched_off_are_kept(self, auth_client, every_tool_granted):
+        response = await auth_client.put(DISABLED, json={"disabled": ["read_widget", "delete_widget"]})
+        assert response.status_code == 200, response.text
+        assert response.json()["disabled"] == ["delete_widget", "read_widget"]
+        assert (await auth_client.get(PATH)).json()["disabled"] == ["delete_widget", "read_widget"]
+
+        await auth_client.put(DISABLED, json={"disabled": ["read_widget"]})
+        assert (await auth_client.get(PATH)).json()["disabled"] == ["read_widget"]
+
+    @pytest.mark.asyncio
+    async def test_names_of_tools_the_user_may_not_use_are_dropped(self, auth_client):
+        with patch(ACCESS, return_value=restricted_to(URL, "read_widget")):
+            response = await auth_client.put(
+                DISABLED, json={"disabled": ["read_widget", "delete_widget", "call_mcp_tool", "no_such_tool"]}
+            )
+        assert response.json()["disabled"] == ["read_widget"]
+
+    @pytest.mark.asyncio
+    async def test_a_tool_no_longer_granted_is_not_reported(self, auth_client, every_tool_granted):
+        await auth_client.put(DISABLED, json={"disabled": ["read_widget", "delete_widget"]})
+        with patch(ACCESS, return_value=restricted_to(URL, "read_widget")):
+            body = (await auth_client.get(PATH)).json()
+        assert [tool["name"] for tool in body["tools"]] == ["read_widget"]
+        assert body["disabled"] == ["read_widget"]
+
+    @pytest.mark.asyncio
+    async def test_a_user_account_switches_tools_off(self, organization, auth_client, every_tool_granted):
+        await organization.set_type(MEMBER_UUID, models.USER_TYPE)
+        response = await auth_client.put(DISABLED, json={"disabled": ["read_widget"]})
+        assert response.status_code == 200, response.text
+        assert (await auth_client.get(PATH)).json()["disabled"] == ["read_widget"]
+
+    @pytest.mark.asyncio
+    async def test_saving_mcp_servers_keeps_the_tools_switched_off(self, organization, auth_client, every_tool_granted):
+        await organization.set_type(MEMBER_UUID, models.DEVELOPER_TYPE)
+        await auth_client.put(DISABLED, json={"disabled": ["read_widget"]})
+        servers = {"servers": [{"id": "own", "name": "Own", "url": "https://mcp.example.com/mcp", "enabled": True}]}
+        saved = await auth_client.post("/app/mcp-servers", json=servers)
+        assert saved.status_code == 200, saved.text
+        assert (await auth_client.get(PATH)).json()["disabled"] == ["read_widget"]
 
 
 @pytest.mark.usefixtures("every_tool_granted")
