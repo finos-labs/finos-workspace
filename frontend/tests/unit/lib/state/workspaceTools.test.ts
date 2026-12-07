@@ -142,7 +142,13 @@ describe("the tools the user switched off", () => {
     expect(putDisabledWorkspaceTools).toHaveBeenCalledWith(["read_widget"]);
   });
 
+  const grantAll = () =>
+    useCopilotAccessStore
+      .getState()
+      .setAccess({ models: [], mcp: [{ server_url: URL, tool_name: "*" }] });
+
   it("say that the Workspace tools are switched off only when every one of them is", async () => {
+    grantAll();
     expect(await workspaceToolsSwitchedOff()).toBe(false);
     setWorkspaceToolsDisabled(["read_widget"], true);
     expect(await workspaceToolsSwitchedOff()).toBe(false);
@@ -150,8 +156,23 @@ describe("the tools the user switched off", () => {
     expect(await workspaceToolsSwitchedOff()).toBe(true);
   });
 
-  it("do not say that the tools are switched off for a user who has none of them", async () => {
+  it("say that the tools are switched off for a user whose roles give none of them", async () => {
+    grantAll();
     vi.mocked(getWorkspaceTools).mockResolvedValue({ ...TOOLS, tools: [] });
+    expect(await workspaceToolsSwitchedOff()).toBe(true);
+  });
+
+  it("say that the tools are switched off when the user's grants allow none of them", async () => {
+    useCopilotAccessStore.getState().setAccess({
+      models: [],
+      mcp: [{ server_url: "https://docs.example.com/mcp", tool_name: "*" }],
+    });
+    expect(await workspaceToolsSwitchedOff()).toBe(true);
+  });
+
+  it("do not say that the tools are switched off when they could not be loaded", async () => {
+    grantAll();
+    vi.mocked(getWorkspaceTools).mockRejectedValue(new Error("offline"));
     expect(await workspaceToolsSwitchedOff()).toBe(false);
   });
 });

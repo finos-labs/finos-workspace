@@ -9,7 +9,11 @@ import {
   type WorkspaceToolsResponse,
 } from "~/api/workspaceTools.api";
 import { useAuthStore } from "./auth";
-import { isMcpToolAllowed, useCopilotAccessStore } from "./copilotAccess";
+import {
+  getCopilotAccess,
+  isMcpToolAllowed,
+  useCopilotAccessStore,
+} from "./copilotAccess";
 import type { AgentToolConfig } from "./mcpTools";
 
 export const WORKSPACE_SERVER_ID = "workspace";
@@ -98,8 +102,10 @@ export async function workspaceToolsSwitchedOff(): Promise<boolean> {
   try {
     const response = await loadWorkspaceTools(userUuid);
     const off = disabledNames(userUuid, response);
-    return (
-      response.tools.length > 0 && response.tools.every((tool) => off.has(tool.name))
+    const access = getCopilotAccess();
+    return !response.tools.some(
+      (tool) =>
+        !off.has(tool.name) && isMcpToolAllowed(access, response.url, tool.name),
     );
   } catch {
     return false;
