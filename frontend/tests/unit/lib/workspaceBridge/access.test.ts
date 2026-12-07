@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BRIDGE_COMMAND_NAMES } from "~/components/AI/workspaceBridgeProtocol";
 import {
+  COMMAND_ACCESS,
   COMMAND_TOOL,
   commandAccess,
   commandRefusal,
+  commandTool,
   TOOL_ACCESS,
 } from "~/lib/workspaceBridge/access";
 
@@ -38,6 +41,23 @@ describe("the workspace bridge access table", () => {
     expect(commandAccess("update_dashboard_layout")).toBe("any");
     expect(commandAccess("manage_backends")).toBe("connections");
     expect(commandAccess("get_widgets_schema")).toBe("any");
+  });
+
+  it("gives every command the tab runs a level of its own", () => {
+    for (const command of BRIDGE_COMMAND_NAMES) {
+      const level = COMMAND_ACCESS[command] ?? TOOL_ACCESS[commandTool(command)];
+      expect(level, command).toBeDefined();
+    }
+  });
+
+  it("refuses a command it does not know to a User", () => {
+    expect(commandAccess("unknown_command")).toBe("connections");
+    expect(
+      commandRefusal("unknown_command", { user_type: "User", sharing: "none" }),
+    ).toContain("needs an Admin or Developer account");
+    expect(
+      commandRefusal("unknown_command", { user_type: "Admin", sharing: "none" }),
+    ).toBeNull();
   });
 
   it("refuses a connections command to a User and to an unknown account type", () => {

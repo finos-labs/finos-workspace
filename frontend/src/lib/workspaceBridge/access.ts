@@ -38,12 +38,16 @@ export const COMMAND_TOOL: Record<string, string> = {
   execute_agent_tool: "call_mcp_tool",
 };
 
+export const COMMAND_ACCESS: Record<string, ToolAccessLevel> = {
+  get_widgets_schema: "any",
+};
+
 export function commandTool(command: string): string {
   return COMMAND_TOOL[command] ?? command;
 }
 
 export function commandAccess(command: string): ToolAccessLevel {
-  return TOOL_ACCESS[commandTool(command)] ?? "any";
+  return COMMAND_ACCESS[command] ?? TOOL_ACCESS[commandTool(command)] ?? "connections";
 }
 
 export function commandRefusal(
