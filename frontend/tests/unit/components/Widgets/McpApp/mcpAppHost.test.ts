@@ -444,7 +444,7 @@ describe("checkSandboxOrigin", () => {
   it("accepts a local sandbox on another port, for development", () => {
     const check = checkSandboxOrigin("http://localhost:3001", "http://localhost:3000");
     expect(check.ok).toBe(true);
-    expect(check.ok && check.warning).toMatch(/development/);
+    expect(check.ok && check.warning).toBeUndefined();
   });
 
   it("treats subdomains of localhost as local", () => {
@@ -453,8 +453,7 @@ describe("checkSandboxOrigin", () => {
       "http://localhost:3000",
     );
     expect(check.ok).toBe(true);
-    expect(check.ok && check.warning).toMatch(/development/);
-    expect(check.ok && check.warning).not.toMatch(/share/);
+    expect(check.ok && check.warning).toBeUndefined();
   });
 
   it.each([

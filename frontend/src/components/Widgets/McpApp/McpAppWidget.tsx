@@ -11,14 +11,21 @@ import {
   AppBridge,
   buildAllowAttribute,
   type McpUiHostContext,
+  type McpUiStyles,
   PostMessageTransport,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import DraggableCard from "~/components/DraggableCard";
+import { LoadingElement } from "~/components/DraggableCard/SetLoadingOnResize";
 import { Button } from "~/components/ds/atoms/Button";
+import { Select } from "~/components/ds/atoms/Select";
+import { Textarea } from "~/components/ds/atoms/TextArea";
 import { ConfirmDialog } from "~/components/ds/dialogs/ConfirmDialog";
+import { DialogFooter } from "~/components/ds/dialogs/Dialog";
+import SearchResultsNotFound from "~/components/General/SearchResultsNotFound";
+import { SettingsDialog } from "~/components/SettingsDialogDraggableCard";
 import { useWidgetContext } from "~/components/Widget.context";
 import { useWidgetParamsPositions } from "~/components/WidgetParams/QueryParams";
 import { useParamGroupBindings } from "~/components/Widgets/Helpers/useParamGroupBindings";
@@ -29,7 +36,12 @@ import {
   useCopilotAccessStore,
 } from "~/lib/state/copilotAccess";
 import { useCopilotDataStore } from "~/lib/state/copilotData";
-import { useMcpToolsStore, useShallowMcpToolsStore } from "~/lib/state/mcpTools";
+import {
+  type McpServer,
+  type McpTool,
+  useMcpToolsStore,
+  useShallowMcpToolsStore,
+} from "~/lib/state/mcpTools";
 import { useShallowThemeStore } from "~/lib/state/theme";
 import { resolveCronRefetchInterval } from "~/lib/utils/cronSchedule";
 import { jitteredRefreshInterval } from "~/lib/utils/refreshInterval";
@@ -66,34 +78,35 @@ const RECONNECT_DELAYS_MS = [2000, 5000, 15000];
 
 const refuse = (message: string) => new ProtocolError(HOST_REFUSAL_CODE, message);
 
-function Notice({
-  children,
-  tone = "info",
-}: {
-  children: React.ReactNode;
-  tone?: "info" | "error";
-}) {
-  return (
-    <div
-      className={`m-3 rounded border p-3 text-sm ${
-        tone === "error"
-          ? "border-red-400/50 text-red-500"
-          : "border-light-200 dark:border-dark-600"
-      }`}
-    >
-      {children}
-    </div>
-  );
+function readHostStyles(): McpUiHostContext["styles"] {
+  const style = getComputedStyle(document.body);
+  const token = (name: string) => style.getPropertyValue(name).trim() || undefined;
+  return {
+    variables: {
+      "--color-background-primary": token("--general-bg-primary"),
+      "--color-background-secondary": token("--general-bg-secondary"),
+      "--color-background-tertiary": token("--general-bg-secondary-hover"),
+      "--color-text-primary": token("--general-label-hover"),
+      "--color-text-secondary": token("--text-body"),
+      "--color-text-tertiary": token("--text-caption"),
+      "--color-border-primary": token("--general-border-primary"),
+      "--color-border-secondary": token("--general-border-secondary"),
+      "--font-sans": style.fontFamily || undefined,
+      "--border-radius-md": token("--radius"),
+    } as McpUiStyles,
+  };
 }
 
 function ConfigForm({
   initial,
   fixedTarget,
   onSave,
+  onCancel,
 }: {
   initial: McpAppConfig | undefined;
   fixedTarget: boolean;
   onSave: (config: McpAppConfig, title: string) => void;
+  onCancel: () => void;
 }) {
   const access = useCopilotAccessStore((state) => state.access);
   const servers = useShallowMcpToolsStore((s) =>
@@ -151,89 +164,73 @@ function ConfigForm({
     );
   };
 
-  if (servers.length === 0) {
-    return (
-      <Notice>
-        No connected MCP server offers a tool with an app. Add a server that supports
-        MCP Apps in the MCP settings, then come back.
-      </Notice>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-3 p-3 text-sm">
-      <label className="flex flex-col gap-1">
-        MCP server
-        <select
-          className="rounded border p-1 dark:bg-dark-800"
-          value={server?.id ?? ""}
-          disabled={fixedTarget}
-          onChange={(e) => {
-            setServerId(e.target.value);
-            setToolName("");
-          }}
-        >
-          {servers.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1">
-        Tool
-        <select
-          className="rounded border p-1 dark:bg-dark-800"
-          value={toolName}
-          disabled={fixedTarget}
-          onChange={(e) => setToolName(e.target.value)}
-        >
-          {tools.map((t) => (
-            <option key={t.name} value={t.name}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-1">
-        Arguments (JSON)
-        <textarea
-          className="min-h-24 rounded border p-1 font-mono dark:bg-dark-800"
-          value={rawInput}
-          onChange={(e) => setRawInput(e.target.value)}
-        />
-        {inputError && <span className="text-red-500">{inputError}</span>}
-      </label>
-      <div>
-        <Button size="xs" variant="secondary" onClick={save}>
-          Show app
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (server && toolName) save();
+      }}
+    >
+      {server ? (
+        <>
+          <Select
+            label="MCP server"
+            options={servers.map(({ id, name }) => ({ value: id, label: name }))}
+            value={server.id}
+            disabled={fixedTarget}
+            onChange={(id) => {
+              setServerId(id);
+              setToolName("");
+            }}
+          />
+          <Select
+            label="Tool"
+            options={tools.map(({ name }) => name)}
+            value={toolName}
+            disabled={fixedTarget}
+            onChange={setToolName}
+          />
+          <Textarea
+            label="Arguments (JSON)"
+            value={rawInput}
+            onChange={setRawInput}
+            error={Boolean(inputError)}
+            message={inputError}
+          />
+        </>
+      ) : (
+        <p className="body-sm-regular text-ds-text-body">
+          No connected MCP server offers an app. Connect a server in MCP Servers.
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outlined" size="sm" onClick={onCancel}>
+          Cancel
         </Button>
-      </div>
-    </div>
+        <Button type="submit" size="sm" disabled={!server || !toolName}>
+          Save
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
 function AppView({
   config,
+  server,
+  tool,
   onModelContext,
+  onDataUpdated,
 }: {
   config: McpAppConfig;
+  server?: McpServer;
+  tool?: McpTool;
   onModelContext: (context: AppModelContext) => void;
+  onDataUpdated: (timestamp: number) => void;
 }) {
   const theme = useShallowThemeStore((s) => s.theme);
   const { widget } = useWidgetContext();
-  const server = useShallowMcpToolsStore((s) =>
-    // An iframe widget can register a server at the same address; skip those.
-    s.servers.find(
-      (server) =>
-        !server.iframeWidgetId &&
-        (config.serverId
-          ? server.id === config.serverId
-          : server.url === config.serverUrl),
-    ),
-  );
-  const access = useCopilotAccessStore((state) => state.access);
-  const tool = mcpAppLaunchTool(server, config.toolName, access);
   const missingArgs = (tool?.inputSchema?.required ?? []).filter(
     (name) => !Object.hasOwn(config.toolInput ?? {}, name),
   );
@@ -292,6 +289,9 @@ function AppView({
           } as const),
     [sandboxUrl],
   );
+  useEffect(() => {
+    if (sandboxCheck.ok && sandboxCheck.warning) console.warn(sandboxCheck.warning);
+  }, [sandboxCheck]);
 
   // Each server's apps run on an origin of their own when the sandbox address has a *.
   const serverUrl = server?.url;
@@ -379,11 +379,12 @@ function AppView({
     null,
   );
   const queryId = useId();
-  useQuery({
+  const canRefetch =
+    runReadOnlyTool !== null && mayRun && autoRun && connectionState === "ready";
+  const { refetch } = useQuery({
     queryKey: ["mcp-app", queryId],
     queryFn: runReadOnlyTool ?? skipToken,
-    enabled:
-      runReadOnlyTool !== null && mayRun && autoRun && connectionState === "ready",
+    enabled: canRefetch,
     refetchInterval: resolveCronRefetchInterval(
       widget.refetchInterval,
       widget.runButton ? false : jitteredRefreshInterval,
@@ -394,6 +395,16 @@ function AppView({
     retry: false,
     gcTime: 0,
   });
+  const lastRefresh = useRef(widget.refreshQuery);
+  useEffect(() => {
+    if (lastRefresh.current === widget.refreshQuery) return;
+    lastRefresh.current = widget.refreshQuery;
+    if (canRefetch) void refetch({ cancelRefetch: false });
+  }, [widget.refreshQuery, canRefetch, refetch]);
+
+  useEffect(() => {
+    updateHostContext({ theme, styles: readHostStyles() });
+  }, [theme]);
 
   // 2. Bridge between the sandboxed view and the MCP connection.
   useEffect(() => {
@@ -529,16 +540,17 @@ function AppView({
         if (readOnly && launchTool.annotations?.readOnlyHint !== true) return null;
         const call = connectionRef.current()?.callTool;
         if (!call) throw new Error("The MCP connection is not ready");
-        const result = await call(config.toolName, config.toolInput);
+        const result = (await call(config.toolName, config.toolInput)) as
+          | CallToolResult
+          | undefined;
         // A result that comes after the app closed is no longer what is on screen.
         if (disposed) return null;
         if (!result) throw new Error("The tool returned nothing");
         // Until the app says what it shows, if it ever does.
-        const seed = appSentContext
-          ? null
-          : contextFromToolResult(result as CallToolResult);
+        const seed = appSentContext ? null : contextFromToolResult(result);
         if (seed) onModelContextRef.current(seed);
-        await bridge.sendToolResult(result as CallToolResult);
+        await bridge.sendToolResult(result);
+        if (!disposed && !result.isError) onDataUpdated(Date.now());
       } catch (e) {
         if (disposed) return null;
         const reason = e instanceof Error ? e.message : String(e);
@@ -587,9 +599,6 @@ function AppView({
 
   // 3. Keep the view's context current.
   useEffect(() => {
-    if (hostContextRef.current.theme !== theme) updateHostContext({ theme });
-  }, [theme]);
-  useEffect(() => {
     if (!box) return;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
@@ -601,25 +610,37 @@ function AppView({
     return () => observer.disconnect();
   }, [box]);
 
-  if (!sandboxCheck.ok) return <Notice tone="error">{sandboxCheck.reason}</Notice>;
+  if (!sandboxCheck.ok) {
+    return (
+      <SearchResultsNotFound
+        icon
+        firstMessage={sandboxCheck.reason}
+        secondMessage={null}
+      />
+    );
+  }
   if (!server || !tool) {
     return (
-      <Notice tone="error">
-        The server or tool for this app is no longer available.
-      </Notice>
+      <SearchResultsNotFound
+        icon
+        firstMessage="The server or tool for this app is no longer available."
+        secondMessage={null}
+      />
     );
   }
   if (missingArgs.length > 0) {
     return (
-      <Notice>
-        Set the required arguments to open this app: {missingArgs.join(", ")}.
-      </Notice>
+      <SearchResultsNotFound
+        firstMessage="Required arguments are missing"
+        secondMessage={missingArgs.join(", ")}
+      />
     );
   }
   const reconnectButton = switchedOff ? (
     <Button
       size="xs"
       variant="secondary"
+      className="mt-2"
       onClick={() =>
         useMcpToolsStore.getState().updateServer(server.id, { enabled: true })
       }
@@ -630,6 +651,7 @@ function AppView({
     <Button
       size="xs"
       variant="secondary"
+      className="mt-2"
       onClick={() => {
         reconnectAttempts.current = 0;
         connectionRef.current()?.retry?.();
@@ -644,50 +666,65 @@ function AppView({
   if (!resource || !frameSrc) {
     if (disconnected) {
       return (
-        <Notice tone="error">
-          {disconnectedReason}. {reconnectButton}
-        </Notice>
+        <SearchResultsNotFound
+          icon
+          firstMessage={disconnectedReason}
+          secondMessage={null}
+        >
+          {reconnectButton}
+        </SearchResultsNotFound>
       );
     }
-    if (connectionState !== "ready") {
-      return <Notice>Connecting to {server.name}…</Notice>;
+    if (error) {
+      return <SearchResultsNotFound icon firstMessage={error} secondMessage={null} />;
     }
-    if (error) return <Notice tone="error">{error}</Notice>;
-    return <Notice>Loading app…</Notice>;
+    return <LoadingElement loading className="h-full" />;
   }
   if (!mayRun) {
     return (
-      <Notice>
-        {runPrompt(tool)}{" "}
-        <Button size="xs" variant="secondary" onClick={() => setApproved(true)}>
+      <SearchResultsNotFound firstMessage={runPrompt(tool)} secondMessage={null}>
+        <Button
+          size="xs"
+          variant="secondary"
+          className="mt-2"
+          onClick={() => setApproved(true)}
+        >
           Run
         </Button>
-      </Notice>
+      </SearchResultsNotFound>
     );
   }
 
   return (
-    <div ref={setBox} className="relative h-full w-full">
-      {sandboxCheck.warning && (
-        <div className="absolute top-0 right-0 z-10 rounded-bl bg-yellow-500/20 px-2 text-xs">
-          {sandboxCheck.warning}
-        </div>
-      )}
+    <div className="flex h-full w-full flex-col">
+      <div ref={setBox} className="relative min-h-0 flex-1">
+        <iframe
+          ref={iframeRef}
+          title={`${config.toolName} app`}
+          src={frameSrc}
+          sandbox={OUTER_SANDBOX}
+          allow={buildAllowAttribute(resource.permissions)}
+          className="block h-full w-full border-0 bg-transparent"
+          style={{ colorScheme: theme, visibility: error ? "hidden" : undefined }}
+        />
+        {error && (
+          <SearchResultsNotFound
+            icon
+            firstMessage={error}
+            secondMessage={null}
+            extraClassName="absolute inset-0"
+          />
+        )}
+      </div>
       {disconnected && (
-        <div className="absolute bottom-0 left-0 z-10 flex items-center gap-2 rounded-tr bg-red-500/20 px-2 py-1 text-xs">
-          {disconnectedReason}, so this view may be out of date. {reconnectButton}
+        <div
+          role="status"
+          className="flex items-center gap-2 border-t border-general-border-secondary py-1 text-ds-text-caption"
+        >
+          <span>{disconnectedReason}, so this view may be out of date.</span>
+          {reconnectButton}
         </div>
       )}
-      <iframe
-        ref={iframeRef}
-        title={`${config.toolName} app`}
-        src={frameSrc}
-        sandbox={OUTER_SANDBOX}
-        allow={buildAllowAttribute(resource.permissions)}
-        className="h-full w-full border-0 bg-transparent"
-        style={{ colorScheme: theme }}
-      />
-      {error && <Notice tone="error">{error}</Notice>}
       <ConfirmDialog
         open={pending !== null}
         onClose={() => answer(pending, false)}
@@ -707,7 +744,7 @@ function AppView({
 }
 
 export default function McpAppWidget() {
-  const { widget, updateWidget } = useWidgetContext();
+  const { widget, updateWidget, isShared, isPreview } = useWidgetContext();
   const servers = useMcpToolsStore((state) => state.servers);
   const { bindings } = useParamGroupBindings();
   const { renderRow0Params, renderBelowNavbarRows } = useWidgetParamsPositions();
@@ -718,7 +755,21 @@ export default function McpAppWidget() {
     servers,
     Object.fromEntries(bindings.map(([name, group]) => [name, group.value])),
   );
-  const [editing, setEditing] = useState(!stored && !linked);
+  const [editing, setEditing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(0);
+  const canConfigure = !linked && !isShared && !isPreview;
+  const access = useCopilotAccessStore((state) => state.access);
+  const server =
+    config &&
+    servers.find(
+      (server) =>
+        !server.iframeWidgetId &&
+        (config.serverId
+          ? server.id === config.serverId
+          : server.url === config.serverUrl),
+    );
+  const launchTool = config && mcpAppLaunchTool(server, config.toolName, access);
+  const readOnly = launchTool?.annotations?.readOnlyHint === true;
   const { id: dashboardId = "" } = useParams();
 
   // Written straight to the store: a state update would commit too late for a
@@ -747,50 +798,99 @@ export default function McpAppWidget() {
     });
   };
 
+  const saveSettings = (next: McpAppConfig, title: string) => {
+    const changed =
+      JSON.stringify(
+        config && [config.serverUrl, config.toolName, config.toolInput ?? {}],
+      ) !== JSON.stringify([next.serverUrl, next.toolName, next.toolInput ?? {}]);
+    updateWidget((prev) => {
+      const last = (prev.storage?.mcpApp as McpAppConfig | undefined)?.autoName;
+      const name = widgetNameForTool(prev.name ?? "", last, title);
+      return {
+        ...prev,
+        name,
+        storage: {
+          ...prev.storage,
+          mcpApp: { ...next, autoName: name === title ? title : last },
+        },
+      };
+    });
+    if (changed) {
+      useCopilotDataStore.getState().removeDataFromDashboardWidget(widget.id);
+      setLastUpdated(0);
+    }
+    setEditing(false);
+  };
+
   return (
-    <DraggableCard
-      title={widget.name}
-      showAIContextButton={false}
-      elementRightNextToTitle={renderRow0Params}
-      elementBelowNavbar={renderBelowNavbarRows}
-      extraNavbarElements={
-        !linked && (
-          <Button size="xs" variant="secondary" onClick={() => setEditing((e) => !e)}>
-            {editing ? "Cancel" : "Settings"}
-          </Button>
-        )
-      }
-    >
-      {linked && !config ? (
-        <Notice tone="error">This backend's MCP App server is unavailable.</Notice>
-      ) : editing || !config ? (
-        <ConfigForm
-          initial={stored}
-          fixedTarget={widget.widgetId?.startsWith("mcp_app-") ?? false}
-          onSave={(next, title) => {
-            updateWidget((prev) => {
-              const last = (prev.storage?.mcpApp as McpAppConfig | undefined)?.autoName;
-              const name = widgetNameForTool(prev.name ?? "", last, title);
-              return {
-                ...prev,
-                name,
-                storage: {
-                  ...prev.storage,
-                  mcpApp: { ...next, autoName: name === title ? title : last },
+    <>
+      <DraggableCard
+        title={widget.name}
+        aiEnabled={Boolean(config)}
+        aiData={false}
+        lastUpdated={readOnly ? lastUpdated : undefined}
+        elementRightNextToTitle={renderRow0Params}
+        elementBelowNavbar={renderBelowNavbarRows}
+        extraSettings={
+          canConfigure
+            ? [
+                {
+                  id: "mcp-app-settings",
+                  label: "Settings",
+                  icon: "cog-icon",
+                  onClick: () => setEditing(true),
                 },
-              };
-            });
-            useCopilotDataStore.getState().removeDataFromDashboardWidget(widget.id);
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <AppView
-          key={JSON.stringify([config, widget.refreshQuery])}
-          config={config}
-          onModelContext={publishContext}
-        />
+              ]
+            : undefined
+        }
+      >
+        {config ? (
+          <AppView
+            key={JSON.stringify([config, readOnly ? null : widget.refreshQuery])}
+            config={config}
+            server={server}
+            tool={launchTool}
+            onModelContext={publishContext}
+            onDataUpdated={setLastUpdated}
+          />
+        ) : (
+          <SearchResultsNotFound
+            icon={linked}
+            firstMessage={
+              linked
+                ? "This backend's MCP App server is unavailable."
+                : "No MCP App selected"
+            }
+            secondMessage={null}
+          >
+            {canConfigure && (
+              <Button
+                size="xs"
+                variant="secondary"
+                className="mt-2"
+                onClick={() => setEditing(true)}
+              >
+                Select app
+              </Button>
+            )}
+          </SearchResultsNotFound>
+        )}
+      </DraggableCard>
+      {canConfigure && editing && (
+        <SettingsDialog
+          open={editing}
+          setOpen={setEditing}
+          title={widget.name}
+          showActionsSettings={false}
+        >
+          <ConfigForm
+            initial={stored}
+            fixedTarget={widget.widgetId?.startsWith("mcp_app-") ?? false}
+            onSave={saveSettings}
+            onCancel={() => setEditing(false)}
+          />
+        </SettingsDialog>
       )}
-    </DraggableCard>
+    </>
   );
 }

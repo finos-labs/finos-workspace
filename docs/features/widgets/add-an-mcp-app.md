@@ -18,15 +18,15 @@ Open Add widgets and look under **MCP Apps**. Workspace lists apps offered by en
 
 To enter a tool's arguments as JSON or choose a different app, use the general **MCP App** widget under Others and Utils.
 
-1. Open the widget menu with Add widgets, or Ctrl+K, or Cmd+K on a Mac, and choose MCP App.
+1. Open the widget menu with Add widgets, or Ctrl+K, or Cmd+K on a Mac, and choose MCP App. Select **Select app** in the widget.
 2. In MCP server, choose the server. The list has only the servers that are connected and offer a tool with an app.
 3. In Tool, choose the tool. A new widget starts on a tool that says it only reads, when the server has one.
 4. In Arguments (JSON), type the tool's arguments as a JSON object, for example `{"status": "open"}`, or leave `{}`.
-5. Select Show app.
+5. Select **Save**.
 
 The widget takes the tool's title as its name, and keeps following the tool while you leave the name alone. A name you type stays. The Copilot names its tables after widgets, so two apps from one server keep different names.
 
-Settings opens the form again. Apps that support light and dark mode follow the Workspace theme as it changes.
+Open **Options**, then **Settings**, to edit the app configuration. Apps that support light and dark mode follow the Workspace theme as it changes.
 
 ## Declare an MCP App in a backend
 
@@ -54,7 +54,7 @@ Workspace resolves the tool arguments from the widget parameters and their dashb
 
 The widget runs the tool you chose when the app opens. A tool that says it only reads, with the annotation `readOnlyHint`, runs on its own. Any other tool waits until you select Run, so a dashboard never changes data just because it opened.
 
-Read-only tools also refetch on the widget's usual schedule. Backend definitions can set `refetchInterval` to milliseconds, a five-field cron schedule, or `false` to turn off automatic refetching. Each refetch sends updated data to the open app.
+Read-only tools use the normal widget refresh control and schedule. Backend definitions can set `refetchInterval` to milliseconds, a five-field cron schedule, or `false` to turn off automatic refetching. Each refetch sends updated data to the open app.
 
 The app can call other tools of its server as you use it. A tool that says it only reads runs at once. For any other tool, the widget asks first. It shows the tool and the arguments the app sent, and you choose Allow once or Deny. It asks about one call at a time, and refuses any call still waiting when you close the app. The app can call only tools that are ticked in the MCP Tools dialog, and never a tool whose visibility, set by its server, leaves out apps. The Copilot is likewise never offered, or suggested, a tool whose visibility leaves out the model.
 
@@ -85,11 +85,11 @@ In production, use a separate HTTPS sandbox domain reachable from each user's br
 
 In production:
 
-1. Pick a domain for the sandbox that is **not under the same registrable domain** as the app or the API, for example `mcp-sandbox.example.net` for an app at `workspace.example.com`. Browsers treat subdomains of one registrable domain as the same site, so cookies would reach the sandbox. The widget warns when the last two labels of the host names match. It does not consult the Public Suffix List, so check domains such as `example.co.uk` yourself.
+1. Pick a domain for the sandbox that is **not under the same registrable domain** as the app or the API, for example `mcp-sandbox.example.net` for an app at `workspace.example.com`. Browsers treat subdomains of one registrable domain as the same site, so cookies would reach the sandbox. Workspace logs a warning in the browser console when the last two labels of the host names match. It does not consult the Public Suffix List, so check domains such as `example.co.uk` yourself.
 2. Create a wildcard DNS record, `*.mcp-sandbox.example.net`, and a wildcard certificate for it.
 3. Route that host to port 8081 of the web container, for example with a second rule in your Ingress and a second port, `sandbox` on 8081, in the web Service.
 4. Set `MCP_APPS_SANDBOX_URL` to `https://*.mcp-sandbox.example.net` and `MCP_APPS_HOST_ORIGINS` to the app's origin.
 
-Without a `*`, the widget works but warns that apps from every server share one origin and its storage.
+Without a `*`, apps from every server share one origin and its storage.
 
 For local development, Docker Compose maps port 8081 to 3001 and sets `MCP_APPS_SANDBOX_URL` to `http://*.sandbox.localhost:3001`. Chrome and Firefox send every subdomain of `localhost` to your own machine, so no DNS is needed. Safari does not, so use Chrome or Firefox.

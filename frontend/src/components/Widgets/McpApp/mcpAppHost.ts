@@ -411,8 +411,7 @@ export function checkSandboxOrigin(
       "The sandbox shares a site with the app, so cookies reach it. Use a different domain in production.",
     );
   }
-  if (local) warnings.push("Local sandbox: fine for development only.");
-  else if (!perServer) {
+  if (!local && !perServer) {
     warnings.push(
       "Apps from every MCP server share this sandbox origin and its storage. Put a * in MCP_APPS_SANDBOX_URL to give each server its own.",
     );

@@ -88,7 +88,6 @@ export function discoveredMcpAppWidgets(
             description: `Interactive app from ${server.name}`,
             sourceName: "Workspace",
             category: "MCP Apps",
-            gridData: { w: 20, h: 22 },
             params: inputParams(tool),
             storage: {
               mcpApp: { serverId: server.id, serverUrl: server.url, toolName: tool.id },

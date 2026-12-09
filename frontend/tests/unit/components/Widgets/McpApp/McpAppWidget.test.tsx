@@ -216,19 +216,14 @@ describe("setting up an MCP App widget", () => {
       },
     ]);
     renderWidget(<McpAppWidget />);
+    fireEvent.click(screen.getByRole("button", { name: "Select app" }));
 
     const [serverSelect, toolSelect] = screen.getAllByRole("combobox");
-    expect(
-      within(serverSelect as HTMLElement)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Orders"]);
-    expect(
-      within(toolSelect as HTMLElement)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["edit_orders", "list_orders"]);
-    expect((toolSelect as HTMLSelectElement).value).toBe("list_orders");
+    expect(serverSelect).toHaveTextContent("Orders");
+    expect(toolSelect).toHaveTextContent("list_orders");
+    fireEvent.keyDown(serverSelect, { key: "ArrowDown" });
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Orders"]);
   });
 
   it("names the widget after the tool, and keeps a name the user typed", () => {
@@ -237,7 +232,8 @@ describe("setting up an MCP App widget", () => {
       updateWidget,
       widgetOverrides: { name: "MCP App", storage: {} },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show app" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select app" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     const update = updateWidget.mock.calls[0]?.[0] as (
       prev: Partial<WidgetT>,
