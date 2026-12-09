@@ -1,0 +1,31 @@
+---
+title: Plugin troubleshooting
+sidebar_position: 10
+---
+
+# Plugin troubleshooting
+
+This page lists what an admin or a user sees when a widget plugin does not work, what causes it, and how to fix it. The commands are those of the [Admin CLI](../command-line/admin-cli.mdx), run inside the API container.
+
+| You see | Cause | Fix |
+|---|---|---|
+| "Widget plugins are off" on the Deployment tab | The API has no `WIDGET_PLUGINS_DIR` | Set `WIDGET_PLUGINS_DIR` and mount the plugins directory, as [Deploy a widget plugin](../../tutorials/plugins/deploy-a-plugin.md) describes |
+| A version is `blocked` | The package breaks a manifest or file rule, its `checksum` is stale, its manifest has an unknown key, or its files differ from a pin | Run `python -m scripts.plugin_check <dir>`, which lists the reasons, and fix them in a new version |
+| "This widget type is not available to you" | The plugin is not enabled for the organization, the user's role has no grant, or a development copy is broken | Enable the plugin and grant it, as [Review and enable a widget plugin](../../tutorials/plugins/review-and-enable-a-plugin.md) describes; `plugin show <id>` lists the errors of a copy |
+| "Failed to load: the plugin's files do not match the approved version" | The files changed after the approval | Restore the released files, or release and approve a new version |
+| `<id> has no version <version>` from `plugin approve` | The version was placed but not rescanned | Run `plugin rescan`, then `plugin list` |
+| `The server has <X> for this version, not <Y>` from `plugin approve` | The `--digest` that you gave differs from the server's files | Place the files again, rescan, and compute the digest again with `plugin_check --digest` |
+| `… exists with other files; publish a new version instead` from `install-release.sh` | A different folder already exists for that version | Release a new version; never overwrite one |
+| "The plugins directory cannot be written" | Patch, Minor or Major needs a plugins directory that the API's user can write | On a local stack, mount the directory without `:ro`, or fix its ownership |
+| "Plugin error" or "Not responding" on a card | The plugin's module failed or stopped answering | Read the browser console, fix the module, and release a new version |
+
+## Check a package
+
+`plugin_check` runs the same checks as a rescan, on one version directory:
+
+```bash
+python -m scripts.plugin_check <plugins directory>/<plugin-id>/<version>
+python -m scripts.plugin_check --digest <plugins directory>/<plugin-id>/<version>
+```
+
+It exits with status 0 when the version would be offered for approval, 1 when it would be blocked, and 2 when the path is not a directory.

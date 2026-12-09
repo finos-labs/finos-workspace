@@ -29,6 +29,15 @@ Build it into `<plugins directory>/<plugin-id>/<version>/`. It needs:
 
 [Plugin package and manifest](../../reference/plugins/package-and-manifest.mdx) lists the rules, and [Plugin module contract](../../reference/plugins/module-contract.mdx) describes what the module must do.
 
+A plugin of `finos-workspace-plugins` builds and installs itself. From the plugin's folder, with `finos-workspace` checked out next to `finos-workspace-plugins`:
+
+```bash
+npm ci && npm run build && npm run verify
+WORKSPACE_PLUGINS_DIR=../../finos-workspace/widget-plugins npm run install:workspace
+```
+
+[Create a plugin in the plugins repository](create-a-plugin-in-the-plugins-repository.md) describes these scripts.
+
 ## 2. Check the package
 
 Run both commands from `backend-api/backend`:
@@ -53,7 +62,10 @@ Write the checksum into the manifest, then run the first command again.
 
 ## 4. Add the widget to a dashboard
 
-Add the plugin's widget to a dashboard.
+1. A widget of a handled type, such as `table`, `chart` or `map`, needs a connected data backend whose [`widgets.json`](../../reference/schemas/widgets-json.mdx) declares that `"type"`.
+2. On a dashboard, select **Add widgets** in the toolbar at the bottom right. In **Widget Menu → Widgets Library**, search for the widget and add it.
+
+If the card does not render, see [Plugin troubleshooting](../../reference/plugins/troubleshooting.mdx).
 
 ## 5. Set the secrets of a proxy
 
@@ -76,17 +88,31 @@ A stack where `MODE` is not `local` refuses this.
 
 Edit the copy's files, or build into its directory. The app serves them as they are.
 
+A plugin of `finos-workspace-plugins` syncs each build into the copy. Set the copy's version in the plugin's `package.json`, then after each build, from the plugin's folder:
+
+```bash
+npm run build
+WORKSPACE_PLUGINS_DIR=../../finos-workspace/widget-plugins \
+WORKSPACE_PLUGIN_DEV_VERSION=1.0.1 npm run dev:workspace
+```
+
+Do not rebuild images or copy files into containers. The plugins directory is a bind mount, so the API sees the changes on the host at once.
+
 - A dashboard reads the plugin list when its window gets focus and every minute. A frame restarts when its files changed.
 - An edit does not block the copy. A `checksum` that no longer matches is only a warning.
 - The other declarations of the manifest apply as you change them. These are the [frame policy](../../reference/plugins/frame-policy.mdx), the [proxies](../../reference/plugins/proxies.mdx), the routes and the widgets' `definition`s.
-- A copy that fails a check is not served, and the Deployment page says why.
+- A copy that fails a check is not served, and the Deployment page says why. A broken copy drops the whole plugin from dashboards. `plugin show <plugin-id>` lists its errors on lines that start with `✗`.
 
 ## 8. Finish the copy
 
 Write its `checksum` into the manifest, with `plugin_check --digest` or with your build. Then choose one:
 
 - **Approve it.** It becomes the active version.
-- **Commit its directory and open a pull request.** A deployment then discovers it as a new version, and its superuser reviews and approves it.
+- **Commit its directory and open a pull request.** A deployment then discovers it as a new version, and its superuser reviews and approves it. For a plugin of `finos-workspace-plugins`, commit the change with the new `version` in `package.json` and [release it](release-a-plugin.md).
+
+The Admin Portal approves a development version: tick each item under **Changes since &lt;version&gt;**, then select **Approve &lt;next-version&gt; and replace &lt;version&gt;**. The CLI cannot approve a development version. Approving it on your local stack ships it nowhere else.
+
+To throw the copy away, delete its directory and select **Rescan**. The version becomes `missing`, the active version is served again, and you set `version` in `package.json` back to the active version.
 
 :::note
 

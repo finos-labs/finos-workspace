@@ -13,6 +13,14 @@ Commands belong to a noun, such as `user` or `plugin`, and each command has its 
 
 The sections below list the commands of each noun with their arguments. The page is generated from the parser that the script builds, through `backend-api/backend/reference-data/admin_cli.json`, which the backend's exporter writes.
 
+## Run it on each stack
+
+| Stack | Command |
+|---|---|
+| Local stack, from `local/` | `docker compose exec backend python -m scripts.workspace_admin` |
+| Root `docker-compose.yml`, from the repository root | `docker compose exec api python -m scripts.workspace_admin` |
+| Kubernetes | `kubectl -n <namespace> exec deploy/api -- python -m scripts.workspace_admin` |
+
 ## entity
 
 The `entity` commands manage organizations, which the tool calls entities.

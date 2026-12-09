@@ -31,7 +31,17 @@ The API reads the other plugin settings from its environment, like every API set
 
 ## 1. Provide the directory
 
-Pick the way that fits how you build and release the API.
+A released plugin of [`finos-labs/finos-workspace-plugins`](https://github.com/finos-labs/finos-workspace-plugins) is placed with `scripts/install-release.sh`, which downloads the release, checks it and moves it into place:
+
+```bash
+PLUGINS_DIR=/srv/workspace-plugins \
+GITHUB_REPO=finos-labs/finos-workspace-plugins \
+  scripts/install-release.sh ag-grid 0.1.0
+```
+
+`PLUGINS_DIR` is the folder that becomes `WIDGET_PLUGINS_DIR`. On a server without internet access, copy the release's three files over and set `RELEASE_DIR=<folder>` instead of `GITHUB_REPO`. [Release a plugin](release-a-plugin.md#4-install-the-release-on-a-server) describes the script.
+
+Then give the API that folder. Pick the way that fits how you build and release the API.
 
 **Build the packages into an image.** Every replica then carries identical files, and a new plugin version becomes a new image. Make sure the API's user can read the files.
 
@@ -71,7 +81,7 @@ The command prints two values:
 - The manifest's `checksum`, which covers every file except `plugin.json`.
 - The version digest, which covers every file.
 
-Write the version digest into `WIDGET_PLUGINS_PINS`:
+`install-release.sh` prints the version digest too, together with a ready `WIDGET_PLUGINS_PINS` line. Write the version digest into `WIDGET_PLUGINS_PINS`:
 
 ```json
 {"<plugin-id>@<version>": "sha256-..."}
@@ -98,9 +108,11 @@ If the package has a `backend/` directory, build and run the backend as [Run a p
 
 ## Publish a new version
 
-1. Add a new version directory next to the old one.
-2. Approve the new version.
+1. Add a new version directory next to the old one, for example with `install-release.sh ag-grid 0.1.1`.
+2. Rescan. The review lists the **Changes since** the active version. Tick them and approve the new version, or run `plugin approve <id> <version> --digest <digest> --acknowledge`.
 3. Remove the old directory only after the approval.
+
+The organizations' enablement, settings and role grants carry over to the new active version. To stop a plugin everywhere at once, run `plugin revoke <id>`; `plugin restore <id>` undoes it.
 
 :::warning
 
