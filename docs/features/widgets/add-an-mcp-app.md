@@ -26,7 +26,7 @@ To enter a tool's arguments as JSON or choose a different app, use the general *
 
 The widget takes the tool's title as its name, and keeps following the tool while you leave the name alone. A name you type stays. The Copilot names its tables after widgets, so two apps from one server keep different names.
 
-Settings opens the form again, and Refresh reloads the app and runs its tool again.
+Settings opens the form again. Apps that support light and dark mode follow the Workspace theme as it changes.
 
 ## Declare an MCP App in a backend
 
@@ -53,6 +53,8 @@ Workspace resolves the tool arguments from the widget parameters and their dashb
 ## When the app runs a tool
 
 The widget runs the tool you chose when the app opens. A tool that says it only reads, with the annotation `readOnlyHint`, runs on its own. Any other tool waits until you select Run, so a dashboard never changes data just because it opened.
+
+Read-only tools also refetch on the widget's usual schedule. Backend definitions can set `refetchInterval` to milliseconds, a five-field cron schedule, or `false` to turn off automatic refetching. Each refetch sends updated data to the open app.
 
 The app can call other tools of its server as you use it. A tool that says it only reads runs at once. For any other tool, the widget asks first. It shows the tool and the arguments the app sent, and you choose Allow once or Deny. It asks about one call at a time, and refuses any call still waiting when you close the app. The app can call only tools that are ticked in the MCP Tools dialog, and never a tool whose visibility, set by its server, leaves out apps. The Copilot is likewise never offered, or suggested, a tool whose visibility leaves out the model.
 

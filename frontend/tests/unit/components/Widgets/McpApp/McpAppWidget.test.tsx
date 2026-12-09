@@ -268,6 +268,56 @@ describe("running an MCP App", () => {
     expect(bridge.sendToolResult).toHaveBeenCalled();
   });
 
+  it("refetches read-only data in the same app on the widget interval", async () => {
+    const { bridge, container, unmount } = await renderApp(undefined, {
+      refetchInterval: 1000,
+    });
+    vi.useFakeTimers();
+    try {
+      const iframe = container.querySelector("iframe");
+      await act(() => bridge.oninitialized());
+      expect(callTool).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(callTool).toHaveBeenCalledTimes(2);
+      expect(bridge.sendToolResult).toHaveBeenCalledTimes(2);
+      expect(bridge.sendToolInput).toHaveBeenCalledOnce();
+      expect(container.querySelector("iframe")).toBe(iframe);
+
+      unmount();
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(callTool).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { toolName: "list_orders", refetchInterval: false as const },
+    { toolName: "edit_orders", refetchInterval: 1000 },
+  ])("runs $toolName only once with interval $refetchInterval", async ({
+    toolName,
+    refetchInterval,
+  }) => {
+    renderWidget(
+      <McpAppWidget />,
+      configured({ serverUrl: SERVER_URL, toolName }, { refetchInterval }),
+    );
+    if (toolName === "edit_orders") {
+      fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    }
+    await waitFor(() => expect(bridges).toHaveLength(1));
+    vi.useFakeTimers();
+    try {
+      await act(() => bridges[0].oninitialized());
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(callTool).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("runs the first tool once, however often the view says it has started", async () => {
     renderWidget(
       <McpAppWidget />,

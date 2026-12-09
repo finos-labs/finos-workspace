@@ -13,7 +13,8 @@ import {
   type McpUiHostContext,
   PostMessageTransport,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import DraggableCard from "~/components/DraggableCard";
 import { Button } from "~/components/ds/atoms/Button";
@@ -30,6 +31,8 @@ import {
 import { useCopilotDataStore } from "~/lib/state/copilotData";
 import { useMcpToolsStore, useShallowMcpToolsStore } from "~/lib/state/mcpTools";
 import { useShallowThemeStore } from "~/lib/state/theme";
+import { resolveCronRefetchInterval } from "~/lib/utils/cronSchedule";
+import { jitteredRefreshInterval } from "~/lib/utils/refreshInterval";
 import {
   type AppModelContext,
   appCallNeedsConsent,
@@ -372,6 +375,25 @@ function AppView({
     [resource, sandboxBase],
   );
   const mayRun = available && missingArgs.length === 0 && (autoRun || approved);
+  const [runReadOnlyTool, setRunReadOnlyTool] = useState<(() => Promise<null>) | null>(
+    null,
+  );
+  const queryId = useId();
+  useQuery({
+    queryKey: ["mcp-app", queryId],
+    queryFn: runReadOnlyTool ?? skipToken,
+    enabled:
+      runReadOnlyTool !== null && mayRun && autoRun && connectionState === "ready",
+    refetchInterval: resolveCronRefetchInterval(
+      widget.refetchInterval,
+      widget.runButton ? false : jitteredRefreshInterval,
+    ),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 0,
+    retry: false,
+    gcTime: 0,
+  });
 
   // 2. Bridge between the sandboxed view and the MCP connection.
   useEffect(() => {
@@ -399,6 +421,7 @@ function AppView({
     // The view can send initialized more than once; the first tool runs once.
     let started = false;
     let appSentContext = false;
+    let inputSent = false;
     const timer = setTimeout(() => {
       if (!disposed)
         setError(
@@ -408,12 +431,11 @@ function AppView({
     const live = () => {
       if (disposed) throw refuse("This app is closing");
       const current = server && useMcpToolsStore.getState().getServerById(server.id);
-      if (
-        !current?.enabled ||
-        !mcpAppLaunchTool(current, config.toolName, getCopilotAccess())
-      ) {
+      const launchTool = mcpAppLaunchTool(current, config.toolName, getCopilotAccess());
+      if (!current?.enabled || !launchTool) {
         throw refuse("This MCP App is no longer available to you");
       }
+      return launchTool;
     };
 
     // Requests from the view. Nothing here talks to a server except through
@@ -494,20 +516,22 @@ function AppView({
             setError("Workspace could not deliver the MCP App to its sandbox.");
         });
     };
-    bridge.oninitialized = async () => {
-      if (disposed || started) return;
-      started = true;
-      clearTimeout(timer);
+    const runTool = async (readOnly: boolean) => {
+      if (disposed) return null;
       setError(null);
       try {
-        live();
-        await bridge.sendToolInput({ arguments: config.toolInput ?? {} });
-        live();
+        if (!inputSent) {
+          live();
+          await bridge.sendToolInput({ arguments: config.toolInput ?? {} });
+          inputSent = true;
+        }
+        const launchTool = live();
+        if (readOnly && launchTool.annotations?.readOnlyHint !== true) return null;
         const call = connectionRef.current()?.callTool;
         if (!call) throw new Error("The MCP connection is not ready");
         const result = await call(config.toolName, config.toolInput);
         // A result that comes after the app closed is no longer what is on screen.
-        if (disposed) return;
+        if (disposed) return null;
         if (!result) throw new Error("The tool returned nothing");
         // Until the app says what it shows, if it ever does.
         const seed = appSentContext
@@ -516,11 +540,19 @@ function AppView({
         if (seed) onModelContextRef.current(seed);
         await bridge.sendToolResult(result as CallToolResult);
       } catch (e) {
-        if (disposed) return;
+        if (disposed) return null;
         const reason = e instanceof Error ? e.message : String(e);
         setError(reason);
         await bridge.sendToolCancelled({ reason }).catch(() => {});
       }
+      return null;
+    };
+    bridge.oninitialized = async () => {
+      if (disposed || started) return;
+      started = true;
+      clearTimeout(timer);
+      if (autoRun) setRunReadOnlyTool(() => () => runTool(true));
+      else await runTool(false);
     };
 
     void bridge
@@ -532,6 +564,7 @@ function AppView({
     return () => {
       disposed = true;
       clearTimeout(timer);
+      setRunReadOnlyTool(null);
       declineAll();
       bridgeRef.current = null;
       void (async () => {
@@ -652,6 +685,7 @@ function AppView({
         sandbox={OUTER_SANDBOX}
         allow={buildAllowAttribute(resource.permissions)}
         className="h-full w-full border-0 bg-transparent"
+        style={{ colorScheme: theme }}
       />
       {error && <Notice tone="error">{error}</Notice>}
       <ConfirmDialog
@@ -685,7 +719,6 @@ export default function McpAppWidget() {
     Object.fromEntries(bindings.map(([name, group]) => [name, group.value])),
   );
   const [editing, setEditing] = useState(!stored && !linked);
-  const [refreshKey, setRefreshKey] = useState(0);
   const { id: dashboardId = "" } = useParams();
 
   // Written straight to the store: a state update would commit too late for a
@@ -721,22 +754,11 @@ export default function McpAppWidget() {
       elementRightNextToTitle={renderRow0Params}
       elementBelowNavbar={renderBelowNavbarRows}
       extraNavbarElements={
-        <div className="flex items-center gap-1">
-          {config && !editing && (
-            <Button
-              size="xs"
-              variant="secondary"
-              onClick={() => setRefreshKey((k) => k + 1)}
-            >
-              Refresh
-            </Button>
-          )}
-          {!linked && (
-            <Button size="xs" variant="secondary" onClick={() => setEditing((e) => !e)}>
-              {editing ? "Cancel" : "Settings"}
-            </Button>
-          )}
-        </div>
+        !linked && (
+          <Button size="xs" variant="secondary" onClick={() => setEditing((e) => !e)}>
+            {editing ? "Cancel" : "Settings"}
+          </Button>
+        )
       }
     >
       {linked && !config ? (
@@ -764,7 +786,7 @@ export default function McpAppWidget() {
         />
       ) : (
         <AppView
-          key={JSON.stringify([config, refreshKey, widget.refreshQuery])}
+          key={JSON.stringify([config, widget.refreshQuery])}
           config={config}
           onModelContext={publishContext}
         />
