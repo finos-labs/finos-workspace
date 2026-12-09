@@ -410,6 +410,7 @@ export function useFunctionCall() {
       return finalResults;
     },
     [
+      currentDashboardId,
       getWidgetFromBackend,
       getDashboardWidgetData,
       checkWidgetSignature,
