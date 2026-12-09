@@ -132,6 +132,15 @@ describe("the group of the FINOS Workspace's own tools", () => {
     expect(loaded.size).toBe(0);
   });
 
+  it("has instructions only for the tools the request has", () => {
+    const notes = renderToolNotes(catalogOf([workspace("manage_dashboard")]), new Set());
+    expect(notes).toContain("never say that something changed unless a result says it did");
+    expect(notes).not.toContain("update_widget");
+    expect(notes).not.toContain("create_widget");
+    expect(notes).not.toContain("get_params_options");
+    expect(notes).not.toContain("manage_navigation_bar");
+  });
+
   it("is no group when the request has none of the FINOS Workspace's tools but the one that reads a widget", () => {
     expect(catalogOf([workspace("get_widget_data")]).groups.find((g) => g.id === "workspace")).toBeUndefined();
   });
