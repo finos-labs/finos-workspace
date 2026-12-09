@@ -246,6 +246,7 @@ import { useWorkspaceBridgeCommandHandler } from "~/components/AI/hooks/useWorks
 import type { WidgetT } from "~/components/types";
 import { type UserAccess, useAccessStore } from "~/lib/state/access";
 import { useSharedAppStore } from "~/lib/state/sharedApp";
+import { provideWidgetContext } from "~/lib/widgetRowsRegistry";
 import {
   installWidgetsSchemaFixture,
   widgetsSchema,
@@ -539,6 +540,64 @@ describe("useWorkspaceBridgeCommandHandler", () => {
         widget: { data: { rows: [{ symbol: "AAPL" }] } },
       },
     });
+  });
+
+  it("gives a plugin card's live context with the card it reads", async () => {
+    mockReadWidget.mockReturnValue({ data: { rows: [{ region: "Africa" }] } });
+    const withdraw = provideWidgetContext("widget-instance-1", async () => ({
+      filter: { Region: "Africa" },
+      row_count: 2,
+    }));
+
+    const { result } = renderHook(() => useWorkspaceBridgeCommandHandler());
+
+    let response: Awaited<ReturnType<typeof result.current>> | undefined;
+    await act(async () => {
+      response = await result.current({
+        command: "read_widget",
+        dashboard_id: "dashboard-1",
+        widget_uuid: "widget-instance-1",
+      });
+    });
+    withdraw();
+
+    expect(response).toMatchObject({
+      ok: true,
+      command: "read_widget",
+      data: {
+        widget: {
+          data: { rows: [{ region: "Africa" }] },
+          widget_context: { filter: { Region: "Africa" }, row_count: 2 },
+        },
+      },
+    });
+  });
+
+  it("reads a plugin card without its context when copilotContext fails", async () => {
+    mockReadWidget.mockReturnValue({ data: { rows: [] } });
+    const withdraw = provideWidgetContext("widget-instance-1", () =>
+      Promise.reject(new Error("copilotContext did not answer in time")),
+    );
+
+    const { result } = renderHook(() => useWorkspaceBridgeCommandHandler());
+
+    let response: Awaited<ReturnType<typeof result.current>> | undefined;
+    await act(async () => {
+      response = await result.current({
+        command: "read_widget",
+        dashboard_id: "dashboard-1",
+        widget_uuid: "widget-instance-1",
+      });
+    });
+    withdraw();
+
+    expect(response).toMatchObject({
+      ok: true,
+      data: { widget: { data: { rows: [] } } },
+    });
+    expect(
+      (response as { data: { widget: Record<string, unknown> } }).data.widget,
+    ).not.toHaveProperty("widget_context");
   });
 
   it("rejects widget_uuid values that do not belong to the requested dashboard", async () => {
