@@ -3,8 +3,8 @@
 // MCP Apps host helpers. Pure functions only, so the parts that decide
 // what an MCP App may do can be tested without a browser.
 
+import type { ReadResourceResult } from "@modelcontextprotocol/client";
 import { getToolUiResourceUri } from "@modelcontextprotocol/ext-apps/app-bridge";
-import type { ReadResourceResult } from "@modelcontextprotocol/sdk/types.js";
 import { type McpTool, toolVisibleTo } from "~/lib/state/mcpTools";
 
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
@@ -156,7 +156,7 @@ function parsedText(text: string): unknown {
  */
 export function contextFromToolResult(result: {
   content?: { type: string; text?: string }[];
-  structuredContent?: Record<string, unknown>;
+  structuredContent?: unknown;
   isError?: boolean;
 }): AppModelContext | null {
   if (result.isError) return null;

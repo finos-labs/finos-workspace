@@ -6,14 +6,13 @@
 // Every request the UI makes goes through Workspace's own MCP connection, so
 // the backend's per-role tool checks, OAuth and SSRF guards still apply.
 
+import { type CallToolResult, ProtocolError } from "@modelcontextprotocol/client";
 import {
   AppBridge,
   buildAllowAttribute,
   type McpUiHostContext,
   PostMessageTransport,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { McpError } from "@modelcontextprotocol/sdk/types.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import DraggableCard from "~/components/DraggableCard";
@@ -53,7 +52,7 @@ const HOST_INFO = { name: "FINOS Workspace", version: "0.1.0" };
 const TEARDOWN_TIMEOUT_MS = 2000;
 const RECONNECT_DELAYS_MS = [2000, 5000, 15000];
 
-const refuse = (message: string) => new McpError(HOST_REFUSAL_CODE, message);
+const refuse = (message: string) => new ProtocolError(HOST_REFUSAL_CODE, message);
 
 function Notice({
   children,
