@@ -45,7 +45,7 @@ echo <token> | docker login ghcr.io -u <github-username> --password-stdin
 # 3. Write the local settings and secrets
 (cd backend-api/backend && python3 -m scripts.create_local_env --admin-email <your-email>)
 
-# 4. Start everything (on Apple silicon: PLATFORM=linux/arm64 docker compose up --build)
+# 4. Start everything (the images are linux/amd64; Apple silicon runs them through emulation)
 docker compose up --build
 
 # 5. In a second terminal, when the stack is up, set your password

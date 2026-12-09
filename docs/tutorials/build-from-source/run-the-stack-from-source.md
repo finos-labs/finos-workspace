@@ -48,11 +48,7 @@ From the root of the clone, build and start everything:
 docker compose up --build
 ```
 
-On a computer with Apple silicon, build for your own processor instead:
-
-```bash
-PLATFORM=linux/arm64 docker compose up --build
-```
+The web app, the agent and its tools server are built for `linux/amd64`, because the Node base that they build on is released for that platform only. On a computer with Apple silicon the same command builds and runs them through emulation, which is slower but works. A native arm64 build of them needs a Node base released for arm64.
 
 Compose builds the images and starts MySQL, Valkey, the API, the worker, the web app, the agent and its tools server. The first build takes several minutes. The stack is ready when `docker compose ps`, run in a second terminal, shows the API as healthy. The first start also creates the organization and the administrator that `config.toml` names. The administrator has no password yet.
 

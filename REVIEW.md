@@ -37,14 +37,14 @@ cd backend-api/backend && python -m scripts.create_local_env --admin-email <your
 ```
 
 ```bash
-PLATFORM=linux/arm64 docker compose up -d --build
+docker compose up -d --build
 ```
 
 ```bash
 docker compose run --rm init python -m scripts.init_users --new-password <your-email>
 ```
 
-Web app `http://localhost:3000`, admin panel `http://localhost:3001`, API `http://localhost:8000`. `PLATFORM` on Apple silicon only.
+Web app `http://localhost:3000`, admin panel `http://localhost:3001`, API `http://localhost:8000`.
 
 ```bash
 cd backend-api && ruff check backend
