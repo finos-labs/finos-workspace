@@ -300,7 +300,7 @@ describe("the warning about widget types that are not rendered", () => {
       "no widget plugin available to you renders their type: `chart`",
     );
     expect(message).toContain(
-      "Widget types you can use: `html`, `iframe`, `markdown`, `newsfeed`, `pdf`",
+      "Widget types you can use: `html`, `iframe`, `markdown`, `mcp_app`, `newsfeed`, `pdf`",
     );
     expect(result.invalidItems?.map((item) => item.id)).toEqual(["untyped"]);
   });

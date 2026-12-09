@@ -89,7 +89,7 @@ class TestComposition:
     def test_the_composed_schema_is_a_closed_draft_7_schema(self, schema):
         Draft7Validator.check_schema(schema)
         assert closedness_problems(schema) == []
-        assert schema["x-types"] == ["markdown", "html", "newsfeed", "pdf", "iframe", "chart_x", "grid_y"]
+        assert schema["x-types"] == ["markdown", "html", "mcp_app", "newsfeed", "pdf", "iframe", "chart_x", "grid_y"]
 
     @pytest.mark.parametrize("size", [0, 1, 2])
     def test_closed_for_every_combination_of_plugin_types(self, size):
@@ -333,7 +333,7 @@ class TestEndpoint:
     async def test_built_in_types_without_plugins(self, member, superuser, plugins_dir):
         response = await member.get("/app/widget-plugins/widgets-schema")
         assert response.status_code == 200, response.text
-        assert response.json()["x-types"] == ["markdown", "html", "newsfeed", "pdf", "iframe"]
+        assert response.json()["x-types"] == ["markdown", "html", "mcp_app", "newsfeed", "pdf", "iframe"]
 
     @pytest.mark.asyncio
     async def test_the_types_of_plugins_enabled_for_the_entity(self, member, superuser, second_user_client, plugins_dir):
@@ -380,7 +380,7 @@ class TestEndpoint:
         assert (await member.get(f"/app/widget-plugins/widgets-schema?entity={second}")).status_code == 403
         response = await superuser.get(f"/app/widget-plugins/widgets-schema?entity={second}")
         assert response.status_code == 200
-        assert response.json()["x-types"] == ["markdown", "html", "newsfeed", "pdf", "iframe"]
+        assert response.json()["x-types"] == ["markdown", "html", "mcp_app", "newsfeed", "pdf", "iframe"]
 
     @pytest.mark.asyncio
     async def test_the_entity_chooses_the_handler(self, member, superuser, plugins_dir):

@@ -512,3 +512,19 @@ describe("safeLink", () => {
     expect(safeLink("not a url")).toBeNull();
   });
 });
+
+describe("deployed sandbox configuration", () => {
+  it("rejects local and insecure sandbox origins for a deployed Workspace", () => {
+    const origin = "https://workspace.example.com";
+    for (const sandbox of [
+      "http://*.sandbox.localhost:3001",
+      "https://127.0.0.1:3001",
+      "https://localhost.:3001",
+      "http://*.sandbox.example.net",
+      "https://sandbox.example.net/path",
+    ]) {
+      expect(checkSandboxOrigin(sandbox, origin).ok).toBe(false);
+    }
+    expect(checkSandboxOrigin("https://*.sandbox.example.net", origin).ok).toBe(true);
+  });
+});

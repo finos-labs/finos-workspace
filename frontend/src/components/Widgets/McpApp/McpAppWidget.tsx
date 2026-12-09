@@ -19,7 +19,14 @@ import DraggableCard from "~/components/DraggableCard";
 import { Button } from "~/components/ds/atoms/Button";
 import { ConfirmDialog } from "~/components/ds/dialogs/ConfirmDialog";
 import { useWidgetContext } from "~/components/Widget.context";
+import { useWidgetParamsPositions } from "~/components/WidgetParams/QueryParams";
+import { useParamGroupBindings } from "~/components/Widgets/Helpers/useParamGroupBindings";
 import { getConfig } from "~/lib/runtimeConfig";
+import {
+  getCopilotAccess,
+  isMcpToolAllowed,
+  useCopilotAccessStore,
+} from "~/lib/state/copilotAccess";
 import { useCopilotDataStore } from "~/lib/state/copilotData";
 import { useMcpToolsStore, useShallowMcpToolsStore } from "~/lib/state/mcpTools";
 import { useShallowThemeStore } from "~/lib/state/theme";
@@ -46,10 +53,12 @@ import {
   type UiResource,
   widgetNameForTool,
 } from "./mcpAppHost";
+import { mcpAppLaunchTool, resolveMcpAppConfig } from "./mcpAppWidgets";
 import { useCallConsent } from "./useCallConsent";
 
 const HOST_INFO = { name: "FINOS Workspace", version: "0.1.0" };
 const TEARDOWN_TIMEOUT_MS = 2000;
+const SANDBOX_TIMEOUT_MS = 12000;
 const RECONNECT_DELAYS_MS = [2000, 5000, 15000];
 
 const refuse = (message: string) => new ProtocolError(HOST_REFUSAL_CODE, message);
@@ -76,29 +85,40 @@ function Notice({
 
 function ConfigForm({
   initial,
+  fixedTarget,
   onSave,
 }: {
   initial: McpAppConfig | undefined;
+  fixedTarget: boolean;
   onSave: (config: McpAppConfig, title: string) => void;
 }) {
+  const access = useCopilotAccessStore((state) => state.access);
   const servers = useShallowMcpToolsStore((s) =>
     s.servers
-      .filter((server) => server.enabled && !server.iframeWidgetId)
+      .filter(
+        (server) => server.enabled && (!fixedTarget || server.id === initial?.serverId),
+      )
       .map((server) => ({
+        id: server.id,
         url: server.url,
         name: server.name,
-        // The host makes the first call itself, so a model-only tool is fine here.
-        tools: server.tools.filter((tool) => toolUiResourceUri(tool)),
+        tools: server.tools.filter(
+          (tool) =>
+            (!fixedTarget || tool.id === initial?.toolName) &&
+            mcpAppLaunchTool(server, tool.id, access),
+        ),
       }))
       .filter((server) => server.tools.length > 0),
   );
-  const [pickedUrl, setServerUrl] = useState(initial?.serverUrl ?? "");
-  // Servers with an app show up once their connection lists tools, which can be
-  // after this form mounts, so fall back to the first one that is there.
-  const serverUrl = servers.some((s) => s.url === pickedUrl)
-    ? pickedUrl
-    : (servers[0]?.url ?? "");
-  const tools = servers.find((s) => s.url === serverUrl)?.tools ?? [];
+  const [pickedServerId, setServerId] = useState(initial?.serverId);
+  const server =
+    servers.find((candidate) =>
+      pickedServerId
+        ? candidate.id === pickedServerId
+        : candidate.url === initial?.serverUrl,
+    ) ?? servers[0];
+  const serverUrl = server?.url ?? "";
+  const tools = server?.tools ?? [];
   const [pickedTool, setToolName] = useState(initial?.toolName ?? "");
   const toolName = tools.some((t) => t.name === pickedTool)
     ? pickedTool
@@ -122,7 +142,10 @@ function ConfigForm({
     }
     setInputError(null);
     const picked = tools.find((t) => t.name === toolName);
-    onSave({ serverUrl, toolName, toolInput }, picked ? toolTitle(picked) : toolName);
+    onSave(
+      { serverId: server?.id, serverUrl, toolName, toolInput },
+      picked ? toolTitle(picked) : toolName,
+    );
   };
 
   if (servers.length === 0) {
@@ -140,14 +163,15 @@ function ConfigForm({
         MCP server
         <select
           className="rounded border p-1 dark:bg-dark-800"
-          value={serverUrl}
+          value={server?.id ?? ""}
+          disabled={fixedTarget}
           onChange={(e) => {
-            setServerUrl(e.target.value);
+            setServerId(e.target.value);
             setToolName("");
           }}
         >
           {servers.map((s) => (
-            <option key={s.url} value={s.url}>
+            <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
@@ -158,6 +182,7 @@ function ConfigForm({
         <select
           className="rounded border p-1 dark:bg-dark-800"
           value={toolName}
+          disabled={fixedTarget}
           onChange={(e) => setToolName(e.target.value)}
         >
           {tools.map((t) => (
@@ -188,21 +213,27 @@ function ConfigForm({
 function AppView({
   config,
   onModelContext,
-  refreshKey,
 }: {
   config: McpAppConfig;
   onModelContext: (context: AppModelContext) => void;
-  refreshKey: number;
 }) {
   const theme = useShallowThemeStore((s) => s.theme);
   const { widget } = useWidgetContext();
   const server = useShallowMcpToolsStore((s) =>
     // An iframe widget can register a server at the same address; skip those.
     s.servers.find(
-      (server) => server.url === config.serverUrl && !server.iframeWidgetId,
+      (server) =>
+        !server.iframeWidgetId &&
+        (config.serverId
+          ? server.id === config.serverId
+          : server.url === config.serverUrl),
     ),
   );
-  const tool = server?.tools.find((t) => t.name === config.toolName);
+  const access = useCopilotAccessStore((state) => state.access);
+  const tool = mcpAppLaunchTool(server, config.toolName, access);
+  const missingArgs = (tool?.inputSchema?.required ?? []).filter(
+    (name) => !Object.hasOwn(config.toolInput ?? {}, name),
+  );
   const connectionState = useMcpToolsStore((s) =>
     server ? s.mcpConnectionRegistry[server.id]?.state : undefined,
   );
@@ -216,12 +247,13 @@ function AppView({
   const autoRun = tool?.annotations?.readOnlyHint === true;
   const [approved, setApproved] = useState(false);
   const { pending, ask, answer, declineAll } = useCallConsent();
-  const toolInputKey = JSON.stringify(config.toolInput);
-
-  // Approval is for one run of one configuration: a refresh or a new tool asks again.
+  const available = Boolean(tool && server?.enabled);
   useEffect(() => {
-    setApproved(false);
-  }, [config.toolName, config.serverUrl, toolInputKey, refreshKey]);
+    if (!available) {
+      setApproved(false);
+      useCopilotDataStore.getState().removeDataFromDashboardWidget(widget.id);
+    }
+  }, [available, widget.id]);
 
   // What this app told the chat ends with the app.
   useEffect(() => {
@@ -309,20 +341,20 @@ function AppView({
   // it has, because reloading would restart the app, lose its filter and run its tool.
   const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    const loadKey = `${resourceUri}|${refreshKey}`;
+    const loadKey = available ? resourceUri : undefined;
     if (loadedFor.current === loadKey) return;
     loadedFor.current = null;
     setResource(null);
     setError(null);
-    if (!resourceUri || connectionState !== "ready" || !sandboxCheck.ok) return;
+    if (!loadKey || connectionState !== "ready" || !sandboxCheck.ok) return;
     let stale = false;
     const read = connectionRef.current()?.readResource;
     if (!read) {
       setError("This connection cannot read resources.");
       return;
     }
-    read(resourceUri)
-      .then((result) => parseUiResource(result, resourceUri))
+    read(loadKey)
+      .then((result) => parseUiResource(result, loadKey))
       .then((parsed) => {
         if (stale) return;
         loadedFor.current = loadKey;
@@ -332,14 +364,14 @@ function AppView({
     return () => {
       stale = true;
     };
-  }, [resourceUri, connectionState, sandboxCheck.ok, refreshKey]);
+  }, [resourceUri, connectionState, sandboxCheck.ok, available]);
 
   const frameSrc = useMemo(
     () =>
       resource && sandboxBase ? sandboxFrameUrl(sandboxBase, resource.csp) : undefined,
     [resource, sandboxBase],
   );
-  const mayRun = autoRun || approved;
+  const mayRun = available && missingArgs.length === 0 && (autoRun || approved);
 
   // 2. Bridge between the sandboxed view and the MCP connection.
   useEffect(() => {
@@ -367,8 +399,21 @@ function AppView({
     // The view can send initialized more than once; the first tool runs once.
     let started = false;
     let appSentContext = false;
+    const timer = setTimeout(() => {
+      if (!disposed)
+        setError(
+          "The MCP App did not initialize. Check sandbox DNS, TLS and allowed Workspace origins, then refresh.",
+        );
+    }, SANDBOX_TIMEOUT_MS);
     const live = () => {
       if (disposed) throw refuse("This app is closing");
+      const current = server && useMcpToolsStore.getState().getServerById(server.id);
+      if (
+        !current?.enabled ||
+        !mcpAppLaunchTool(current, config.toolName, getCopilotAccess())
+      ) {
+        throw refuse("This MCP App is no longer available to you");
+      }
     };
 
     // Requests from the view. Nothing here talks to a server except through
@@ -376,7 +421,11 @@ function AppView({
     bridge.oncalltool = async (params) => {
       live();
       const target = toolsRef.current.find((t) => t.name === params.name);
-      if (!appMayCallTool(target) || !target?.enabled) {
+      if (
+        !appMayCallTool(target) ||
+        !target?.enabled ||
+        !isMcpToolAllowed(getCopilotAccess(), config.serverUrl, params.name)
+      ) {
         throw refuse(`The tool ${params.name} may not be called by an app`);
       }
       if (appCallNeedsConsent(target)) {
@@ -387,6 +436,14 @@ function AppView({
         });
         live();
         if (!allowed) throw refuse(`The user did not allow ${params.name} to run`);
+        const current = toolsRef.current.find((tool) => tool.id === params.name);
+        if (
+          !current?.enabled ||
+          !appMayCallTool(current) ||
+          !isMcpToolAllowed(getCopilotAccess(), config.serverUrl, params.name)
+        ) {
+          throw refuse(`The tool ${params.name} is no longer available`);
+        }
       }
       const call = connectionRef.current()?.callTool;
       if (!call) throw refuse("The MCP connection is not ready");
@@ -424,19 +481,28 @@ function AppView({
     bridge.onloggingmessage = (params) => console.debug("[mcp-app]", params);
 
     bridge.onsandboxready = () => {
-      void bridge.sendSandboxResourceReady({
-        html: resource.html,
-        sandbox: INNER_SANDBOX,
-        csp: resource.csp,
-        permissions: resource.permissions,
-      });
+      if (disposed) return;
+      void bridge
+        .sendSandboxResourceReady({
+          html: resource.html,
+          sandbox: INNER_SANDBOX,
+          csp: resource.csp,
+          permissions: resource.permissions,
+        })
+        .catch(() => {
+          if (!disposed)
+            setError("Workspace could not deliver the MCP App to its sandbox.");
+        });
     };
     bridge.oninitialized = async () => {
       if (disposed || started) return;
       started = true;
+      clearTimeout(timer);
+      setError(null);
       try {
+        live();
         await bridge.sendToolInput({ arguments: config.toolInput ?? {} });
-        if (disposed) return;
+        live();
         const call = connectionRef.current()?.callTool;
         if (!call) throw new Error("The MCP connection is not ready");
         const result = await call(config.toolName, config.toolInput);
@@ -457,12 +523,15 @@ function AppView({
       }
     };
 
-    void bridge.connect(
-      new PostMessageTransport(iframe.contentWindow, iframe.contentWindow),
-    );
+    void bridge
+      .connect(new PostMessageTransport(iframe.contentWindow, iframe.contentWindow))
+      .catch(() => {
+        if (!disposed) setError("Workspace could not connect to the MCP App sandbox.");
+      });
 
     return () => {
       disposed = true;
+      clearTimeout(timer);
       declineAll();
       bridgeRef.current = null;
       void (async () => {
@@ -507,8 +576,12 @@ function AppView({
       </Notice>
     );
   }
-  if (!resourceUri) {
-    return <Notice tone="error">The tool {config.toolName} has no app.</Notice>;
+  if (missingArgs.length > 0) {
+    return (
+      <Notice>
+        Set the required arguments to open this app: {missingArgs.join(", ")}.
+      </Notice>
+    );
   }
   const reconnectButton = switchedOff ? (
     <Button
@@ -601,8 +674,17 @@ function AppView({
 
 export default function McpAppWidget() {
   const { widget, updateWidget } = useWidgetContext();
-  const config = widget?.storage?.mcpApp as McpAppConfig | undefined;
-  const [editing, setEditing] = useState(!config);
+  const servers = useMcpToolsStore((state) => state.servers);
+  const { bindings } = useParamGroupBindings();
+  const { renderRow0Params, renderBelowNavbarRows } = useWidgetParamsPositions();
+  const stored = widget.storage?.mcpApp as McpAppConfig | undefined;
+  const linked = Boolean(widget.mcp_tool);
+  const config = resolveMcpAppConfig(
+    widget,
+    servers,
+    Object.fromEntries(bindings.map(([name, group]) => [name, group.value])),
+  );
+  const [editing, setEditing] = useState(!stored && !linked);
   const [refreshKey, setRefreshKey] = useState(0);
   const { id: dashboardId = "" } = useParams();
 
@@ -636,6 +718,8 @@ export default function McpAppWidget() {
     <DraggableCard
       title={widget.name}
       showAIContextButton={false}
+      elementRightNextToTitle={renderRow0Params}
+      elementBelowNavbar={renderBelowNavbarRows}
       extraNavbarElements={
         <div className="flex items-center gap-1">
           {config && !editing && (
@@ -647,15 +731,20 @@ export default function McpAppWidget() {
               Refresh
             </Button>
           )}
-          <Button size="xs" variant="secondary" onClick={() => setEditing((e) => !e)}>
-            {editing ? "Cancel" : "Settings"}
-          </Button>
+          {!linked && (
+            <Button size="xs" variant="secondary" onClick={() => setEditing((e) => !e)}>
+              {editing ? "Cancel" : "Settings"}
+            </Button>
+          )}
         </div>
       }
     >
-      {editing || !config ? (
+      {linked && !config ? (
+        <Notice tone="error">This backend's MCP App server is unavailable.</Notice>
+      ) : editing || !config ? (
         <ConfigForm
-          initial={config}
+          initial={stored}
+          fixedTarget={widget.widgetId?.startsWith("mcp_app-") ?? false}
           onSave={(next, title) => {
             updateWidget((prev) => {
               const last = (prev.storage?.mcpApp as McpAppConfig | undefined)?.autoName;
@@ -675,8 +764,8 @@ export default function McpAppWidget() {
         />
       ) : (
         <AppView
+          key={JSON.stringify([config, refreshKey, widget.refreshQuery])}
           config={config}
-          refreshKey={refreshKey}
           onModelContext={publishContext}
         />
       )}

@@ -75,8 +75,8 @@ const McpServerConnection = memo(({ server }: { server: McpConnectionServer }) =
   }, [state, tools, resources, error]);
 
   useEffect(() => {
-    if (tools?.length > 0 && state === "ready") {
-      const mcpTools = tools.map((tool) => ({
+    if (state === "ready") {
+      const mcpTools = (tools ?? []).map((tool) => ({
         id: tool.name,
         name: tool.name,
         description: tool.description,
@@ -88,7 +88,7 @@ const McpServerConnection = memo(({ server }: { server: McpConnectionServer }) =
 
       addToolsToServer(server.id, mcpTools);
     }
-  }, [tools?.length, state]);
+  }, [tools, state]);
 
   return null;
 });

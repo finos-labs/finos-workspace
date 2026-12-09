@@ -12,9 +12,11 @@ import {
   OUTER_SANDBOX,
 } from "~/components/Widgets/McpApp/mcpAppHost";
 import { CONSENT_ARM_MS } from "~/components/Widgets/McpApp/useCallConsent";
+import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
 import { useCopilotDataStore } from "~/lib/state/copilotData";
 import { type McpServer, type McpTool, useMcpToolsStore } from "~/lib/state/mcpTools";
 import { useThemeStore } from "~/lib/state/theme";
+import { getWidgetData } from "~/lib/utils/app";
 import { mockConfig } from "../../../../mocks/runtimeConfig";
 import { renderWidget } from "../WidgetTestWrapper";
 
@@ -188,12 +190,16 @@ beforeEach(() => {
   });
   callTool.mockResolvedValue({ content: [], structuredContent: { rows: ROWS } });
   setServers([ordersServer]);
+  useCopilotAccessStore
+    .getState()
+    .setAccess({ models: [], mcp: [{ server_url: SERVER_URL, tool_name: "*" }] });
   useCopilotDataStore.setState({ dashboardWidgetsData: {} });
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  useCopilotAccessStore.getState().setAccess(null);
   mockConfig.mcpApps.sandboxUrl = "";
 });
 
@@ -597,5 +603,50 @@ describe("what the chat learns from the view", () => {
 
     unmount();
     expect(widgetData()).toBeUndefined();
+  });
+});
+
+describe("MCP App grants and backend parameters", () => {
+  it("closes an open app and drops its rows when the tool grant is revoked", async () => {
+    const { bridge } = await renderApp();
+    await act(async () => bridge.oninitialized());
+    expect(callTool).toHaveBeenCalledOnce();
+
+    act(() => useCopilotAccessStore.getState().setAccess({ models: [], mcp: [] }));
+
+    expect(screen.queryByTitle("list_orders app")).toBeNull();
+    await expect(bridge.oncalltool({ name: "get_order" })).rejects.toMatchObject({
+      code: HOST_REFUSAL_CODE,
+    });
+    expect(callTool).toHaveBeenCalledOnce();
+    expect(useCopilotDataStore.getState().dashboardWidgetsData).toEqual({});
+  });
+
+  it("translates saved parameters into the backend tool's named arguments", async () => {
+    setServers([{ ...ordersServer, sourceId: "trades", declaredName: "Orders" }]);
+    const widget = getWidgetData({
+      widget: {
+        name: "Declared Portfolio",
+        widgetId: "portfolio_app",
+        external: true,
+        type: "mcp_app",
+        sourceId: "trades",
+        mcp_tool: {
+          mcp_server: "Orders",
+          tool_id: "list_orders",
+          args: { state: "$status", limit: 25 },
+        },
+        params: [{ paramName: "status", type: "text", value: "open", show: true }],
+        storage: { params: { status: "filled" } },
+      },
+    });
+    expect(widget.endpoint).toBeUndefined();
+    renderWidget(<McpAppWidget />, { widgetOverrides: widget });
+    await waitFor(() => expect(bridges.length).toBeGreaterThan(0));
+    await act(async () => bridges[bridges.length - 1].oninitialized());
+    expect(callTool).toHaveBeenCalledWith("list_orders", {
+      state: "filled",
+      limit: 25,
+    });
   });
 });

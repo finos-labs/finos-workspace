@@ -45,6 +45,7 @@ export type UiResource = {
 };
 
 export type McpAppConfig = {
+  serverId?: string;
   serverUrl: string;
   toolName: string;
   toolInput?: Record<string, unknown>;
@@ -365,7 +366,37 @@ export function checkSandboxOrigin(
         "The * in MCP_APPS_SANDBOX_URL must be followed by a domain, not a whole top-level domain.",
     };
   }
+  if (
+    sandbox.username ||
+    sandbox.password ||
+    sandbox.pathname !== "/" ||
+    sandbox.search ||
+    sandbox.hash
+  ) {
+    return {
+      ok: false,
+      reason:
+        "MCP_APPS_SANDBOX_URL must be an origin without credentials, a path, or a query.",
+    };
+  }
   const app = new URL(appOrigin);
+  const sandboxHost = sandbox.hostname.replace(/\.$/, "");
+  const localApp = isLocalHost(app.hostname.replace(/\.$/, ""));
+  const localSandbox = isLocalHost(sandboxHost);
+  if (
+    !localApp &&
+    (sandbox.protocol !== "https:" ||
+      localSandbox ||
+      sandboxHost.endsWith(".local") ||
+      !sandboxHost.includes(".") ||
+      /^[0-9.]+$/.test(sandboxHost))
+  ) {
+    return {
+      ok: false,
+      reason:
+        "Deployed Workspace needs a browser-reachable HTTPS sandbox domain. Set MCP_APPS_SANDBOX_URL to that origin.",
+    };
+  }
   if (sandbox.origin === app.origin) {
     return {
       ok: false,
@@ -373,7 +404,7 @@ export function checkSandboxOrigin(
         "The sandbox is on the same origin as the app, which would give MCP Apps access to it.",
     };
   }
-  const local = isLocalHost(sandbox.hostname) && isLocalHost(app.hostname);
+  const local = localSandbox && localApp;
   const warnings: string[] = [];
   if (!local && lastTwoLabels(sandbox.hostname) === lastTwoLabels(app.hostname)) {
     warnings.push(

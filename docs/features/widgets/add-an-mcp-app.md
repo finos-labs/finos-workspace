@@ -14,7 +14,11 @@ An MCP server can link one of its tools to an interactive page, an MCP App, as t
 
 ## Add the widget
 
-1. Open the widget menu with Add widgets, or Ctrl+K, or Cmd+K on a Mac, and choose MCP App, under Others and Utils.
+Open Add widgets and look under **MCP Apps**. Workspace lists apps offered by enabled MCP tools you can use. Choose an app to add it directly. New dashboard widgets keep their server and tool identity when you rename the server.
+
+To enter a tool's arguments as JSON or choose a different app, use the general **MCP App** widget under Others and Utils.
+
+1. Open the widget menu with Add widgets, or Ctrl+K, or Cmd+K on a Mac, and choose MCP App.
 2. In MCP server, choose the server. The list has only the servers that are connected and offer a tool with an app.
 3. In Tool, choose the tool. A new widget starts on a tool that says it only reads, when the server has one.
 4. In Arguments (JSON), type the tool's arguments as a JSON object, for example `{"status": "open"}`, or leave `{}`.
@@ -23,6 +27,28 @@ An MCP server can link one of its tools to an interactive page, an MCP App, as t
 The widget takes the tool's title as its name, and keeps following the tool while you leave the name alone. A name you type stays. The Copilot names its tables after widgets, so two apps from one server keep different names.
 
 Settings opens the form again, and Refresh reloads the app and runs its tool again.
+
+## Declare an MCP App in a backend
+
+Name the MCP server in an app's `mcpServers` entry in `apps.json`. Then declare a widget with `type: "mcp_app"` in the same backend's `widgets.json`. The widget needs a link to the tool and does not need an HTTP endpoint.
+
+```json
+{
+  "portfolio": {
+    "name": "Portfolio",
+    "description": "Orders grouped by status",
+    "type": "mcp_app",
+    "params": [{ "paramName": "status", "type": "text", "value": "open", "show": true }],
+    "mcp_tool": {
+      "mcp_server": "Orders",
+      "tool_id": "list_orders",
+      "args": { "state": "$status" }
+    }
+  }
+}
+```
+
+Workspace resolves the tool arguments from the widget parameters and their dashboard group values. Changing `status` in the dashboard or through the Companion's `update_widget` runs the read-only tool with the new `state` and gives the app the updated result. The Companion can add the declared widget using the origin and widget ID returned by `list_available_widgets`. Workspace checks permissions through the same MCP proxy for widget calls and resource reads.
 
 ## When the app runs a tool
 
@@ -52,6 +78,8 @@ The web app's container serves the sandbox page on a second port, 8081, and noth
 |---|---|---|
 | `MCP_APPS_SANDBOX_URL` | `https://*.mcp-sandbox.example.net` | The address the app frames MCP Apps from. A `*` as the first label of the host gives each MCP server an origin of its own: the first 32 hex digits of the SHA-256 of the server's address. |
 | `MCP_APPS_HOST_ORIGINS` | `https://workspace.example.com` | The origins that may frame the sandbox page, separated by spaces. |
+
+In production, use a separate HTTPS sandbox domain reachable from each user's browser. A deployed Workspace refuses loopback, local-only hostnames and plain HTTP sandbox origins. If the app fails to initialize, the widget reports the timeout and points to the sandbox DNS, TLS and allowed Workspace origins.
 
 In production:
 

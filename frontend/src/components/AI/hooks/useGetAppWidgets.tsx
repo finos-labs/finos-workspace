@@ -9,6 +9,10 @@ import { getCleanedCategory } from "~/components/DataConnectors/common/helpers";
 import useSharedResources from "~/components/LayoutAuth/Search/hooks/useSharedResources";
 import type { WidgetJsonT, WidgetT } from "~/components/types";
 import type { WidgetId } from "~/components/Widgets";
+import {
+  discoveredMcpAppWidgets,
+  mcpAppLaunchTool,
+} from "~/components/Widgets/McpApp/mcpAppWidgets";
 import { getFileWidgetType } from "~/lib/constants";
 import type { Selector } from "~/lib/state/app";
 import {
@@ -17,12 +21,15 @@ import {
   useShallowBackendConnectorStore,
   type WidgetMetadataItem,
 } from "~/lib/state/backendConnector";
+import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
+import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import { type UserGeneratedApp, useShallowUserAppsStore } from "~/lib/state/userApps";
 import {
   WIDGETS_WITHOUT_DISABLED as API_WIDGETS,
   convertAdvancedBackend,
   getJsonWidget,
 } from "~/lib/utils";
+import { linkedMcpServer } from "~/lib/utils/mcpLink";
 import { standalonePluginWidgets, usePluginRegistryStore } from "~/plugins/registry";
 
 export function useGetAppWidgets() {
@@ -40,6 +47,31 @@ export function useGetAppWidgets() {
   const customBackendWidgets = useMemo(
     () => apiSourcesToWidgets(apiSources, new Set(Object.keys(vizHandlers))),
     [apiSources, vizHandlers],
+  );
+
+  const servers = useMcpToolsStore((state) => state.servers);
+  const access = useCopilotAccessStore((state) => state.access);
+  const availableCustomWidgets = useMemo(
+    () =>
+      customBackendWidgets.filter((widget) => {
+        if (widget.type !== "mcp_app") return true;
+        const server = linkedMcpServer(widget, servers);
+        return Boolean(
+          server?.enabled &&
+            widget.mcp_tool &&
+            mcpAppLaunchTool(server, widget.mcp_tool.tool_id, access),
+        );
+      }),
+    [access, customBackendWidgets, servers],
+  );
+  const mcpApps = useMemo(
+    () =>
+      discoveredMcpAppWidgets(
+        servers,
+        access,
+        availableCustomWidgets.filter((widget) => widget.type === "mcp_app"),
+      ),
+    [access, availableCustomWidgets, servers],
   );
 
   const sharedUserApps = useShallowUserAppsStore((s) => s.getAllSharedUserApps());
@@ -89,9 +121,10 @@ export function useGetAppWidgets() {
       ...builtInJsonWidgets,
       ...workspaceWidgets,
       ...pluginWidgets,
+      ...mcpApps,
     ]);
 
-    for (const widget of customBackendWidgets) {
+    for (const widget of availableCustomWidgets) {
       const backendName = widget.sourceName;
       if (!(backendName && widget.widgetId)) continue;
 
@@ -136,7 +169,8 @@ export function useGetAppWidgets() {
     builtInJsonWidgets,
     hubWidgets,
     workspaceWidgets,
-    customBackendWidgets,
+    availableCustomWidgets,
+    mcpApps,
     sharedUserAppWidgets,
     sharedWidgets,
     pluginWidgets,

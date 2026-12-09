@@ -349,6 +349,24 @@ class TestEnforcement:
         assert refused.value.status_code == 403
 
     @pytest.mark.asyncio
+    async def test_mcp_app_resource_reads_require_a_server_grant(self, organization, admin_client, db_session):
+        role = await organization.role(MEMBER_UUID)
+        endpoint = f"/admin/role/{role}/copilot-access"
+        body = {"method": "resources/read", "params": {"uri": "ui://trades/view"}}
+        request = MCPProxyRequest(server_url=MCP_URL, url=MCP_URL, method="POST", body=body)
+
+        with pytest.raises(HTTPException) as denied:
+            await check_mcp_tool_calls(db_session, MEMBER_UUID, request)
+        assert denied.value.status_code == 403
+
+        assert (await admin_client.put(endpoint, json=_grants(mcp=[(MCP_URL, "search")]))).status_code == 200
+        await check_mcp_tool_calls(db_session, MEMBER_UUID, request)
+
+        assert (await admin_client.put(endpoint, json=_grants(mcp=[]))).status_code == 200
+        with pytest.raises(HTTPException) as revoked:
+            await check_mcp_tool_calls(db_session, MEMBER_UUID, request)
+        assert revoked.value.status_code == 403
+
     async def test_the_proxy_check_lets_granted_calls_and_other_requests_through(
         self, organization, admin_client, db_session
     ):

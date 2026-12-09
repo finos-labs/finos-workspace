@@ -1641,10 +1641,20 @@ async def check_mcp_tool_calls(db: AsyncSession, user_uuid: UUID, data: MCPProxy
         and isinstance(call.get("params"), dict)
         and isinstance(call["params"].get("name"), str)
     ]
-    if not tool_names:
+    reads_resources = any(
+        isinstance(call, dict)
+        and isinstance((method := call.get("method")), str)
+        and method in {"resources/list", "resources/read", "resources/templates/list"}
+        for call in calls
+    )
+    if not tool_names and not reads_resources:
         return
 
     access = await app_helpers.get_user_copilot_access(db, user_uuid)
+    if reads_resources:
+        server = schemas.normalize_mcp_url(data.server_url)
+        if not any(grant.server_url == server for grant in access.mcp):
+            raise HTTPException(status_code=403, detail="You do not have access to this MCP server's resources")
     for name in tool_names:
         if not app_helpers.is_mcp_tool_allowed(access, data.server_url, name):
             raise HTTPException(status_code=403, detail=f"You do not have access to the tool `{name}`")

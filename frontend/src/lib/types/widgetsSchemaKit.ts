@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   BUILT_IN_TYPES,
+  type BuiltInTypeContract,
   DataContract,
   FORBIDDEN_HEADER_NAMES,
   FORBIDDEN_HEADER_PREFIXES,
@@ -80,12 +81,14 @@ export function buildWidgetsSchemaKit() {
     Object.fromEntries(
       Object.entries(properties).map(([key, schema]) => [key, toJson(schema)]),
     );
+  const builtInTypes: Record<string, BuiltInTypeContract> = BUILT_IN_TYPES;
   const types = Object.fromEntries(
-    Object.entries(BUILT_IN_TYPES).map(([type, contract]) => [
+    Object.entries(builtInTypes).map(([type, contract]) => [
       type,
       {
         summary: contract.summary,
         returns: contract.returns,
+        ...(contract.required ? { required: [...contract.required] } : {}),
         properties: json(contract.properties),
         dataProperties: json(contract.dataProperties),
         methods: [...contract.methods],
