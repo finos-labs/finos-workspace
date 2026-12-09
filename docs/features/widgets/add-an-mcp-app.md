@@ -48,7 +48,7 @@ Name the MCP server in an app's `mcpServers` entry in `apps.json`. Then declare 
 }
 ```
 
-Workspace resolves the tool arguments from the widget parameters and their dashboard group values. Changing `status` in the dashboard or through the Companion's `update_widget` runs the read-only tool with the new `state` and gives the app the updated result. The Companion can add the declared widget using the origin and widget ID returned by `list_available_widgets`. Workspace checks permissions through the same MCP proxy for widget calls and resource reads.
+Workspace resolves the tool arguments from the widget parameters and their dashboard group values. Changing `status` in the dashboard or through `update_widget` runs the read-only tool with the new `state` and sends the inputs and result to the open app. The app decides how those changes affect its local filters and selection. Copilot and the Companion can add the declared widget with `create_widget` using the origin and widget ID returned by `list_available_widgets`. Workspace checks permissions through the same MCP proxy for widget calls and resource reads.
 
 ## When the app runs a tool
 

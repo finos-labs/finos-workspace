@@ -375,15 +375,18 @@ function AppView({
     [resource, sandboxBase],
   );
   const mayRun = available && missingArgs.length === 0 && (autoRun || approved);
-  const [runReadOnlyTool, setRunReadOnlyTool] = useState<(() => Promise<null>) | null>(
-    null,
-  );
+  const inputKey = JSON.stringify(config.toolInput ?? {});
+  const toolInputRef = useRef({ key: inputKey, args: config.toolInput });
+  toolInputRef.current = { key: inputKey, args: config.toolInput };
+  const [runReadOnlyTool, setRunReadOnlyTool] = useState<
+    ((signal: AbortSignal) => Promise<null>) | null
+  >(null);
   const queryId = useId();
   const canRefetch =
     runReadOnlyTool !== null && mayRun && autoRun && connectionState === "ready";
   const { refetch } = useQuery({
-    queryKey: ["mcp-app", queryId],
-    queryFn: runReadOnlyTool ?? skipToken,
+    queryKey: ["mcp-app", queryId, inputKey],
+    queryFn: runReadOnlyTool ? ({ signal }) => runReadOnlyTool(signal) : skipToken,
     enabled: canRefetch,
     refetchInterval: resolveCronRefetchInterval(
       widget.refetchInterval,
@@ -432,7 +435,7 @@ function AppView({
     // The view can send initialized more than once; the first tool runs once.
     let started = false;
     let appSentContext = false;
-    let inputSent = false;
+    let sentInputKey: string | undefined;
     const timer = setTimeout(() => {
       if (!disposed)
         setError(
@@ -527,32 +530,35 @@ function AppView({
             setError("Workspace could not deliver the MCP App to its sandbox.");
         });
     };
-    const runTool = async (readOnly: boolean) => {
-      if (disposed) return null;
+    const runTool = async (readOnly: boolean, signal?: AbortSignal) => {
+      const { key, args } = toolInputRef.current;
+      const isCurrent = () =>
+        !disposed && !signal?.aborted && toolInputRef.current.key === key;
+      if (!isCurrent()) return null;
       setError(null);
       try {
-        if (!inputSent) {
-          live();
-          await bridge.sendToolInput({ arguments: config.toolInput ?? {} });
-          inputSent = true;
-        }
         const launchTool = live();
         if (readOnly && launchTool.annotations?.readOnlyHint !== true) return null;
+        if (sentInputKey !== key) {
+          sentInputKey = key;
+          await bridge.sendToolInput({ arguments: args ?? {} });
+          if (!isCurrent()) return null;
+          live();
+        }
         const call = connectionRef.current()?.callTool;
         if (!call) throw new Error("The MCP connection is not ready");
-        const result = (await call(config.toolName, config.toolInput)) as
+        const result = (await call(config.toolName, args)) as
           | CallToolResult
           | undefined;
-        // A result that comes after the app closed is no longer what is on screen.
-        if (disposed) return null;
+        if (!isCurrent()) return null;
         if (!result) throw new Error("The tool returned nothing");
         // Until the app says what it shows, if it ever does.
         const seed = appSentContext ? null : contextFromToolResult(result);
         if (seed) onModelContextRef.current(seed);
         await bridge.sendToolResult(result);
-        if (!disposed && !result.isError) onDataUpdated(Date.now());
+        if (isCurrent() && !result.isError) onDataUpdated(Date.now());
       } catch (e) {
-        if (disposed) return null;
+        if (!isCurrent()) return null;
         const reason = e instanceof Error ? e.message : String(e);
         setError(reason);
         await bridge.sendToolCancelled({ reason }).catch(() => {});
@@ -563,7 +569,8 @@ function AppView({
       if (disposed || started) return;
       started = true;
       clearTimeout(timer);
-      if (autoRun) setRunReadOnlyTool(() => () => runTool(true));
+      if (autoRun)
+        setRunReadOnlyTool(() => (signal: AbortSignal) => runTool(true, signal));
       else await runTool(false);
     };
 
@@ -588,14 +595,7 @@ function AppView({
         await bridge.close().catch(() => {});
       })();
     };
-  }, [
-    resource,
-    frameSrc,
-    mayRun,
-    config.toolName,
-    config.serverUrl,
-    JSON.stringify(config.toolInput),
-  ]);
+  }, [resource, frameSrc, mayRun, config.toolName, config.serverUrl, autoRun]);
 
   // 3. Keep the view's context current.
   useEffect(() => {
@@ -846,7 +846,12 @@ export default function McpAppWidget() {
       >
         {config ? (
           <AppView
-            key={JSON.stringify([config, readOnly ? null : widget.refreshQuery])}
+            key={JSON.stringify([
+              config.serverId,
+              config.serverUrl,
+              config.toolName,
+              readOnly ? null : [config.toolInput, widget.refreshQuery],
+            ])}
             config={config}
             server={server}
             tool={launchTool}

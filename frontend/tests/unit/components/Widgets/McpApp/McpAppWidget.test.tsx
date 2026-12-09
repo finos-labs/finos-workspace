@@ -18,7 +18,7 @@ import { type McpServer, type McpTool, useMcpToolsStore } from "~/lib/state/mcpT
 import { useThemeStore } from "~/lib/state/theme";
 import { getWidgetData } from "~/lib/utils/app";
 import { mockConfig } from "../../../../mocks/runtimeConfig";
-import { renderWidget } from "../WidgetTestWrapper";
+import { renderWidget, WidgetTestWrapper } from "../WidgetTestWrapper";
 
 type Handler = (params: Record<string, unknown>) => Promise<unknown>;
 
@@ -668,31 +668,65 @@ describe("MCP App grants and backend parameters", () => {
     expect(useCopilotDataStore.getState().dashboardWidgetsData).toEqual({});
   });
 
-  it("translates saved parameters into the backend tool's named arguments", async () => {
+  it("runs changed backend parameters in the open app and drops the previous result", async () => {
     setServers([{ ...ordersServer, sourceId: "trades", declaredName: "Orders" }]);
-    const widget = getWidgetData({
-      widget: {
-        name: "Declared Portfolio",
-        widgetId: "portfolio_app",
-        external: true,
-        type: "mcp_app",
-        sourceId: "trades",
-        mcp_tool: {
-          mcp_server: "Orders",
-          tool_id: "list_orders",
-          args: { state: "$status", limit: 25 },
+    const widget = (status: string) =>
+      getWidgetData({
+        widget: {
+          id: "test-uuid",
+          name: "Declared Portfolio",
+          widgetId: "portfolio_app",
+          external: true,
+          type: "mcp_app",
+          sourceId: "trades",
+          mcp_tool: {
+            mcp_server: "Orders",
+            tool_id: "list_orders",
+            args: { state: "$status", limit: 25 },
+          },
+          params: [{ paramName: "status", type: "text", value: "open", show: true }],
+          storage: { params: { status } },
         },
-        params: [{ paramName: "status", type: "text", value: "open", show: true }],
-        storage: { params: { status: "filled" } },
-      },
+      });
+    const oldRequest = Promise.withResolvers<unknown>();
+    callTool.mockReturnValueOnce(oldRequest.promise);
+    const before = widget("filled");
+    expect(before.endpoint).toBeUndefined();
+    const { container, rerender } = renderWidget(<McpAppWidget />, {
+      widgetOverrides: before,
     });
-    expect(widget.endpoint).toBeUndefined();
-    renderWidget(<McpAppWidget />, { widgetOverrides: widget });
-    await waitFor(() => expect(bridges.length).toBeGreaterThan(0));
-    await act(async () => bridges[bridges.length - 1].oninitialized());
+    await waitFor(() => expect(bridges).toHaveLength(1));
+    const [bridge] = bridges;
+    const iframe = container.querySelector("iframe");
+    await act(() => bridge.oninitialized());
     expect(callTool).toHaveBeenCalledWith("list_orders", {
       state: "filled",
       limit: 25,
+    });
+
+    rerender(
+      <WidgetTestWrapper widgetOverrides={widget("open")}>
+        <McpAppWidget />
+      </WidgetTestWrapper>,
+    );
+    await waitFor(() => expect(bridge.sendToolResult).toHaveBeenCalledOnce());
+    expect(bridges).toHaveLength(1);
+    expect(container.querySelector("iframe")).toBe(iframe);
+    expect(callTool).toHaveBeenLastCalledWith("list_orders", {
+      state: "open",
+      limit: 25,
+    });
+    expect(bridge.sendToolInput.mock.calls).toEqual([
+      [{ arguments: { state: "filled", limit: 25 } }],
+      [{ arguments: { state: "open", limit: 25 } }],
+    ]);
+
+    await act(async () =>
+      oldRequest.resolve({ content: [], structuredContent: { rows: [] } }),
+    );
+    expect(bridge.sendToolResult).toHaveBeenCalledExactlyOnceWith({
+      content: [],
+      structuredContent: { rows: ROWS },
     });
   });
 });
