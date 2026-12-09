@@ -53,7 +53,7 @@ echo <token> | docker login ghcr.io -u <github-username> --password-stdin
 # 3. Write the local settings and secrets
 (cd backend-api/backend && python3 -m scripts.create_local_env --admin-email <your-email>)
 
-# 4. Build and start everything (on Apple silicon too, with PLATFORM unset)
+# 4. Start everything (the images are linux/amd64; Apple silicon runs them through emulation)
 docker compose up --build
 
 # 5. In a second terminal, when the stack is up, set your password
@@ -61,8 +61,6 @@ docker compose run --rm init python -m scripts.init_users --new-password <your-e
 ```
 
 Open <http://localhost:3000> and sign in with your email address and password.
-
-On Apple silicon, leave `PLATFORM` unset: with `PLATFORM=linux/arm64`, the build of the web app fails, because the Node base that it builds on is released for `linux/amd64` only.
 
 Step 3 also names three administrators for AI tools, `workspace-dev1@example.com` to `workspace-dev3@example.com`, and the first start gives them the known passwords `WorkspaceDev!1` to `WorkspaceDev!3`. To leave them out, add `--no-extra-admins` to step 3.
 

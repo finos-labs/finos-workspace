@@ -77,7 +77,7 @@ From the root of the clone, build and start everything:
 docker compose up --build
 ```
 
-On a computer with Apple silicon, run the same command. The images hold x86-64 code: the API, the worker and the init step are built for `linux/amd64` by default, and the web app, the agent and its tools server build on a Node base that is released for `linux/amd64` only. Docker runs them through emulation, which is slower but works. Leave `PLATFORM` unset for this stack: with `PLATFORM=linux/arm64`, the build of the web app fails. If your shell exports `PLATFORM` for the [development stack](../contribute/run-the-development-stack.md), run `unset PLATFORM` first.
+The web app, the agent and its tools server are built for `linux/amd64`, because the Node base that they build on is released for that platform only. On a computer with Apple silicon the same command builds and runs them through emulation, which is slower but works. A native arm64 build of them needs a Node base released for arm64.
 
 Compose builds the four images `workspace-api:local`, `workspace-web:local`, `workspace-agent:local` and `workspace-agent-mcp:local` from the clone, and starts MySQL, Valkey, the API, the worker, the web app, the agent and its tools server. The first build takes several minutes. The command keeps running and shows the logs of every container. The stack is ready when `docker compose ps`, run in a second terminal in the root of the clone, shows the API as healthy. The first start also creates the organization and the administrator that `config.toml` names. The administrator has no password yet.
 
@@ -117,7 +117,7 @@ The stack reads its settings from these places:
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `PLATFORM` | `linux/amd64` | The platform that the API, the worker, the init step and the web app are built and run for. Leave it unset: with `linux/arm64`, the build of the web app fails, because its Node base is released for `linux/amd64` only. |
+| `PLATFORM` | `linux/amd64` | The platform that the API, the worker and the init step are built and run for |
 | `API_URL` | `http://localhost:8000` | The address at which the browser reaches the API, which the web app and the agent use |
 | `AI_API_URL` | `http://localhost:7777` | The address at which the browser reaches the agent |
 | `WEB_URL` | `http://localhost:3000` for the agent's `WORKSPACE_ORIGIN`, and `*` for its `AGENT_CORS_ORIGINS` | The address of the web app, from which the agent accepts requests |

@@ -194,7 +194,7 @@ docker compose up --build
 
 Compose builds the four images from the clone and names them `workspace-api:local`, `workspace-web:local`, `workspace-agent:local` and `workspace-agent-mcp:local`. Then it downloads MySQL and Valkey and starts the eight containers. The first build takes several minutes.
 
-On a computer with Apple silicon, run the same command: the images hold x86-64 code, and Docker builds and runs them through emulation, which is slower but works. Leave `PLATFORM` unset, because with `PLATFORM=linux/arm64` the build of the web app fails.
+On a computer with Apple silicon, run the same command: the images hold x86-64 code, and Docker builds and runs them through emulation, which is slower but works.
 
 </TabItem>
 </Tabs>
