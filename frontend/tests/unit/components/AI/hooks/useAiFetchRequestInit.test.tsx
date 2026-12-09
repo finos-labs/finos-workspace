@@ -29,6 +29,7 @@ const mockState = vi.hoisted(() => {
     chatModels: {} as Record<string, string>,
     activeChat: "chat-1",
     temporaryWidgets: [] as CopilotWidget[],
+    dashboardWidgetsData: {} as Record<string, { metadata: Record<string, unknown> }>,
     tools: [] as Record<string, unknown>[],
     artifacts: [] as ArtifactT[],
     builtinRetrieval: false,
@@ -81,6 +82,9 @@ vi.mock("~/lib/state/copilot", async (importOriginal) => ({
     }),
 }));
 vi.mock("~/lib/state/copilotData", () => ({
+  useCopilotDataStore: {
+    getState: () => ({ dashboardWidgetsData: mockState.dashboardWidgetsData }),
+  },
   useShallowCopilotDataStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
       widgetSubsetData: [],
@@ -173,6 +177,7 @@ describe("useAiFetchRequestInit", () => {
     mockState.chatModels = {};
     delete mockState.selectedCopilot.models;
     mockState.temporaryWidgets = [];
+    mockState.dashboardWidgetsData = {};
     mockState.tools = [];
     mockState.artifacts = [];
     mockState.builtinRetrieval = false;
@@ -274,6 +279,37 @@ describe("useAiFetchRequestInit", () => {
         expect(payload.workspace_options.model).toBe("small");
       }
     });
+  });
+
+  it("reads MCP App view metadata at request time and removes it when the app closes", async () => {
+    mockState.temporaryWidgets = [
+      {
+        uuid: "app-instance",
+        widget_id: "holdings",
+        widget_type: "mcp_app",
+        origin: "Portfolio",
+        name: "Holdings",
+        description: "Visible holdings",
+        params: [],
+        metadata: { view_summary: "Previous rows", data_version: 1, lastUpdated: 10 },
+      },
+    ];
+    mockState.dashboardWidgetsData = {
+      "app-instance": {
+        metadata: { view_summary: "Two visible positions", data_version: 2 },
+      },
+    };
+    for (const payload of await getPayloads()) {
+      expect(payload.widgets.primary[0].metadata).toEqual({
+        view_summary: "Two visible positions",
+        data_version: 2,
+        lastUpdated: 10,
+      });
+    }
+    mockState.dashboardWidgetsData = {};
+    for (const payload of await getPayloads()) {
+      expect(payload.widgets.primary[0].metadata).toEqual({ lastUpdated: 10 });
+    }
   });
 
   it("skips MCP discovery when the agent does not offer MCP tools", async () => {
