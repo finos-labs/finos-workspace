@@ -44,14 +44,55 @@ const DASHBOARD_NOTES =
   "manage_navigation_bar creates or edits tabs: operation 'create'/'add_tabs'/'remove_tabs' with tabs:[{name}], or 'rename_tabs' with rename_map:{oldId:newName}. " +
   "For enum/dropdown/dynamic parameters call get_params_options when needed and pass exact option values, not display labels; for plain string parameters keep the user's literal value and casing unless the schema or options prove otherwise. Omit optional IDs you have no concrete value for.";
 
-const WORKSPACE_NOTES =
-  "These are the FINOS Workspace's own tools; each runs in the user's browser, as the user. Use the ones that change something only when the user asks to modify the dashboard or a widget's configuration; a parameter-level imperative like 'update/set/change <param> to <value>' counts even when the word 'widget' or 'dashboard' is absent: update the visible widgets exposing that parameter, or only the named widget when the user names one. " +
-  "Read each tool's description first. Identify target widgets from the lists of widgets in this prompt (use their widget_uuid) or from the snapshot, and update only widgets that actually expose the parameter. " +
-  "For a plugin widget, send only the requested settings in update_widget's ui_args.config. Omitted settings keep their saved overrides. Reset an override only when the user explicitly asks. " +
-  "create_widget adds a catalog widget to a dashboard by its origin and widget_id (from the lists, search_widgets or list_available_widgets; get_widget_schema says its parameters). add_generative_widget creates inline note/html content. manage_navigation_bar creates or edits tabs. " +
-  "For enum/dropdown/dynamic parameters call get_params_options and pass exact option values, not display labels; for plain string parameters keep the user's literal value and casing unless the schema or options prove otherwise. Omit optional IDs you have no concrete value for. " +
-  "A widget tagged [iframe] is changed like any other: update_widget hands the new parameters to its page (see WIDGETS). " +
-  "A result says ok: false and why when a call did not work: read it, fix the call or say that it cannot be done, and never say that something changed unless a result says it did.";
+const WORKSPACE_NOTE_PARTS: readonly { tool?: string; note: string }[] = [
+  {
+    note:
+      "These are the FINOS Workspace's own tools; each runs in the user's browser, as the user. Use the ones that change something only when the user asks to modify the dashboard or a widget's configuration; a parameter-level imperative like 'update/set/change <param> to <value>' counts even when the word 'widget' or 'dashboard' is absent: update the visible widgets exposing that parameter, or only the named widget when the user names one.",
+  },
+  {
+    note:
+      "Read each tool's description first. Identify target widgets from the lists of widgets in this prompt (use their widget_uuid) or from the snapshot, and update only widgets that actually expose the parameter.",
+  },
+  {
+    tool: "update_widget",
+    note:
+      "For a plugin widget, send only the requested settings in update_widget's ui_args.config. Omitted settings keep their saved overrides. Reset an override only when the user explicitly asks.",
+  },
+  {
+    tool: "create_widget",
+    note:
+      "create_widget adds a catalog widget to a dashboard by its origin and widget_id (from the lists, search_widgets or list_available_widgets; get_widget_schema says its parameters).",
+  },
+  { tool: "add_generative_widget", note: "add_generative_widget creates inline note/html content." },
+  { tool: "manage_navigation_bar", note: "manage_navigation_bar creates or edits tabs." },
+  {
+    tool: "get_params_options",
+    note:
+      "For enum/dropdown/dynamic parameters call get_params_options and pass exact option values, not display labels; for plain string parameters keep the user's literal value and casing unless the schema or options prove otherwise.",
+  },
+  { note: "Omit optional IDs you have no concrete value for." },
+  {
+    tool: "update_widget",
+    note: "A widget tagged [iframe] is changed like any other: update_widget hands the new parameters to its page (see WIDGETS).",
+  },
+  {
+    note:
+      "A result says ok: false and why when a call did not work: read it, fix the call or say that it cannot be done, and never say that something changed unless a result says it did.",
+  },
+];
+
+const WORKSPACE_SUMMARY =
+  "look at and change the user's FINOS Workspace: find and add widgets, update a widget's parameters, edit tabs, navigate";
+
+function describeWorkspaceGroup(tools: readonly string[]): { summary: string; notes: string } {
+  const offered = (canonical: string) => tools.some((name) => endsWithCanonical(name, canonical));
+  return {
+    summary: WORKSPACE_SUMMARY,
+    notes: WORKSPACE_NOTE_PARTS.filter((part) => part.tool === undefined || offered(part.tool))
+      .map((part) => part.note)
+      .join(" "),
+  };
+}
 
 const APPS_NOTES =
   "- create_app assembles connected widgets into a multi-tab dashboard app the user can open or save. Call search_widgets first and pass each widget's (origin, widget_id) with grid x/y/w/h.";
@@ -160,14 +201,14 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
       "add_generative_widget",
       "manage_navigation_bar",
       "get_params_options",
-      "assign_tasks_to_agents",
     ],
   },
   {
     id: "workspace",
-    summary: "look at and change the user's FINOS Workspace: find and add widgets, update a widget's parameters, edit tabs, navigate",
-    notes: WORKSPACE_NOTES,
+    summary: WORKSPACE_SUMMARY,
+    notes: "",
     names: [],
+    describe: describeWorkspaceGroup,
     mcp: true,
     server: WORKSPACE_SERVER_ID,
     always: true,

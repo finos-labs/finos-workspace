@@ -16,7 +16,6 @@ import { useShallowAuthStore } from "~/lib/state/auth";
 import {
   type ArtifactT,
   type Citation,
-  type Copilot,
   type CopilotCommandResultT,
   CopilotDataSchema,
   type CopilotDataT,
@@ -25,7 +24,6 @@ import {
   type CopilotFunctionCallError,
   type DataUrl,
   useCopilotStore,
-  useShallowCopilotStore,
 } from "~/lib/state/copilot";
 import {
   type DashboardWidgetData,
@@ -40,7 +38,6 @@ import {
   type ParamOptionQueryResultT,
   type ParamOptionQueryT,
   paramOptionQueryResult,
-  type TaskRequest,
 } from "~/lib/utils";
 import {
   CHAT_ARTIFACT_WIDGET_PREFIX,
@@ -255,11 +252,6 @@ export function useFunctionCall() {
     },
     [getAppWidget],
   );
-
-  const { externalCopilotHolders, selectedCopilot } = useShallowCopilotStore((s) => ({
-    externalCopilotHolders: s.externalCopilotHolders,
-    selectedCopilot: s.selectedCopilot,
-  }));
 
   const { checkWidgetSignature } = useShallowCopilotDataStore((s) => ({
     checkWidgetSignature: s.checkWidgetSignature,
@@ -590,63 +582,6 @@ export function useFunctionCall() {
     [currentDashboardId],
   );
 
-  const assignTasksToAgents = useCallback(
-    async (
-      tasks: TaskRequest[],
-      forwardMessageToAi: (
-        message: string,
-        fromAgentId: string,
-        targetAgent: Copilot,
-      ) => Promise<void>,
-    ): Promise<CopilotCommandResultT[]> => {
-      const finalResults: CopilotCommandResultT[] = [];
-      const sourceAgentId = selectedCopilot?.id;
-
-      if (!sourceAgentId) {
-        return tasks.map((task) => ({
-          status: "error",
-          message: `Cannot assign task '${task.id}' without an active source agent.`,
-        }));
-      }
-
-      for (const task of tasks) {
-        try {
-          const holder = externalCopilotHolders.find(
-            (holder) =>
-              holder.enabled !== false && holder.url === task.assigned_holder_url,
-          );
-          const agent = holder?.copilots?.find(
-            (copilot) => copilot.id === task.assigned_agent_id,
-          );
-
-          if (!agent) {
-            finalResults.push({
-              status: "error",
-              message: `Agent with id '${task.assigned_agent_id}' not found`,
-            });
-            continue;
-          }
-
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          await forwardMessageToAi(task.description, sourceAgentId, agent);
-
-          finalResults.push({
-            status: "success",
-            message: `Task '${task.id}' finished by agent '${agent.name}' from holder '${task.assigned_holder_url}' and with id '${task.assigned_agent_id}'`,
-          });
-        } catch (error) {
-          console.error("Error finding agent", error);
-          finalResults.push({
-            status: "error",
-            message: `Error processing task with id '${task.id}': ${toError(error).message}`,
-          });
-        }
-      }
-      return finalResults;
-    },
-    [externalCopilotHolders, selectedCopilot],
-  );
-
   const addGenerativeWidget = useCallback(
     async (
       config: AddGenerativeWidgetInputArgumentsT,
@@ -814,7 +749,6 @@ export function useFunctionCall() {
     getParamOptions,
     addWidgetToDashboard,
     updateWidgetInDashboard,
-    assignTasksToAgents,
     addGenerativeWidget,
   };
 }
