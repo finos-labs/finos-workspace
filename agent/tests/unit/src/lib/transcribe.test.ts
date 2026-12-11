@@ -13,7 +13,8 @@ describe("AGENT_TRANSCRIBE_MODEL", () => {
     expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "nvidia:openai/whisper-large-v3", NVIDIA_API_KEY: "k" })).toBeNull();
     expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "groq:whisper-large-v3-turbo", GROQ_API_KEY: "k" })).toBeNull();
     expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "openai:gpt-4o-mini-transcribe", OPENAI_API_KEY: "k" })).toBeNull();
-    expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "ollama:whisper" })).toContain("groq, openai, nvidia");
+    expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "openrouter:openai/gpt-4o-transcribe", OPENROUTER_API_KEY: "k" })).toBeNull();
+    expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "ollama:whisper" })).toContain("groq, openai, openrouter, nvidia");
     expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "whisper" })).toContain("<provider>:<model>");
     expect(transcribeModelProblem({ AGENT_TRANSCRIBE_MODEL: "nvidia:openai/whisper-large-v3" })).toBe(
       "AGENT_TRANSCRIBE_MODEL names nvidia, which needs NVIDIA_API_KEY.",
@@ -52,6 +53,20 @@ describe("transcribe", () => {
     expect(text).toBe("Show me the revenue of Apple.");
     expect(asked[0].url).toBe("https://api.groq.com/openai/v1/audio/transcriptions");
     expect(asked[0].file?.size).toBe(wav().length);
+  });
+
+  it("asks OpenRouter's OpenAI-style endpoint for an openrouter: model", async () => {
+    const asked: { url: string; model?: unknown; auth: string | null }[] = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      asked.push({ url: String(input), model: (init?.body as FormData).get("model"), auth: new Headers(init?.headers).get("authorization") });
+      return Response.json({ text: "Show me the revenue of Apple.", usage: { seconds: 1 } });
+    }) as typeof fetch;
+    const text = await transcribe(readWav(wav())!, undefined, {
+      AGENT_TRANSCRIBE_MODEL: "openrouter:openai/gpt-4o-transcribe",
+      OPENROUTER_API_KEY: "or-key",
+    });
+    expect(text).toBe("Show me the revenue of Apple.");
+    expect(asked[0]).toEqual({ url: "https://openrouter.ai/api/v1/audio/transcriptions", model: "openai/gpt-4o-transcribe", auth: "Bearer or-key" });
   });
 
   it("refuses to run without a usable model", async () => {

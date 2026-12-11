@@ -124,6 +124,23 @@ function responseBilling(response: Response): boolean | undefined {
   return undefined;
 }
 
+export const EMPTY_REPLY_MESSAGE =
+  "The agent ended its reply without an answer. Ask again to retry.";
+
+function showsReply(event: string, data: unknown): boolean {
+  switch (event.trim()) {
+    case "copilotMessageChunk":
+      return Boolean((data as { delta?: string } | null)?.delta);
+    case "copilotMessageArtifact":
+    case "copilotFunctionCall":
+      return true;
+    case "copilotStatusUpdate":
+      return (data as SystemSSEContent | null)?.eventType === "ERROR";
+    default:
+      return false;
+  }
+}
+
 function checkTurn(turn: StreamTurn, signal: AbortSignal) {
   signal.throwIfAborted();
   if (!useCopilotStore.getState().getChat(turn.chatUuid))
@@ -267,6 +284,7 @@ function useStreamResponse() {
       let accumulatedMessageData = "";
       let accumulatedCitations: CitationT[] = [];
       let streamBuffer = "";
+      let replied = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -274,6 +292,7 @@ function useStreamResponse() {
         if (done) {
           await xHeaders.runtime.handleEvent({
             event: "done",
+            data: { replied },
             question,
             accumulatedMessageData,
             accumulatedCitations,
@@ -322,6 +341,7 @@ function useStreamResponse() {
           }
 
           const parsedData: unknown = JSON.parse(data);
+          if (showsReply(event, parsedData)) replied = true;
 
           ({ accumulatedMessageData, accumulatedCitations } =
             await xHeaders.runtime.handleEvent({
@@ -720,6 +740,18 @@ function useStreamResponse() {
             }
           } else if (Object.keys(updateMessage).length > 0) {
             copilot.updateLastMessage(updateMessage, xHeaders.chatUuid);
+          }
+
+          if ((data as { replied?: boolean } | undefined)?.replied === false) {
+            copilot.addMessage(
+              {
+                role: "system",
+                content: { eventType: "ERROR", message: EMPTY_REPLY_MESSAGE },
+                copilotId,
+                timestamp: Date.now() + 1,
+              },
+              xHeaders.chatUuid,
+            );
           }
 
           if (copilot.getCurrentChat().uuid === xHeaders.chatUuid) {

@@ -137,6 +137,7 @@ export interface QueryRequest {
   timezone?: string;
   workspace_state?: unknown;
   workspace_options?: Record<string, boolean | string>;
+  model_settings?: Record<string, number | string>;
   skills_catalog?: SkillCatalogEntry[];
   plugin_artifacts?: PluginArtifactEntry[];
   selected_skills?: SkillPayload[];

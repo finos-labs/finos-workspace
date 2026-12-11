@@ -7,31 +7,61 @@ const responseSchema = z.object({
   data: z.tuple([z.object({ embedding: z.array(z.number()).nonempty().refine(vector => vector.some(value => value !== 0)) })]),
 });
 
+const IMAGE_EMBEDDING_PROVIDERS: Record<string, { keyEnv: string; url: string }> = {
+  nvidia: { keyEnv: "NVIDIA_API_KEY", url: "https://integrate.api.nvidia.com/v1/embeddings" },
+  openrouter: { keyEnv: "OPENROUTER_API_KEY", url: "https://openrouter.ai/api/v1/embeddings" },
+};
+
+export const IMAGE_EMBEDDING_PROVIDER_NAMES = Object.keys(IMAGE_EMBEDDING_PROVIDERS);
+
+function configuredImageModel(): { provider: string; model: string } | null {
+  const raw = imageEmbeddingModelId();
+  const colon = raw.indexOf(":");
+  const provider = raw.slice(0, colon);
+  const model = raw.slice(colon + 1).trim();
+  return colon > 0 && model && IMAGE_EMBEDDING_PROVIDERS[provider] ? { provider, model } : null;
+}
+
 export function imageEmbeddingProblem(): string | undefined {
-  const model = imageEmbeddingModelId();
-  if (!model.startsWith("nvidia:") || !model.slice("nvidia:".length).trim()) {
-    return "AGENT_IMAGE_EMBED_MODEL requires an image-capable embedding model written nvidia:<model>.";
+  const configured = configuredImageModel();
+  if (!configured) {
+    return `AGENT_IMAGE_EMBED_MODEL requires an image-capable embedding model written <provider>:<model> with a provider that embeds images (${IMAGE_EMBEDDING_PROVIDER_NAMES.join(", ")}).`;
   }
-  if (!process.env.NVIDIA_API_KEY) return "The configured image embedding model requires NVIDIA_API_KEY.";
+  const { keyEnv } = IMAGE_EMBEDDING_PROVIDERS[configured.provider];
+  if (!process.env[keyEnv]) return `The configured image embedding model requires ${keyEnv}.`;
+}
+
+function requestBody(provider: string, model: string, input: string, image: boolean): unknown {
+  if (provider === "openrouter") {
+    return {
+      model,
+      input: [image ? { content: [{ type: "image_url", image_url: { url: input } }] } : input],
+      input_type: image ? "document" : "query",
+      encoding_format: "float",
+    };
+  }
+  return {
+    model,
+    input: [input],
+    input_type: image ? "passage" : "query",
+    modality: image ? "image" : "text",
+    encoding_format: "float",
+    truncate: "NONE",
+  };
 }
 
 async function embedInput(input: string, image: boolean, signal?: AbortSignal): Promise<number[]> {
   const problem = imageEmbeddingProblem();
   if (problem) throw new Error(problem);
+  const { provider, model } = configuredImageModel()!;
+  const { keyEnv, url } = IMAGE_EMBEDDING_PROVIDERS[provider];
   const timeout = AbortSignal.timeout(90_000);
-  const response = await fetch("https://integrate.api.nvidia.com/v1/embeddings", {
+  const response = await fetch(url, {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${process.env[keyEnv]}`, "Content-Type": "application/json" },
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    body: JSON.stringify({
-      model: imageEmbeddingModelId().slice("nvidia:".length),
-      input: [input],
-      input_type: image ? "passage" : "query",
-      modality: image ? "image" : "text",
-      encoding_format: "float",
-      truncate: "NONE",
-    }),
+    body: JSON.stringify(requestBody(provider, model, input, image)),
   });
   if (!response.ok) {
     await response.body?.cancel();

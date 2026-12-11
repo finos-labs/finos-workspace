@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { configuredModels } from "../lib/config.ts";
+import { describeModelSettings } from "../lib/model-settings.ts";
 import { getLogger } from "../lib/logger.ts";
 import { defineRoute, errorBody, named } from "../lib/openapi.ts";
 import { transcribeModel } from "../lib/transcribe.ts";
@@ -22,6 +23,10 @@ const AgentDescriptorSchema = z.object({
   features: z
     .record(z.string(), z.unknown())
     .describe("The features that this deployment offers, such as streaming, the MCP tools or speech to text."),
+  model_settings: z
+    .record(z.string(), z.record(z.string(), z.unknown()))
+    .optional()
+    .describe("The parameters that each model takes, such as temperature or reasoning effort, under the model's id, with their bounds or choices."),
 });
 
 export const agentsRootRoute = defineRoute({
@@ -88,7 +93,7 @@ agentsRouter.get(agentsRootRoute.path, (c) => {
   return c.text("Agent");
 });
 
-agentsRouter.get(agentsDescriptorRoute.path, (c) => {
+agentsRouter.get(agentsDescriptorRoute.path, async (c) => {
   logger.debug("Agent descriptor requested");
 
   const models = configuredModels();
@@ -102,6 +107,7 @@ agentsRouter.get(agentsDescriptorRoute.path, (c) => {
       endpoints: { query: "/v1/query" },
       artifact_retrieval: true,
       skills: agentSkills(),
+      ...(models.length > 0 && { model_settings: await describeModelSettings(models) }),
       ...(process.env.AGENT_AUTH !== "none" && { personal_model_prefixes: ["openai:"] }),
       features: {
         streaming: true,

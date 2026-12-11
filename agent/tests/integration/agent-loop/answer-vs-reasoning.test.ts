@@ -211,19 +211,31 @@ describe("a model that writes its tool calls into its text", () => {
     expect(everything(events)).not.toMatch(MARKERS);
   });
 
-  it("drops a marker for a tool that does not exist, and a marker that cannot be read, instead of showing it", async () => {
+  it("tells the model its marker for a tool that does not exist, and one that cannot be read, were rejected, and shows the answer it writes next", async () => {
     await seedPrices("avr-inline-bad");
     const events = await ask(
       "avr-inline-bad",
       inline([
-        llmEmitsText(`The close is 200. ${marker("rm_rf", { path: "/" })} <tool_call>{broken`),
+        llmEmitsText(`Let me check. ${marker("rm_rf", { path: "/" })} <tool_call>{broken`),
+        llmEmitsText("The close is 200."),
       ]),
     );
-    expect(chunks(events).map((c) => c.trim())).toEqual(["The close is 200."]);
-    expect(everything(events)).not.toContain("rm_rf");
+    expect(chunks(events)).toEqual(["The close is 200."]);
+    const rejected = events.filter(
+      (e) => e.event === "copilotStatusUpdate" && (e.data as { message?: string }).message === "Input rejected",
+    );
+    expect(rejected).toHaveLength(2);
     expect(everything(events)).not.toMatch(MARKERS);
-    expect(everything(events)).not.toContain("broken");
-    expect(everything(events)).not.toContain("tool_call>");
+    expect([...reasoning(events), ...chunks(events)].join("\n")).not.toContain("broken");
+  });
+
+  it("says the model stopped when it only ever writes rejected markers", async () => {
+    await seedPrices("avr-inline-bad-only");
+    const events = await ask("avr-inline-bad-only", inline([llmEmitsText(`${marker("rm_rf", { path: "/" })} <tool_call>{broken`)]));
+    expect(chunks(events)).toEqual([
+      "Its call to `rm_rf` was rejected, and the model stopped before composing a final answer.",
+    ]);
+    expect(everything(events)).not.toMatch(MARKERS);
   });
 
   it("shows an answer that talks about markers, without a marker in it, as the answer", async () => {

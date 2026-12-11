@@ -219,7 +219,7 @@ export function createRegistry(): Registry {
   };
 }
 
-export const QUERY_OUTCOMES = ["completed", "continued", "limit", "denied", "busy", "invalid", "error", "aborted"] as const;
+export const QUERY_OUTCOMES = ["completed", "continued", "failed", "empty", "limit", "denied", "busy", "invalid", "error", "aborted"] as const;
 const DIRECTIONS = ["input", "output"] as const;
 const ISOLATED_OUTCOMES = ["ok", "failed", "timeout", "crash", "output", "busy", "protocol"] as const;
 const WORKSPACE_OUTCOMES = ["ok", "rejected", "limit", "error"] as const;
@@ -247,7 +247,7 @@ export const metrics = {
   ),
   queries: registry.counter(
     "agent_queries_total",
-    "Copilot queries by outcome. A query that ends by asking the browser for something is continued, and one whose client left is aborted.",
+    "Copilot queries by outcome. A query that ends by asking the browser for something is continued, one that shows the user a failure instead of an answer is failed, one that sends no answer at all is empty, and one whose client left is aborted.",
     { labels: ["outcome"], labelValues: { outcome: QUERY_OUTCOMES }, group: "queries" },
   ),
   activeQueries: registry.gauge("agent_active_queries", "Queries being answered right now.", { group: "queries" }),

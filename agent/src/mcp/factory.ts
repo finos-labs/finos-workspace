@@ -104,7 +104,7 @@ export function makeMcpTools(agentTools: AgentTool[], directUrl?: string): McpTo
   const stopCondition: StopCondition<ToolSet> = ({ steps }) => {
     const lastStep = steps.at(-1);
     if (!lastStep) return false;
-    return lastStep.toolCalls.some((tc) => roundTripNames.has(tc.toolName));
+    return lastStep.toolCalls.some((tc) => roundTripNames.has(tc.toolName) && !tc.invalid);
   };
 
   return {

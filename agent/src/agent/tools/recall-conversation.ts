@@ -29,12 +29,19 @@ const recallConversationSchema = z.object({
     .describe("Search earlier messages for a topic, question, name or number. Returns relevant passages with message numbers."),
   from: z.number().int().min(1).optional().describe("Read earlier messages by number, from this one."),
   to: z.number().int().min(1).optional().describe("…up to and including this one (default: the same as from)."),
+  start: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("With from alone: read that message from this character on, as a note that it was cut off says."),
 });
 
 const recallConversationDescription =
   "Read the earlier part of this conversation, which you are not shown (you see only the current question and this turn). " +
   "Use it before answering anything that refers back to what was said or done earlier. " +
-  "`last`: the latest earlier messages; `query`: search their contents; `from`/`to`: numbered messages. A call returns a limited amount: narrow it down.";
+  "Earlier tool results are messages too. " +
+  "`last`: the latest earlier messages; `query`: search their contents; `from`/`to`: numbered messages; `start`: the rest of a long message. A call returns a limited amount: narrow it down.";
 
 function words(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -100,22 +107,41 @@ async function searchMessages(entries: TranscriptEntry[], query: string, scope?:
   return results;
 }
 
-function render(entries: TranscriptEntry[], textOf: (entry: TranscriptEntry) => string): string {
-  const parts: string[] = [];
+interface RenderOptions {
+  newestFirst?: boolean;
+  start?: number;
+}
+
+function render(entries: TranscriptEntry[], textOf: (entry: TranscriptEntry) => string, options: RenderOptions = {}): string {
+  const entryChars = Math.max(MAX_ENTRY_CHARS, Math.floor(MAX_TOTAL_CHARS / Math.max(1, entries.length)));
+  const order = options.newestFirst ? [...entries].reverse() : entries;
+  const parts: Array<{ entry: TranscriptEntry; text: string }> = [];
   let total = 0;
-  for (const entry of entries) {
-    let text = textOf(entry);
-    if (text.length > MAX_ENTRY_CHARS) {
-      text = `${text.slice(0, MAX_ENTRY_CHARS)}… [${text.length - MAX_ENTRY_CHARS} more characters of #${entry.number}]`;
+  let left = false;
+  for (const entry of order) {
+    const start = options.start ?? 0;
+    const full = textOf(entry);
+    let text = full.slice(start);
+    if (text.length > entryChars) {
+      const end = start + entryChars;
+      text = `${text.slice(0, entryChars)}… [${full.length - end} more characters of #${entry.number}: read on with from ${entry.number} and start ${end}]`;
     }
+    if (start > 0) text = `[from character ${start}] ${text}`;
     if (total + text.length > MAX_TOTAL_CHARS && parts.length > 0) {
-      parts.push("[More matches were left out to keep this short. Ask for fewer, or for particular numbers.]");
+      left = true;
       break;
     }
     total += text.length;
-    parts.push(`#${entry.number} ${entry.role}: ${text}`);
+    parts.push({ entry, text });
   }
-  return parts.join("\n\n");
+  if (options.newestFirst) parts.reverse();
+  const shown = parts.map(({ entry, text }) => `#${entry.number} ${entry.role}: ${text}`);
+  if (left) {
+    const note = "[More messages were left out to keep this short. Ask for fewer, or for particular numbers.]";
+    if (options.newestFirst) shown.unshift(note);
+    else shown.push(note);
+  }
+  return shown.join("\n\n");
 }
 
 export function makeRecallConversationTool(earlier: TranscriptEntry[], scope?: string) {
@@ -139,15 +165,19 @@ export function makeRecallConversationTool(earlier: TranscriptEntry[], scope?: s
       if (args.from !== undefined || args.to !== undefined) {
         metrics.recalls.inc({ mode: "numbers" });
         const from = args.from ?? args.to!;
-        const to = Math.min(args.to ?? from, from + MAX_RESULTS - 1);
+        const to = args.start !== undefined ? from : Math.min(args.to ?? from, from + MAX_RESULTS - 1);
         if (from > count) return `${header} There is no message ${from}.`;
         const picked = earlier.filter((entry) => entry.number >= from && entry.number <= to);
-        return `${header}\n\n${render(picked, (entry) => entry.text)}`;
+        const single = picked.length === 1;
+        if (single && args.start !== undefined && args.start >= picked[0].text.length) {
+          return `${header} Message ${from} has ${picked[0].text.length} characters; there is nothing from character ${args.start} on.`;
+        }
+        return `${header}\n\n${render(picked, (entry) => entry.text, { start: single ? args.start : undefined })}`;
       }
 
       metrics.recalls.inc({ mode: "latest" });
       const picked = earlier.slice(-(args.last ?? 2));
-      return `${header} The latest ${picked.length}:\n\n${render(picked, (entry) => entry.text)}`;
+      return `${header} The latest ${picked.length}:\n\n${render(picked, (entry) => entry.text, { newestFirst: true })}`;
     },
   });
 }

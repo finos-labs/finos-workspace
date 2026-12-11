@@ -52,6 +52,43 @@ const featureSettingSchema = z.object({
     .describe("The choices of a `select`"),
 });
 
+const modelParameterSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("number").describe("A number between `min` and `max`"),
+    label: z.string().describe("The name that the settings menu shows"),
+    description: z.string().optional().describe("An explanation of the parameter"),
+    min: z.number().describe("The smallest value"),
+    max: z.number().describe("The largest value"),
+    step: z.number().positive().optional().describe("The step between values"),
+    integer: z.boolean().optional().describe("The value is a whole number"),
+    default: z
+      .number()
+      .optional()
+      .describe("The starting value. Without it, the model keeps its own default"),
+  }),
+  z.object({
+    type: z.literal("select").describe("One of `options`"),
+    label: z.string().describe("The name that the settings menu shows"),
+    description: z.string().optional().describe("An explanation of the parameter"),
+    options: z
+      .array(
+        z.object({
+          label: z.string().describe("The name that the choice shows"),
+          value: z.string().describe("The value that the web app sends"),
+        }),
+      )
+      .min(1)
+      .describe("The choices"),
+    default: z
+      .string()
+      .optional()
+      .describe("The starting value. Without it, the model keeps its own default"),
+  }),
+]);
+
+export type ModelParameter = z.infer<typeof modelParameterSchema>;
+export type ModelParameterValue = number | string;
+
 export const agentEntrySchema = z.object({
   id: z
     .string()
@@ -121,6 +158,12 @@ export const agentEntrySchema = z.object({
     .optional()
     .describe(
       "The models that a user can pick. When the list is empty or missing, the web app uses the options of a `select` setting named `model`",
+    ),
+  model_settings: z
+    .record(z.string(), z.record(z.string(), modelParameterSchema))
+    .optional()
+    .describe(
+      "The parameters that each model takes, such as `temperature` or `reasoning_effort`, under the model's id. The settings menu shows the parameters of the picked model, and the web app sends the values that the user set in `model_settings` of each question. One set of values is kept per model and used by every chat with that model",
     ),
   personal_model_prefixes: z
     .array(z.string().min(1))
@@ -192,6 +235,47 @@ export function modelSettingModels(
 
 export function copilotModels(copilot: Copilot | null | undefined): CopilotModel[] {
   return copilot?.models?.length ? copilot.models : modelSettingModels(copilot);
+}
+
+export function modelParametersOf(
+  copilot: Copilot | null | undefined,
+  modelId: string | undefined,
+): Record<string, ModelParameter> {
+  return (modelId && copilot?.model_settings?.[modelId]) || {};
+}
+
+export function isModelParameterValue(
+  parameter: ModelParameter | undefined,
+  value: unknown,
+): value is ModelParameterValue {
+  if (!parameter) return false;
+  if (parameter.type === "select")
+    return (
+      typeof value === "string" && parameter.options.some((o) => o.value === value)
+    );
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= parameter.min &&
+    value <= parameter.max &&
+    (!parameter.integer || Number.isInteger(value))
+  );
+}
+
+export function modelSettingsPayload(
+  copilot: Copilot | null | undefined,
+  modelId: string | undefined,
+  values: Record<string, ModelParameterValue> | undefined,
+): Record<string, ModelParameterValue> | undefined {
+  const parameters = modelParametersOf(copilot, modelId);
+  const settings: Record<string, ModelParameterValue> = {};
+  for (const [key, parameter] of Object.entries(parameters)) {
+    const value = isModelParameterValue(parameter, values?.[key])
+      ? values?.[key]
+      : parameter.default;
+    if (isModelParameterValue(parameter, value)) settings[key] = value;
+  }
+  return Object.keys(settings).length ? settings : undefined;
 }
 
 export interface WidgetSignature {
@@ -714,6 +798,17 @@ interface CopilotState {
   hideDatetime: () => void;
 
   customFeatureStates: Record<string, boolean | string>;
+  modelSettingValues: Record<
+    string,
+    Record<string, Record<string, ModelParameterValue>>
+  >;
+  setModelSettingValue: (
+    agentId: string,
+    modelId: string,
+    key: string,
+    value: ModelParameterValue | undefined,
+  ) => void;
+  resetModelSettings: (agentId: string, modelId: string) => void;
   initializeCustomFeatures: (features: Copilot["features"]) => void;
   toggleCustomFeature: (key: string) => boolean;
   setCustomFeatureValue: (key: string, value: string) => void;
@@ -1467,6 +1562,29 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           set({ datetimeState: { timestamp, targetGroupId } }),
         hideDatetime: () => set({ datetimeState: null }),
         customFeatureStates: {},
+        modelSettingValues: {},
+        setModelSettingValue: (agentId, modelId, key, value) =>
+          set((state) => {
+            const forAgent = state.modelSettingValues[agentId] ?? {};
+            const { [key]: _, ...rest } = forAgent[modelId] ?? {};
+            return {
+              modelSettingValues: {
+                ...state.modelSettingValues,
+                [agentId]: {
+                  ...forAgent,
+                  [modelId]: value === undefined ? rest : { ...rest, [key]: value },
+                },
+              },
+            };
+          }),
+        resetModelSettings: (agentId, modelId) =>
+          set((state) => {
+            const { [modelId]: _, ...forAgent } =
+              state.modelSettingValues[agentId] ?? {};
+            return {
+              modelSettingValues: { ...state.modelSettingValues, [agentId]: forAgent },
+            };
+          }),
         initializeCustomFeatures: (features) => {
           if (!features) return;
           set((state) => {
@@ -1531,6 +1649,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
             isIntentionallyCollapsed: state.isIntentionallyCollapsed,
             isButtonTriggered: state.isButtonTriggered,
             customFeatureStates: state.customFeatureStates,
+            modelSettingValues: state.modelSettingValues,
             selectedModelByAgent: state.selectedModelByAgent,
           };
         },

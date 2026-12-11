@@ -70,6 +70,12 @@ Listing documents reads attachment metadata. A configured text encoder, image en
 
 <AgentMcpTools group="documents" />
 
+## Translation and classification
+
+`translate_text` and `classify_text` each run a model of their own, which `AGENT_TRANSLATE_MODEL` and `AGENT_CLASSIFY_MODEL` name. The server registers a tool only when its variable names a model of a provider that it has the key or address of. `translate_text` returns the translation as one text item. `classify_text` returns one text item with JSON, `{"labels": [...], "results": [{"item": 1, "label": "..."}]}`, with one result for each item in the order given, and the label `unclassified` for an item whose answer names none of the labels. A model that fails returns an `error` item. [Enable translation and classification](../../features/agent/enable-translation-and-classification.mdx)
+
+<AgentMcpTools group="language" />
+
 ## Companion mode
 
 When `COMPANION_TOOLS_ENABLED` is `true`, the server also registers <AgentCount what="workspaceTools" /> tools for working with dashboards, <AgentCount what="prompts" /> prompts and <AgentCount what="resources" /> resources, and it serves a bridge of its own at `/bridge/session/start`, `/bridge/ws` and `/bridge/health`. The tools, prompts and resources have the same names as those of the [FINOS Workspace MCP server](workspace-mcp.mdx), but the two servers implement them separately. The setting is off by default, and a deployment that uses the FINOS Workspace MCP server does not need it. The agent leaves a tool of this server out of the model's tool list when its name is one that the agent already handles itself, so the model sees each capability once.

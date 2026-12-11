@@ -1,10 +1,11 @@
 import { act } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchCopilotAccess, postMCPServers } from "~/api/auth.api";
 import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
 import {
   type AgentToolConfig,
   dedupeIframeServersByUrl,
+  MCP_TOOLS_WAIT_MS,
   type McpConnection,
   type McpServer,
   mcpServersSaved,
@@ -1417,6 +1418,131 @@ describe("useMcpToolsStore", () => {
           input_schema: undefined,
         },
       ]);
+    });
+
+    describe("a server that is still connecting", () => {
+      const connectingServer = () =>
+        createMockServer({
+          id: "agent-tools",
+          name: "Agent Tools",
+          enabled: true,
+          toolsEnabled: true,
+          tools: [{ id: "web_search", name: "web_search", enabled: true }],
+        });
+
+      const setConnection = (state: McpConnection["state"]) =>
+        act(() => {
+          useMcpToolsStore.setState({
+            mcpConnectionRegistry: {
+              "agent-tools": createMockConnection({ state }),
+            },
+          });
+        });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("is waited for, and its tools go with the query once it is ready", async () => {
+        act(() => {
+          useMcpToolsStore.setState({ servers: [connectingServer()] });
+        });
+        setConnection("connecting");
+
+        let settled = false;
+        const pending = useMcpToolsStore
+          .getState()
+          .getEnabledToolsForAgent()
+          .then((tools) => {
+            settled = true;
+            return tools;
+          });
+
+        setConnection("loading");
+        await Promise.resolve();
+        expect(settled).toBe(false);
+
+        setConnection("ready");
+        expect((await pending).map((tool) => tool.tool_name)).toEqual(["web_search"]);
+      });
+
+      it("is waited for before its connection has started", async () => {
+        act(() => {
+          useMcpToolsStore.setState({
+            servers: [connectingServer()],
+            mcpConnectionRegistry: {},
+          });
+        });
+
+        const pending = useMcpToolsStore.getState().getEnabledToolsForAgent();
+        setConnection("ready");
+
+        expect((await pending).map((tool) => tool.tool_name)).toEqual(["web_search"]);
+      });
+
+      it("is waited for when it comes from the server list without its tools yet", async () => {
+        act(() => {
+          useMcpToolsStore.setState({
+            servers: [{ ...connectingServer(), toolsEnabled: undefined, tools: [] }],
+          });
+        });
+        setConnection("connecting");
+
+        let settled = false;
+        const pending = useMcpToolsStore
+          .getState()
+          .getEnabledToolsForAgent()
+          .then((tools) => {
+            settled = true;
+            return tools;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(settled).toBe(false);
+
+        act(() => {
+          useMcpToolsStore.setState({
+            mcpConnectionRegistry: {
+              "agent-tools": createMockConnection({ state: "ready" }),
+            },
+          });
+          useMcpToolsStore
+            .getState()
+            .addToolsToServer("agent-tools", [
+              { id: "web_search", name: "web_search", enabled: true },
+            ]);
+        });
+
+        expect((await pending).map((tool) => tool.tool_name)).toEqual(["web_search"]);
+      });
+
+      it(`is left out after ${MCP_TOOLS_WAIT_MS} ms`, async () => {
+        vi.useFakeTimers();
+        act(() => {
+          useMcpToolsStore.setState({ servers: [connectingServer()] });
+        });
+        setConnection("connecting");
+
+        const pending = useMcpToolsStore.getState().getEnabledToolsForAgent();
+        await vi.advanceTimersByTimeAsync(MCP_TOOLS_WAIT_MS);
+
+        await expect(pending).resolves.toEqual([]);
+      });
+
+      it.each([
+        "failed",
+        "authenticating",
+      ] as const)("is not waited for when its connection is %s", async (state) => {
+        vi.useFakeTimers();
+        act(() => {
+          useMcpToolsStore.setState({ servers: [connectingServer()] });
+        });
+        setConnection(state);
+
+        await expect(
+          useMcpToolsStore.getState().getEnabledToolsForAgent(),
+        ).resolves.toEqual([]);
+        expect(vi.getTimerCount()).toBe(0);
+      });
     });
   });
 

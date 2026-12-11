@@ -247,6 +247,14 @@ export const STATIC_GROUPS: readonly StaticGroup[] = [
     mcp: true,
   },
   {
+    id: "language",
+    summary: "translate text into another language, or label many texts with given categories",
+    notes:
+      "translate_text and classify_text run dedicated models. Give classify_text every item in one call and the full list of labels; it answers one label per item, or unclassified.",
+    names: ["translate_text", "classify_text"],
+    mcp: true,
+  },
+  {
     id: "web",
     summary: "search the web, or read a web page",
     notes: "",

@@ -16,9 +16,9 @@ Set these variables in `agent/.env` for Compose, or in the environment of the ag
 | Setting | What the provider receives | Supported providers |
 | --- | --- | --- |
 | `AGENT_EMBED_MODEL` | The question and text to encode for passage search, widget discovery, conversation recall and web searches. | OpenAI, OpenRouter, NVIDIA, Ollama |
-| `AGENT_IMAGE_EMBED_MODEL` | Pixels from uploaded images, rendered PDF pages and embedded figures, plus text questions for comparison with those images. It also encodes text passages when `AGENT_EMBED_MODEL` is unset. | NVIDIA multimodal embedding endpoint |
+| `AGENT_IMAGE_EMBED_MODEL` | Pixels from uploaded images, rendered PDF pages and embedded figures, plus text questions for comparison with those images. It also encodes text passages when `AGENT_EMBED_MODEL` is unset. | NVIDIA or OpenRouter multimodal embedding models |
 | `AGENT_VISION_MODEL` | Images and their nearby source text for OCR, chart labels and values, diagram descriptions and captions. | Image-capable OpenAI, OpenRouter, Groq, NVIDIA or Ollama models |
-| `AGENT_RERANK_MODEL` | The question and candidate text from file passages, visual transcriptions, widget descriptions, earlier chat entries or web searches. | NVIDIA reranking endpoint |
+| `AGENT_RERANK_MODEL` | The question and candidate text from file passages, visual transcriptions, widget descriptions, earlier chat entries or web searches. | NVIDIA or OpenRouter reranking models |
 
 For example, the following configuration uses NVIDIA for all four roles. Supply `NVIDIA_API_KEY` through the deployment's secret configuration.
 
@@ -28,6 +28,17 @@ AGENT_IMAGE_EMBED_MODEL=nvidia:nvidia/nemotron-3.5-embed-1b
 AGENT_VISION_MODEL=nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b
 AGENT_RERANK_MODEL=nvidia:nvidia/nemotron-3.5-rerank-8b
 ```
+
+OpenRouter serves the same NVIDIA models, so a deployment that has only `OPENROUTER_API_KEY` can use them through OpenRouter:
+
+```dotenv
+AGENT_EMBED_MODEL=openrouter:nvidia/nemotron-3.5-embed-1b:free
+AGENT_IMAGE_EMBED_MODEL=openrouter:nvidia/nemotron-3.5-embed-1b:free
+AGENT_VISION_MODEL=openrouter:nvidia/nemotron-3.5-super-vl
+AGENT_RERANK_MODEL=openrouter:nvidia/nemotron-3.5-rerank-8b:free
+```
+
+OpenRouter offers the embedding and reranking models only as free variants, whose ids end in `:free`. The agent tells OpenRouter which texts are passages and which are questions, as it tells NVIDIA. OpenRouter screens every image for content safety before it embeds it, and an image search fails while that screening is unavailable.
 
 ## What a search returns
 

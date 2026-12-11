@@ -11,18 +11,60 @@ interface RerankResult {
   warning?: string;
 }
 
-const responseSchema = z.object({
+const nvidiaResponseSchema = z.object({
   rankings: z.array(z.object({ index: z.number().int().nonnegative(), logit: z.number().finite() })),
 });
+
+const openrouterResponseSchema = z.object({
+  results: z.array(z.object({ index: z.number().int().nonnegative(), relevance_score: z.number().finite() })),
+});
+
+export const RERANK_PROVIDER_NAMES = ["nvidia", "openrouter"];
 
 export function rerankCandidateCount(topK: number): number {
   return rerankModelId() ? Math.min(512, topK * 4) : topK;
 }
 
 const nvidiaReranker = /^nvidia:([a-zA-Z0-9][a-zA-Z0-9_-]*\/[a-zA-Z0-9][a-zA-Z0-9_.-]*)$/;
+const openrouterReranker = /^openrouter:([a-zA-Z0-9][a-zA-Z0-9_.-]*\/[a-zA-Z0-9][a-zA-Z0-9_.:-]*)$/;
+
+interface Reranker {
+  provider: "nvidia" | "openrouter";
+  model: string;
+  apiKey: string;
+}
+
+function reranker(): Reranker | null {
+  const configured = rerankModelId();
+  const nvidia = nvidiaReranker.exec(configured);
+  if (nvidia && process.env.NVIDIA_API_KEY) return { provider: "nvidia", model: nvidia[1], apiKey: process.env.NVIDIA_API_KEY };
+  const openrouter = openrouterReranker.exec(configured);
+  if (openrouter && process.env.OPENROUTER_API_KEY) return { provider: "openrouter", model: openrouter[1], apiKey: process.env.OPENROUTER_API_KEY };
+  return null;
+}
 
 export function hasReranker(): boolean {
-  return !!process.env.NVIDIA_API_KEY && nvidiaReranker.test(rerankModelId());
+  return reranker() !== null;
+}
+
+function rerankRequest(target: Reranker, query: string, passages: string[]): { url: string; body: unknown } {
+  if (target.provider === "openrouter") {
+    return {
+      url: "https://openrouter.ai/api/v1/rerank",
+      body: { model: target.model, query, documents: passages, top_n: passages.length },
+    };
+  }
+  return {
+    url: `https://ai.api.nvidia.com/v1/retrieval/${target.model}/reranking`,
+    body: { model: target.model, query: { text: query }, passages: passages.map(text => ({ text })) },
+  };
+}
+
+function rerankScores(target: Reranker, json: unknown): { index: number; logit: number }[] {
+  if (target.provider === "openrouter") {
+    return openrouterResponseSchema.parse(json).results.map(({ index, relevance_score }) => ({ index, logit: relevance_score }));
+  }
+  return nvidiaResponseSchema.parse(json).rankings;
 }
 
 async function rerankBatch(query: string, passages: string[], signal?: AbortSignal): Promise<RerankResult> {
@@ -30,17 +72,17 @@ async function rerankBatch(query: string, passages: string[], signal?: AbortSign
   const fallback = passages.map((_, index) => ({ index }));
   const configured = rerankModelId();
   if (!configured || !passages.length) return { rankings: fallback };
-  const match = nvidiaReranker.exec(configured);
-  if (!match || !process.env.NVIDIA_API_KEY) {
-    return { rankings: fallback, warning: "Reranking needs an NVIDIA reranking model and NVIDIA_API_KEY. Results use the original retrieval order." };
+  const target = reranker();
+  if (!target) {
+    return { rankings: fallback, warning: "Reranking needs a reranking model written nvidia:<model> or openrouter:<model> and the API key of its provider. Results use the original retrieval order." };
   }
-  const model = match[1];
   try {
     const deadline = AbortSignal.timeout(90_000);
-    const response = await fetch(`https://ai.api.nvidia.com/v1/retrieval/${model}/reranking`, {
+    const request = rerankRequest(target, query, passages);
+    const response = await fetch(request.url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, query: { text: query }, passages: passages.map(text => ({ text })) }),
+      headers: { Authorization: `Bearer ${target.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(request.body),
       redirect: "error",
       signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
     });
@@ -48,7 +90,7 @@ async function rerankBatch(query: string, passages: string[], signal?: AbortSign
       await response.body?.cancel();
       return { rankings: fallback, warning: `The reranker returned HTTP ${response.status}. Results use the original retrieval order.` };
     }
-    const { rankings } = responseSchema.parse(await response.json());
+    const rankings = rerankScores(target, await response.json());
     const unique = new Set(rankings.map(item => item.index));
     if (rankings.length !== passages.length || unique.size !== passages.length || rankings.some(item => item.index >= passages.length)) {
       return { rankings: fallback, warning: "The reranker returned an incomplete ranking. Results use the original retrieval order." };

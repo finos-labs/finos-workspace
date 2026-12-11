@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { expect } from "expect";
-import { embedImageQuery } from "../../../../../../mcp-server/src/tools/backend/documents/image-embeddings.ts";
+import { embedImageQuery, embedPageImage, imageEmbeddingProblem } from "../../../../../../mcp-server/src/tools/backend/documents/image-embeddings.ts";
 import { readAndChunkIsolated, documentExtractionProfile, documentVisionProfile } from "../../../../../../mcp-server/src/tools/backend/documents/ingest.ts";
 import { documentCheckpoint } from "../../../../../../mcp-server/src/tools/backend/documents/document-index.ts";
 import { makePdf } from "../../../../../helpers/make-pdf.ts";
 
-const keys = ["NVIDIA_API_KEY", "AGENT_VISION_MODEL", "AGENT_IMAGE_EMBED_MODEL"] as const;
+const keys = ["NVIDIA_API_KEY", "OPENROUTER_API_KEY", "AGENT_VISION_MODEL", "AGENT_IMAGE_EMBED_MODEL"] as const;
 const originalEnv = new Map(keys.map(key => [key, process.env[key]]));
 const originalFetch = globalThis.fetch;
 const model = "nvidia/nemotron-3.5-embed-1b";
@@ -117,5 +117,44 @@ describe("direct PDF image vectors", () => {
       globalThis.fetch = async () => Response.json({ data: [{ embedding: values }] });
       await expect(embedImageQuery("chart")).rejects.toThrow("invalid vector");
     }
+  });
+});
+
+describe("image vectors from OpenRouter", () => {
+  it("send a page as an image_url part and a question as text, to OpenRouter's embeddings endpoint", async () => {
+    process.env.AGENT_IMAGE_EMBED_MODEL = "openrouter:google/gemini-embedding-2-preview";
+    process.env.OPENROUTER_API_KEY = "or-key";
+    const sent: { url: string; auth: string | null; body: unknown }[] = [];
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      sent.push({ url: String(input), auth: new Headers(init?.headers).get("authorization"), body: JSON.parse(String(init?.body)) });
+      return Response.json({ object: "list", data: [{ object: "embedding", index: 0, embedding: [0.1, 0.2] }] });
+    }) as typeof fetch;
+    expect(await embedPageImage({ page: 1, mediaType: "image/jpeg", imageBase64: "AAAA" } as Parameters<typeof embedPageImage>[0])).toEqual([0.1, 0.2]);
+    expect(await embedImageQuery("revenue chart")).toEqual([0.1, 0.2]);
+    expect(sent).toEqual([
+      {
+        url: "https://openrouter.ai/api/v1/embeddings",
+        auth: "Bearer or-key",
+        body: {
+          model: "google/gemini-embedding-2-preview",
+          input: [{ content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64,AAAA" } }] }],
+          input_type: "document",
+          encoding_format: "float",
+        },
+      },
+      {
+        url: "https://openrouter.ai/api/v1/embeddings",
+        auth: "Bearer or-key",
+        body: { model: "google/gemini-embedding-2-preview", input: ["revenue chart"], input_type: "query", encoding_format: "float" },
+      },
+    ]);
+  });
+
+  it("name the providers that embed images, and the key a provider needs", () => {
+    process.env.AGENT_IMAGE_EMBED_MODEL = "openai:text-embedding-3-large";
+    expect(imageEmbeddingProblem()).toContain("(nvidia, openrouter)");
+    process.env.AGENT_IMAGE_EMBED_MODEL = "openrouter:google/gemini-embedding-2-preview";
+    delete process.env.OPENROUTER_API_KEY;
+    expect(imageEmbeddingProblem()).toBe("The configured image embedding model requires OPENROUTER_API_KEY.");
   });
 });

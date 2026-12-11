@@ -1,10 +1,11 @@
 import {
   streamText,
   asSchema,
-  hasToolCall,
   stepCountIs,
+  type FinishReason,
   type LanguageModel,
   type ModelMessage,
+  type StopCondition,
   type ToolSet,
 } from "ai";
 import type {
@@ -55,6 +56,7 @@ import { attachmentMetadata, fileWidgetExtension, documentSearchHistory, restore
 import { WORKSPACE_BRIDGE_COMMANDS } from "../protocol/bridge-commands.ts";
 import { buildTurnMessages } from "./messages.ts";
 import { budgetModelData } from "./model-data.ts";
+import { answerCall, callsIn, insertResult, keepTurnTranscript, notRun, openCalls, turnTranscript } from "./turn-transcript.ts";
 import { injectFromReboot, injectSkill, injectWidgetData, mcpResultStatus, type RoundTripContext } from "./round-trip.ts";
 import { effectiveWidgetInputArgs, getCachedRows, getKeptWidgetData, widgetCacheKey } from "./row-cache.ts";
 import {
@@ -102,6 +104,8 @@ import { redactString } from "../lib/redact.ts";
 import { liveDebugLevel } from "../lib/debug-traces.ts";
 import { getLogger } from "../lib/logger.ts";
 import { providerOptionsFor } from "../lib/providers.ts";
+import { mergeProviderOptions, type ModelCallSettings } from "../lib/model-settings.ts";
+import { UNNAMED_TOOL_CALL } from "../lib/inline-tool-calls.ts";
 import {
   getTracer,
   parseTraceparent,
@@ -312,6 +316,7 @@ interface AgentRunOptions {
   request: QueryRequest;
   rawModelId: string;
   model: LanguageModel;
+  callSettings?: ModelCallSettings;
   allWidgets: Widget[];
   tieredWidgets?: TieredWidget[];
   workspaceState: WorkspaceState | null;
@@ -408,11 +413,77 @@ function toolErrorText(error: unknown): string {
   }
 }
 
-export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SSEEvent> {
+export type TurnEnd = "answered" | "failed";
+
+const MAX_RECOVERIES = 1;
+
+function calledValidly(names: (name: string) => boolean): StopCondition<ToolSet> {
+  return ({ steps }) => steps.at(-1)?.toolCalls.some((call) => names(call.toolName) && !call.invalid) ?? false;
+}
+
+function endedUnexpectedly(finishReason: FinishReason, rawFinishReason: string | undefined): boolean {
+  return finishReason === "error" || (finishReason === "other" && rawFinishReason === undefined);
+}
+
+function codeList(names: Iterable<string>): string {
+  return [...names].map((name) => `\`${name}\``).join(", ");
+}
+
+function stopReason(finishReason: FinishReason, rawFinishReason: string | undefined): string {
+  if (finishReason === "content-filter") return " The provider's content filter stopped the response.";
+  if (finishReason === "length") return " It reached its output limit before it wrote the answer.";
+  if (endedUnexpectedly(finishReason, rawFinishReason)) return " The response ended unexpectedly.";
+  return "";
+}
+
+function noAnswerMessage(
+  finishReason: FinishReason,
+  rawFinishReason: string | undefined,
+  executed: ReadonlySet<string>,
+  rejected: ReadonlySet<string>,
+): string {
+  const why = stopReason(finishReason, rawFinishReason);
+  if (executed.size > 0) return `I ran ${codeList(executed)}, but the model stopped before composing a final answer.${why}`;
+  if (rejected.size > 0) {
+    const named = new Set([...rejected].filter((name) => name !== UNNAMED_TOOL_CALL));
+    const calls = named.size > 0 ? `Its call to ${codeList(named)} was rejected` : "A tool call it wrote could not be read";
+    return `${calls}, and the model stopped before composing a final answer.${why}`;
+  }
+  return `The model stopped before composing a final answer.${why} Try asking again.`;
+}
+
+function cutShortNote(finishReason: FinishReason, rawFinishReason: string | undefined): string | null {
+  if (finishReason === "length") return "The answer was cut off at the model's output limit.";
+  if (finishReason === "content-filter") return "The provider's content filter stopped the answer here.";
+  if (endedUnexpectedly(finishReason, rawFinishReason)) return "The response ended before the model finished the answer.";
+  return null;
+}
+
+function recoveryNote(finishReason: FinishReason, cutOffCalls: readonly string[]): string {
+  return [
+    "You stopped without writing an answer for the user.",
+    cutOffCalls.length > 0
+      ? `Your call to ${codeList(new Set(cutOffCalls))} was cut off before its arguments were complete. Make it again with complete arguments if you still need it.`
+      : null,
+    finishReason === "length" ? "You reached your output limit while thinking. Think less and write the answer." : null,
+    "Write the answer now from what you already have. Call a tool only if you still need data for the answer.",
+  ].filter(Boolean).join(" ");
+}
+
+function workDone(messages: readonly ModelMessage[]): ModelMessage[] {
+  return messages.filter((message) => {
+    if (message.role !== "assistant") return true;
+    if (typeof message.content === "string") return message.content.trim().length > 0;
+    return message.content.some((part) => part.type !== "reasoning");
+  });
+}
+
+export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SSEEvent, TurnEnd | undefined> {
   const {
     request,
     rawModelId,
     model,
+    callSettings,
     allWidgets,
     workspaceState,
     promptSuggestionsEnabled = false,
@@ -536,7 +607,14 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       webSearch,
       linkedTool,
     };
-    const { messages, firstResultIndex } = buildTurnMessages(request, { ...promptOptions, loadedSkillSlugs });
+    const keptExchange = isRebootToolTurn && rebootExtra.transcript_id
+      ? await turnTranscript(conversationId, rebootExtra.transcript_id, rawModelId)
+      : null;
+    const { messages, firstResultIndex, turnEnd } = buildTurnMessages(request, {
+      ...promptOptions,
+      loadedSkillSlugs,
+      turnResultsKept: keptExchange !== null,
+    });
 
     for (const doc of pendingDocuments.values()) {
       if (!isImageFormat(doc.format) || formats?.has(doc.format)) continue;
@@ -596,6 +674,38 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     const loadedTablesInventory = buildLoadedTablesInventory(pendingTables, allWidgets);
     if (loadedTablesInventory) messages.push({ role: "user", content: loadedTablesInventory });
 
+    const exchangeStart = messages.length;
+    if (keptExchange) {
+      messages.push(...keptExchange);
+      logger.info("Restored the model exchange of the turn", { conversationId, messages: keptExchange.length });
+    } else if (rebootExtra.transcript_id) {
+      logger.info("The model exchange of the turn is not kept; the model gets the results as notes", { conversationId });
+    }
+
+    function turnExchange(): ModelMessage[] {
+      return [...messages.slice(firstResultIndex, turnEnd), ...messages.slice(exchangeStart)];
+    }
+
+    function settleCall(mark: number, callId: string | undefined): void {
+      if (!callId) return;
+      const call = openCalls(messages.slice(exchangeStart, mark)).find((open) => open.toolCallId === callId);
+      if (!call) return;
+      const { result, media } = answerCall(call, messages.splice(mark));
+      insertResult(messages, exchangeStart, result);
+      if (media) messages.push(media);
+    }
+
+    function settleCallWith(callId: string | undefined, reason: string): void {
+      const mark = messages.length;
+      messages.push({ role: "user", content: reason });
+      settleCall(mark, callId);
+    }
+
+    function closeOpenCalls(): void {
+      const open = openCalls(messages.slice(exchangeStart));
+      if (open.length > 0) insertResult(messages, exchangeStart, notRun(open));
+    }
+
     const ctx: RoundTripContext = {
       tables, messages, allWidgets,
       citedWidgets, mcpCitations, artifactQueue, intermediateCitations,
@@ -617,7 +727,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       }
     }
 
-    async function buildContinuationExtraState(): Promise<Record<string, unknown>> {
+    async function buildContinuationExtraState(callId?: string): Promise<Record<string, unknown>> {
       const documentHits = mcpCitations.filter((c) => c.type === "document");
       const cits = await buildAllCitations(
         citedWidgets,
@@ -635,15 +745,24 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       if (turnTraceparent) extraState.traceparent = turnTraceparent;
       if (turnTimezone) extraState.timezone = turnTimezone;
       extraState.turn_usage = turnUsageSoFar();
+      if (callId) {
+        extraState.tool_call_id = callId;
+        const exchange = turnExchange();
+        if (callsIn(exchange).has(callId)) {
+          const transcriptId = await keepTurnTranscript(conversationId, rawModelId, exchange);
+          if (transcriptId) extraState.transcript_id = transcriptId;
+        }
+      }
       return extraState;
     }
 
     async function* emitNextWidgetFetch(
       fetches: ResolvedWidgetFetch[],
+      callId: string | undefined,
     ): AsyncGenerator<SSEEvent, boolean, unknown> {
       if (fetches.length === 0) return false;
 
-      const extraState = await buildContinuationExtraState();
+      const extraState = await buildContinuationExtraState(callId);
       for (const status of formatWidgetDataRequestStatuses(fetches.map((fetch) => fetch.widget))) {
         yield reasoningStep(status.message, status.eventType ?? "INFO", status.details, status.artifacts);
       }
@@ -682,7 +801,6 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       : null;
 
     const directResults: ToolMessage[] = [];
-    const directModelMessages: ModelMessage[] = [];
     let directChain: Promise<unknown> = Promise.resolve();
     let webSearchFailedHere = false;
 
@@ -773,7 +891,6 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       if (isWebSearchName(entry.toolName) && summary.errorCount > 0) webSearchFailedHere = true;
       const status = mcpResultStatus(summary, artifactQueue, artifactStartIdx);
       if (status) artifactQueue.push(status);
-      directModelMessages.push(...scratch);
       const text = scratch[0]?.content;
       return typeof text === "string" ? text : `${entry.toolName} returned nothing.`;
     }
@@ -819,7 +936,10 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     let suppressWidgetDataToolForCachedRetry = false;
     let processedLocalCall = false;
 
-    async function* dispatchWidgetFetch(input: Record<string, unknown>): AsyncGenerator<SSEEvent, "finished" | "resolved" | "skipped"> {
+    async function* dispatchWidgetFetch(
+      input: Record<string, unknown>,
+      callId: string | undefined,
+    ): AsyncGenerator<SSEEvent, "finished" | "resolved" | "skipped"> {
       const parsed = widgetDataSchema.safeParse(input);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
@@ -833,6 +953,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           yield messageChunk(errMsg);
           return "finished";
         }
+        settleCallWith(callId, errMsg);
         return "skipped";
       }
       const { widgets: widgetRequests } = parsed.data;
@@ -880,7 +1001,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
 
       if (uncachedFetches.length > 0) {
         for (const ev of sink.flushTail()) yield ev;
-        yield* emitNextWidgetFetch(uncachedFetches);
+        yield* emitNextWidgetFetch(uncachedFetches, callId);
         return "finished";
       }
 
@@ -889,6 +1010,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
         for (const ev of sink.flushTail()) yield ev;
         if (pendingCalls.length) {
           yield reasoningStep("No matching widgets found for request", "WARNING");
+          settleCallWith(callId, "No connected widget matches the requested widget_uuid.");
           return "skipped";
         }
         if (!sink.textEmitted) yield messageChunk("I couldn't find the requested widgets.");
@@ -915,45 +1037,64 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           const checked = await asSchema(mcpToolsResult.toolSet[entry.sanitizedName].inputSchema).validate?.(call.input_arguments);
           if (!checked?.success || !isRecord(checked.value)) {
             yield reasoningStep(`Invalid arguments for ${entry.toolName}`, "WARNING");
+            settleCallWith(call.tool_call_id, `The arguments for ${entry.toolName} are not valid for its input schema.`);
             continue;
           }
           const params = decorateMcpParams(entry, checked.value);
           yield* emitPendingArtifactsBeforeExit();
-          yield executeAgentTool(entry.serverId, entry.toolName, params, await buildContinuationExtraState());
+          yield executeAgentTool(entry.serverId, entry.toolName, params, await buildContinuationExtraState(call.tool_call_id));
           return true;
         }
         if (!workspaceSurface && SSE_BRIDGE_COMMANDS.has(call.tool_name)) {
           const spec = WORKSPACE_BRIDGE_COMMANDS.find((command) => command.name === call.tool_name);
           const parsed = spec?.inputSchema.safeParse(call.input_arguments);
-          if (!parsed?.success) continue;
+          if (!parsed?.success) {
+            settleCallWith(call.tool_call_id, `The arguments for ${call.tool_name} are not valid for its input schema.`);
+            continue;
+          }
           yield* emitPendingArtifactsBeforeExit();
-          yield workspaceCommand(call.tool_name, normalizeBridgeArgs(call.tool_name, parsed.data), await buildContinuationExtraState());
+          yield workspaceCommand(
+            call.tool_name,
+            normalizeBridgeArgs(call.tool_name, parsed.data),
+            await buildContinuationExtraState(call.tool_call_id),
+          );
           return true;
         }
         if (call.tool_name === "get_skill_content") {
           const parsed = getSkillContentSchema.safeParse(call.input_arguments);
-          if (!parsed.success) continue;
+          if (!parsed.success) {
+            settleCallWith(call.tool_call_id, "The arguments for get_skill_content are not valid for its input schema.");
+            continue;
+          }
           const { slug, reason } = parsed.data;
           if (isAgentSkill(request, slug)) {
             loadedSkillSlugs.add(slug);
+            const mark = messages.length;
             yield injectSkill(slug, agentSkillContent(slug), ctx);
+            settleCall(mark, call.tool_call_id);
             processedLocalCall = true;
             continue;
           }
           yield* emitPendingArtifactsBeforeExit();
-          yield getSkillContent(slug, reason, await buildContinuationExtraState());
+          yield getSkillContent(slug, reason, await buildContinuationExtraState(call.tool_call_id));
           return true;
         }
         if (call.tool_name !== "get_widget_data" || !hasWidgets || mcpToolsResult?.widgetDataEntry) continue;
-        const outcome = yield* dispatchWidgetFetch(call.input_arguments);
+        const mark = messages.length;
+        const outcome = yield* dispatchWidgetFetch(call.input_arguments, call.tool_call_id);
         if (outcome === "finished") return true;
-        if (outcome === "resolved") processedLocalCall = true;
+        if (outcome === "resolved") {
+          settleCall(mark, call.tool_call_id);
+          processedLocalCall = true;
+        }
       }
       return false;
     }
 
     if (isRebootToolTurn) {
+      const rebootMark = messages.length;
       const rebootOut = yield* injectFromReboot(lastMessage, ctx);
+      settleCall(rebootMark, rebootExtra.tool_call_id);
       suppressWidgetDataToolForEmptyWidgetRetry = rebootOut.suppressWidgetDataTool === true;
       suppressWidgetDiscoveryToolsForEmptyWidgetRetry = rebootOut.suppressWidgetDiscoveryTools === true;
       if (yield* dispatchPendingCalls()) return;
@@ -970,8 +1111,12 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     const searchTool = makeSearchWidgetsTool(tieredWidgets, linkedTool, conversationId);
     const createAppTool = makeCreateAppTool({ allWidgets, artifactQueue });
 
-    for (let loopIdx = 0; loopIdx < MAX_LOOPS; loopIdx++) {
-      if (directModelMessages.length > 0) messages.push(...directModelMessages.splice(0));
+    const executedToolNames = new Set<string>();
+    const rejectedToolNames = new Set<string>();
+    let recoveries = 0;
+
+    for (let loopIdx = 0; loopIdx < MAX_LOOPS + recoveries; loopIdx++) {
+      closeOpenCalls();
       yield* drainQueueToDeferred();
 
       const workspaceToolSet =
@@ -1091,15 +1236,18 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           };
         },
         stopWhen: [
-          ...(widgetDataToolEnabled ? [hasToolCall("get_widget_data")] : []),
-          hasToolCall("get_skill_content"),
-          ...(workspaceToolSet
-            ? Array.from(SSE_BRIDGE_COMMANDS).map((name) => hasToolCall(name))
-            : []),
+          calledValidly((name) =>
+            (widgetDataToolEnabled && name === "get_widget_data") ||
+            name === "get_skill_content" ||
+            (workspaceToolSet !== null && SSE_BRIDGE_COMMANDS.has(name)),
+          ),
           ...(mcpToolsResult ? [mcpToolsResult.stopCondition] : []),
           stepCountIs(15),
         ],
-        providerOptions: providerOptionsFor(conversationId || undefined),
+        temperature: callSettings?.temperature,
+        topP: callSettings?.topP,
+        maxOutputTokens: callSettings?.maxOutputTokens,
+        providerOptions: mergeProviderOptions(providerOptionsFor(conversationId || undefined), callSettings?.providerOptions ?? {}),
         abortSignal: options.signal
           ? AbortSignal.any([AbortSignal.timeout(LLM_STREAM_TIMEOUT_MS), options.signal])
           : AbortSignal.timeout(LLM_STREAM_TIMEOUT_MS),
@@ -1118,6 +1266,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       let lastReasoningEmitted = "";
       let aborted = false;
       const invalidToolCallIds = new Set<string>();
+      const startedInputs = new Map<string, string>();
       let pendingText = "";
       let stepHasToolCall = false;
       function* showPendingText(): Generator<SSEEvent> {
@@ -1168,13 +1317,18 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
               }
               break;
             }
+            case "tool-input-start":
+              startedInputs.set(part.id, part.toolName);
+              break;
             case "tool-call": {
+              startedInputs.delete(part.toolCallId);
               if (!stepHasToolCall) {
                 stepHasToolCall = true;
                 yield* showPendingText();
               }
               if (part.invalid) {
                 invalidToolCallIds.add(part.toolCallId);
+                rejectedToolNames.add(part.toolName);
                 const errorText = toolErrorText(part.error);
                 logger.warn("Tool input rejected by schema", {
                   loopIdx,
@@ -1216,6 +1370,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
               break;
             }
             case "tool-result": {
+              if (part.toolName !== "_llm_think") executedToolNames.add(part.toolName);
               const queuedArtifactEvents: SSEEvent[] = [];
               while (artifactIdx < artifactQueue.length) {
                 const queued = artifactQueue[artifactIdx++];
@@ -1290,7 +1445,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
               logger.error("streamText error part", { loopIdx, error: errorText });
               yield reasoningStep(`Model error: ${errorText}`, "ERROR");
               yield* emitVisibleModelFailure(errorText);
-              return;
+              return "failed";
             }
             case "abort":
               aborted = true;
@@ -1322,7 +1477,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           err instanceof Error ? err.message : String(err),
           isAbort,
         );
-        return;
+        return "failed";
       }
       if (aborted) {
         logger.warn("streamText aborted (timeout)", { loopIdx, timeoutMs: LLM_STREAM_TIMEOUT_MS });
@@ -1334,7 +1489,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           `Model timed out after ${Math.round(LLM_STREAM_TIMEOUT_MS / 1000)}s.`,
           true,
         );
-        return;
+        return "failed";
       }
 
       const steps = await result.steps;
@@ -1370,10 +1525,11 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
 
       logger.info("Loop complete", { loopIdx, steps: steps.length, ...loopUsage });
 
+      messages.push(...workDone((await result.response).messages));
       const lastStep = steps.at(-1);
-      const completedToolNames = Array.from(
-        new Set(steps.flatMap((step) => step.toolCalls.map((tc) => tc.toolName))),
-      );
+      const finishReason: FinishReason = lastStep?.finishReason ?? "other";
+      const rawFinishReason = lastStep?.rawFinishReason;
+      const cutOffCalls = [...startedInputs.values()];
 
       const turnUsage = turnUsageSoFar();
       logger.info("Token usage", {
@@ -1414,6 +1570,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
           tool_name: entry?.toolName ?? call.toolName,
           ...(entry && { server_id: entry.serverId }),
           input_arguments: input,
+          tool_call_id: call.toolCallId,
         });
       }
       if (pendingCalls.length) {
@@ -1427,26 +1584,50 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       const { cleanTail, suggestions } = sink.takeSuggestions();
       if (cleanTail) yield streamingMessageChunk(cleanTail);
       const shownAnswer = sink.text + cleanTail;
-      const terminalToolStop =
-        !sink.textEmitted &&
-        cleanTail.length === 0 &&
-        !answerArtifactEmitted &&
-        !createArtifactReasoningEmitted &&
-        completedToolNames.length > 0;
-      if (terminalToolStop) {
-        const toolNames = completedToolNames;
-        logger.warn("Model stopped after tool calls without final text or round-trip", {
+      const answered = sink.textEmitted || cleanTail.length > 0;
+      const delivered = answered || answerArtifactEmitted || createArtifactReasoningEmitted;
+      if (!delivered && recoveries < MAX_RECOVERIES && finishReason !== "content-filter") {
+        recoveries++;
+        logger.warn("Model stopped without an answer; asking it once more", {
           loopIdx,
-          toolNames,
+          finishReason,
+          rawFinishReason,
+          cutOffCalls,
         });
-        yield messageChunk(
-          `I ran ${toolNames.map((name) => `\`${name}\``).join(", ")}, but the model stopped before composing a final answer.`,
-        );
+        yield reasoningStep("The model stopped without writing an answer. Asking it to finish.", "INFO");
+        closeOpenCalls();
+        messages.push({ role: "user", content: recoveryNote(finishReason, cutOffCalls) });
+        continue;
+      }
+      const terminalToolStop = !delivered;
+      if (terminalToolStop) {
+        logger.warn("Model stopped without an answer", {
+          loopIdx,
+          finishReason,
+          rawFinishReason,
+          executed: [...executedToolNames],
+          rejected: [...rejectedToolNames],
+          cutOffCalls,
+        });
+        yield messageChunk(noAnswerMessage(finishReason, rawFinishReason, executedToolNames, rejectedToolNames));
         yield reasoningStep(
-          "Model stopped after tool output without a follow-up action.",
+          executedToolNames.size > 0
+            ? "Model stopped after tool output without a follow-up action."
+            : "Model stopped without writing an answer.",
           "WARNING",
-          { tool_calls: toolNames },
+          {
+            finish_reason: finishReason,
+            ...(executedToolNames.size > 0 && { tool_calls: [...executedToolNames] }),
+            ...(rejectedToolNames.size > 0 && { rejected_tool_calls: [...rejectedToolNames] }),
+          },
         );
+      } else if (answered) {
+        const note = cutShortNote(finishReason, rawFinishReason);
+        if (note) {
+          logger.warn("The answer was cut short", { loopIdx, finishReason, rawFinishReason });
+          yield messageChunk(`\n\n_${note}_`);
+          yield reasoningStep(note, "WARNING", { finish_reason: finishReason });
+        }
       }
       const all = await buildAllCitations(citedWidgets, mcpCitations, intermediateCitations, allWidgets, shownAnswer);
       const shouldEmitCitations = all.length > 0 && !terminalToolStop;
@@ -1469,7 +1650,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
       if (promptSuggestionsEnabled && finalSuggestions.length > 0) {
         yield promptSuggestions(finalSuggestions);
       }
-      return;
+      return terminalToolStop ? "failed" : "answered";
     }
 
     logger.warn("Agent loop exhausted without producing a final answer", {
@@ -1484,6 +1665,7 @@ export async function* runAgentLoop(options: AgentRunOptions): AsyncGenerator<SS
     yield messageChunk(
       "I loaded the available data, but the model kept requesting widget data instead of composing an answer.",
     );
+    return "failed";
 
   } catch (err) {
     turnSpan.recordException(err instanceof Error ? err : new Error(String(err)));

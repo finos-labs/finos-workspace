@@ -1,12 +1,18 @@
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import { expect } from "expect";
 
-import { makeMockLlm, llmEmitsText } from "../../helpers/mock-llm.ts";
+import { makeMockLlm, makeSpyMockLlm, llmEmitsText } from "../../helpers/mock-llm.ts";
 
+const answering = () => makeMockLlm(llmEmitsText("ok from mock"));
+let nextModel = answering;
+const resolveCalls: unknown[][] = [];
 const realProviders = await import("../../../src/lib/providers.ts");
 mock.module("../../../src/lib/providers.ts", { exports: {
   ...realProviders,
-  resolveModel: () => makeMockLlm(llmEmitsText("ok from mock")),
+  resolveModel: (...args: unknown[]) => {
+    resolveCalls.push(args);
+    return nextModel();
+  },
 } });
 
 const { Hono } = await import("hono");
@@ -14,6 +20,7 @@ const { queryRouter } = await import("../../../src/routes/query.ts");
 const { readSse } = await import("../../helpers/sse-reader.ts");
 const { clearAllModuleState } = await import("../../helpers/clear-state.ts");
 const { bodyBudget } = await import("../../../src/lib/body-budget.ts");
+const { renderMetrics } = await import("../../../src/lib/metrics.ts");
 
 function app() {
   const a = new Hono();
@@ -23,6 +30,8 @@ function app() {
 
 const savedDefaultModel = process.env.DEFAULT_MODEL;
 beforeEach(() => {
+  nextModel = answering;
+  resolveCalls.length = 0;
   clearAllModuleState();
   process.env.DEFAULT_MODEL = "test-provider:test-model";
 });
@@ -92,6 +101,34 @@ describe("POST /v1/query — happy path", () => {
       }),
     });
     expect(res.status).toBe(200);
+  });
+});
+
+describe("POST /v1/query — how the query ended", () => {
+  const count = (outcome: string): number =>
+    Number(renderMetrics().match(new RegExp(`agent_queries_total\\{outcome="${outcome}"\\} (\\d+)`))?.[1] ?? 0);
+
+  async function query(chat: string): Promise<void> {
+    const res = await app().request("/v1/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Trace-Id": chat },
+      body: JSON.stringify({ messages: [{ role: "human", content: "hello" }] }),
+    });
+    await readSse(res);
+  }
+
+  it("is completed when the model answered", async () => {
+    const before = count("completed");
+    await query("outcome-completed");
+    expect(count("completed")).toBe(before + 1);
+  });
+
+  it("is failed, not completed, when the user was told the model stopped without an answer", async () => {
+    nextModel = () => makeMockLlm({ finishReason: "stop" });
+    const [completed, failed] = [count("completed"), count("failed")];
+    await query("outcome-failed");
+    expect(count("failed")).toBe(failed + 1);
+    expect(count("completed")).toBe(completed);
   });
 });
 
@@ -175,5 +212,71 @@ describe("POST /v1/query — memory held by requests", () => {
     expect(bodyBudget.held).toBeGreaterThanOrEqual(64 * 1024 * 1024 * 3);
     await readSse(res);
     expect(bodyBudget.held).toBe(0);
+  });
+});
+
+describe("POST /v1/query — model settings", () => {
+  const NEMOTRON = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b";
+  const ask = (traceId: string, model_settings: Record<string, number | string>) =>
+    app().request("/v1/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Trace-Id": traceId },
+      body: JSON.stringify({ messages: [{ role: "human", content: "hello" }], model_settings }),
+    });
+
+  it("gives the model the values the user set, in its provider's terms", async () => {
+    process.env.DEFAULT_MODEL = NEMOTRON;
+    const spy = makeSpyMockLlm(llmEmitsText("ok from mock"));
+    nextModel = () => spy.model;
+    const blocks = await readSse(await ask("settings-ok", { temperature: 0.2, max_output_tokens: 4096, reasoning_effort: "low", thinking: "off" }));
+    expect(blocks.find((b) => b.event === "copilotMessageChunk")?.data).toMatchObject({ delta: "ok from mock" });
+    expect(resolveCalls[0]?.[2]).toEqual({ chat_template_kwargs: { enable_thinking: false } });
+    expect(spy.calls[0]?.settings).toMatchObject({
+      temperature: 0.2,
+      maxOutputTokens: 4096,
+      providerOptions: { openai: { reasoningEffort: "low", store: false } },
+    });
+  });
+
+  it("leaves the model's own defaults alone when the user set nothing", async () => {
+    process.env.DEFAULT_MODEL = NEMOTRON;
+    const spy = makeSpyMockLlm(llmEmitsText("ok from mock"));
+    nextModel = () => spy.model;
+    await readSse(await ask("settings-none", {}));
+    expect(resolveCalls[0]?.[2]).toBeUndefined();
+    expect(spy.calls[0]?.settings).toMatchObject({ temperature: undefined, topP: undefined, maxOutputTokens: undefined });
+  });
+
+  it("refuses a value outside the model's bounds in the chat, without calling the model", async () => {
+    process.env.DEFAULT_MODEL = NEMOTRON;
+    const blocks = await readSse(await ask("settings-bad", { temperature: 5 }));
+    const chunk = blocks.find((b) => b.event === "copilotMessageChunk");
+    expect((chunk!.data as { delta: string }).delta).toContain(`Temperature must be at most 2 for the model ${NEMOTRON}.`);
+    expect(resolveCalls).toEqual([]);
+  });
+
+  it("checks an Ollama model's values against what Ollama says the model takes, and sends them as Ollama options", async () => {
+    const { QWEN3_SHOW, startFakeOllama } = await import("../../helpers/fake-ollama.ts");
+    const ollama = await startFakeOllama({ "qwen3:0.6b": QWEN3_SHOW });
+    const savedOllama = process.env.OLLAMA_BASE_URL;
+    process.env.OLLAMA_BASE_URL = ollama.baseUrl;
+    process.env.DEFAULT_MODEL = "ollama:qwen3:0.6b";
+    try {
+      const spy = makeSpyMockLlm(llmEmitsText("ok from mock"));
+      nextModel = () => spy.model;
+      await readSse(await ask("settings-ollama", { temperature: 0.2, num_ctx: 8192, top_k: 20, thinking: "off" }));
+      expect(resolveCalls[0]?.[2]).toEqual({ options: { num_ctx: 8192, top_k: 20 }, think: false });
+      expect(spy.calls[0]?.settings).toMatchObject({ temperature: 0.2 });
+
+      resolveCalls.length = 0;
+      const blocks = await readSse(await ask("settings-ollama-too-long", { num_ctx: 65536 }));
+      const chunk = blocks.find((b) => b.event === "copilotMessageChunk");
+      expect((chunk!.data as { delta: string }).delta).toContain("Context length must be at most 40960 for the model ollama:qwen3:0.6b.");
+      expect(resolveCalls).toEqual([]);
+    } finally {
+      await ollama.close();
+      if (savedOllama === undefined) delete process.env.OLLAMA_BASE_URL;
+      else process.env.OLLAMA_BASE_URL = savedOllama;
+    }
   });
 });

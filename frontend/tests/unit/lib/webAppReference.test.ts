@@ -22,6 +22,7 @@ import {
   UPLOAD_BATCH_BYTES,
 } from "~/lib/constants";
 import { RENEW_WHEN_LEFT_MS } from "~/lib/state/agentToken";
+import { MCP_TOOLS_WAIT_MS } from "~/lib/state/mcpTools";
 import { templateSpecificationSchema } from "~/lib/types/app";
 import {
   FORBIDDEN_HEADER_NAMES,
@@ -53,6 +54,7 @@ const values = (): Record<string, number | string | string[]> => ({
   maxAppPrompts: MAX_APP_PROMPTS,
   maxDictationMilliseconds: MAX_RECORDING_MS,
   mcpAuthTimeoutMs: MCP_AUTH_TIMEOUT_MS,
+  mcpToolsWaitMs: MCP_TOOLS_WAIT_MS,
   minSkillSlugLength: MIN_SKILL_SLUG_LENGTH,
   maxSkillSlugLength: MAX_SKILL_SLUG_LENGTH,
   maxSkillDescriptionLength: MAX_SKILL_DESCRIPTION_LENGTH,
