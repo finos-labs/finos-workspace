@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import type { WidgetId } from "~/components/Widgets";
+import { refreshPluginSkills } from "~/hooks/usePlugins";
 import { ALL_AI_FEATURES, getAiApiUrl, MAX_COPILOT_LINKS } from "~/lib/constants";
 import {
   type ArtifactT,
@@ -228,6 +229,7 @@ export function useAiFetchRequestInit() {
 
       const finalWorkspaceState = { ...(workspaceState || {}) } as WorkspaceStateT;
 
+      await refreshPluginSkills();
       const skillsCatalog = getSkillsCatalog();
       const pluginArtifacts = getPluginArtifactCatalog();
       const { slugs: forcedSkillSlugs } = parseSkillSlashCommands(incomingMessage);
@@ -393,6 +395,7 @@ export function useAiFetchRequestInit() {
 
       const finalWorkspaceState = { ...(workspaceState || {}) } as WorkspaceStateT;
 
+      await refreshPluginSkills();
       const skillsCatalog = getSkillsCatalog();
       const pluginArtifacts = getPluginArtifactCatalog();
       const agentForModel = targetAgent ?? selectedCopilot;
