@@ -17,11 +17,12 @@ const widget = (type?: string) => ({
 });
 
 describe("the widget types this FINOS Workspace renders", () => {
-  it("renders markdown, html, iframe, newsfeed and pdf itself", () => {
+  it("renders markdown, HTML, iframes, MCP Apps, newsfeeds and PDFs itself", () => {
     expect([...WidgetVizTypes].sort()).toEqual([
       "html",
       "iframe",
       "markdown",
+      "mcp_app",
       "newsfeed",
       "pdf",
     ]);

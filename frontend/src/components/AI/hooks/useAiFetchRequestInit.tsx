@@ -15,7 +15,10 @@ import {
   useShallowCopilotStore,
 } from "~/lib/state/copilot";
 import { getCopilotAccess, selectModelId } from "~/lib/state/copilotAccess";
-import { useShallowCopilotDataStore } from "~/lib/state/copilotData";
+import {
+  useCopilotDataStore,
+  useShallowCopilotDataStore,
+} from "~/lib/state/copilotData";
 import {
   type AgentToolConfig,
   useMcpToolsStore,
@@ -268,7 +271,7 @@ export function useAiFetchRequestInit() {
 
       const payload: HumanQueryPayload = {
         model: selectedModelId,
-        widgets: linkRows(
+        widgets: prepareWidgetRows(
           {
             primary: expandedPrimaryWidgets,
             secondary: expandedSecondaryWidgets,
@@ -410,7 +413,7 @@ export function useAiFetchRequestInit() {
       const payload: FunctionCallPayload = {
         model: selectedModelId,
         selected_skills: selectedSkills?.length ? selectedSkills : undefined,
-        widgets: linkRows(
+        widgets: prepareWidgetRows(
           {
             primary: expandedPrimaryWidgets,
             secondary: expandedSecondaryWidgets,
@@ -562,20 +565,42 @@ function mutuallyExclude(
   }, [] as CopilotWidget[][]);
 }
 
-function linkRows(widgets: CopilotWidgets, tools: AgentToolConfig[]): CopilotWidgets {
-  if (!tools.length) return widgets;
+function prepareWidgetRows(
+  widgets: CopilotWidgets,
+  tools: AgentToolConfig[],
+): CopilotWidgets {
   const { servers } = useMcpToolsStore.getState();
   const { getAppWidget } = useGetWidgetsStore.getState();
-  const link = (rows: CopilotWidget[]) =>
-    withMcpLinks(rows, tools, servers, (row) =>
+  const { dashboardWidgetsData } = useCopilotDataStore.getState();
+  const prepare = (rows: CopilotWidget[]) => {
+    const current = rows.map((row) => {
+      if (row.widget_type !== "mcp_app" || !row.uuid) return row;
+      const {
+        view_summary: _summary,
+        data_version: _version,
+        ...metadata
+      } = row.metadata ?? {};
+      const live = dashboardWidgetsData[row.uuid]?.metadata;
+      return {
+        ...row,
+        metadata: {
+          ...metadata,
+          view_summary: live?.view_summary,
+          data_version: live?.data_version,
+        },
+      };
+    });
+    if (!tools.length) return current;
+    return withMcpLinks(current, tools, servers, (row) =>
       row.origin && row.widget_id
         ? getAppWidget(row.widget_id as WidgetId, row.origin)
         : undefined,
     );
+  };
   return {
-    primary: link(widgets.primary),
-    secondary: link(widgets.secondary),
-    extra: link(widgets.extra),
+    primary: prepare(widgets.primary),
+    secondary: prepare(widgets.secondary),
+    extra: prepare(widgets.extra),
   };
 }
 

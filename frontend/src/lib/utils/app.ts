@@ -1224,6 +1224,7 @@ export function getWidgetData(params: { widget: NewWidget | WidgetJsonT }): Widg
     showTitle: widget?.showTitle !== false,
     exportable: widget?.exportable !== false,
     disableRetrievalForCopilot: widget?.disableRetrievalForCopilot,
+    mcp_tool: widget.mcp_tool,
     ...(widget.plugin ? { plugin: widget.plugin } : {}),
   };
 

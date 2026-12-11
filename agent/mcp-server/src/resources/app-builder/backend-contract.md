@@ -35,6 +35,7 @@ The shape FINOS Workspace expects is determined by the widget's `type`:
 |---|---|
 | `markdown` | A markdown string, as text or as JSON with the string at `data.dataKey` |
 | `html` | An HTML document as text |
+| `mcp_app` | An MCP App UI resource and the result of its linked tool |
 | `newsfeed` | A JSON array of articles, or JSON with the array at `data.dataKey` |
 | `pdf` | The PDF (`application/pdf`), or JSON with its `data_format` and a base64 `content` or a `url` |
 | `iframe` | Nothing: the endpoint is the page's URL, which the browser opens |

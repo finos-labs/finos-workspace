@@ -194,7 +194,7 @@ def compose(
         definitions[f"Widget_{viz_type}"] = {
             "type": "object",
             "additionalProperties": False,
-            "required": [*base["required"], "type"],
+            "required": [*rules.get("required", base["required"]), "type"],
             "properties": properties,
             "allOf": _widget_rules(rules, all_locations),
         }

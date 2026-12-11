@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { useParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "~/api/api";
 import { type Source, useBackendConnectorStore } from "~/lib/state/backendConnector";
@@ -144,6 +145,7 @@ import { partial, required } from "../../../mocks";
 describe("useFunctionCall", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useParams).mockReturnValue({ id: "test-dashboard-id" });
     mockAddArtifactToCurrentChat.mockClear();
     mockGetCurrentChat.mockReturnValue({ uuid: "chat-1" });
     mockGetChat.mockImplementation((uuid) =>
@@ -170,6 +172,34 @@ describe("useFunctionCall", () => {
   };
 
   describe("getWidgetData", () => {
+    it("reads a backend-linked MCP App on the dashboard opened after mounting", async () => {
+      const rows = [{ date: "2025-07-17", spread_bp: 6 }];
+      mockCheckWidgetSignature.mockReturnValue(true);
+      mockReadWidget.mockImplementation((dashboardId) => {
+        if (dashboardId === "treasury-dashboard") return { data: rows };
+        throw new Error("The widget is on another dashboard");
+      });
+      const { result, rerender } = renderUseFunctionCall();
+      vi.mocked(useParams).mockReturnValue({ id: "treasury-dashboard" });
+      rerender();
+
+      await expect(
+        result.current.getWidgetData([
+          {
+            origin: "Treasury",
+            id: "treasury_curve",
+            widget_uuid: "treasury-widget",
+            input_args: {},
+          },
+        ]),
+      ).resolves.toEqual([{ items: [{ content: JSON.stringify(rows) }] }]);
+      expect(mockReadWidget).toHaveBeenCalledWith(
+        "treasury-dashboard",
+        "treasury-widget",
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     it("reads a requested chat artifact by UUID from the active chat", async () => {
       mockGetCurrentChat.mockReturnValue({
         uuid: "chat-1",
