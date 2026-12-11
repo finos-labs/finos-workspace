@@ -159,6 +159,7 @@ test("entity-admin-enables-it-and-grants-a-role", async () => {
   });
   await expect(confirm).toContainText("Widget plugins: 1 added, 0 removed");
   await confirm.getByRole("button", { name: "Yes, Continue" }).click();
+  await expect(confirm).toBeHidden();
   await expect(dialog).toBeHidden();
   expect(
     (await json(await api.get(`/admin/role/${roleUuid}/plugin-access`))).grants,
