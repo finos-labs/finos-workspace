@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { getUserSkills } from "~/api/auth.api";
 import { getAvailablePlugins, getWidgetsSchema } from "~/api/plugins.api";
-import { useShallowAuthStore } from "~/lib/state/auth";
+import { useAuthStore, useShallowAuthStore } from "~/lib/state/auth";
 import { useBackendConnectorStore } from "~/lib/state/backendConnector";
 import { useSkillsLibraryStore } from "~/lib/state/skillsLibrary";
 import {
@@ -11,6 +11,7 @@ import {
   setDefaultWidgetsSchema,
 } from "~/lib/utils/validateBackend";
 import { usePluginRegistryStore } from "~/plugins/registry";
+import queryClient from "~/queryClient";
 
 export const pluginKeys = {
   available: (userUuid?: string) => ["widget-plugins", "available", userUuid] as const,
@@ -35,6 +36,25 @@ export const pluginKeys = {
   ) => ["widget-plugins", "version-skill", pluginId, version, slug, digest] as const,
 };
 
+export const PLUGIN_SKILLS_FRESH_MS = 30_000;
+
+export const pluginSkillsQuery = (userUuid?: string) =>
+  queryOptions({
+    queryKey: pluginKeys.skills(userUuid),
+    queryFn: getUserSkills,
+    staleTime: PLUGIN_SKILLS_FRESH_MS,
+    retry: 1,
+  });
+
+export async function refreshPluginSkills() {
+  const userUuid = useAuthStore.getState().user?.uuid;
+  if (!userUuid) return;
+  const skills = await queryClient
+    .fetchQuery(pluginSkillsQuery(userUuid))
+    .catch(() => undefined);
+  if (skills) useSkillsLibraryStore.getState().setPluginSkills(skills);
+}
+
 const REFRESH = {
   staleTime: 30_000,
   refetchInterval: 60_000,
@@ -55,11 +75,10 @@ export function usePluginRegistrySync() {
     ...REFRESH,
   });
   const { data: skills } = useQuery({
-    queryKey: pluginKeys.skills(userUuid),
-    queryFn: getUserSkills,
+    ...pluginSkillsQuery(userUuid),
     enabled: !!userUuid,
-    retry: 1,
-    ...REFRESH,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
   });
   const { data: schema, error: schemaError } = useQuery({
     queryKey: pluginKeys.widgetsSchema(userUuid),
