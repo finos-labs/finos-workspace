@@ -125,6 +125,7 @@ export interface WebBuildVariable {
 export interface WebConfigData {
   groups: WebConfigGroup[];
   buildVariables: WebBuildVariable[];
+  containerVariables: string[];
 }
 
 export interface AgentEnvVariable {

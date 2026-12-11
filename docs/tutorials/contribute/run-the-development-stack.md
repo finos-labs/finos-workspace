@@ -12,7 +12,7 @@ The folder `local` of the repository starts everything that you need to work on 
 - Docker, running, with at least 8 GB of memory for Docker.
 - Ports 3306, 6379, 8000 and 1420 free. The command that checks the machine fails and names the first port that is in use.
 - `make`, which macOS and Linux provide. On Windows, use WSL.
-- `python3`, only the first time and only its standard library, to write the settings.
+- `python3` 3.10 or later, only the first time and only its standard library, to write the settings. The script fails on Python 3.9, which is the `/usr/bin/python3` of macOS.
 
 Nothing else is needed, because the API and Node run in containers. The images of this stack are public ones, so it needs no login to a container registry, unlike the stack at the root of the repository.
 
@@ -25,6 +25,12 @@ ADMIN_EMAIL=<your-email> make up
 ```
 
 The address is needed only while `backend-api/backend/envs/.env` does not exist. The first run creates that file with random secrets, and it writes `backend-api/backend/scripts/cfgs/config.toml` with the organization and the administrator's address. Both files are yours, and neither belongs in git. Later runs need only `make up`.
+
+`config.toml` also names three more administrators, `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`, for AI tools that sign in next to you. The stack runs with `MODE=local`, so the first start gives them the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`. To leave them out, write the settings yourself before the first `make up`, in the folder `backend-api/backend`:
+
+```bash
+python3 -m scripts.create_local_env --admin-email <your-email> --no-extra-admins
+```
 
 The first run builds the backend images and installs the packages of the web app, so it takes several minutes. `make up` waits until the app answers and then prints where to go: the app at `http://localhost:1420` and the API at `http://localhost:8000`.
 
@@ -68,7 +74,7 @@ These commands run in the folder `local`, or from the root as `make -C local <co
 | `make logs` | Follows all the logs, and `make logs s=backend` follows one service. |
 | `make ps` | Shows what runs. |
 | `make restart s=<service>` | Restarts one service. |
-| `make shell s=<service>` | Opens a shell in a service, in `backend` by default. |
+| `make shell s=frontend` | Opens a shell in the service of the web app. The backend images have no shell, so `make shell` without `s=frontend` fails. For a Python prompt in the API's container, run `docker compose exec backend python`. |
 | `make reset` | Deletes the local database and the installed packages, and starts again. |
 | `make doctor` | Checks Docker, Docker Compose and the ports without starting anything. |
 

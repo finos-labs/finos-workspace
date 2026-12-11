@@ -8,57 +8,143 @@ sidebar_label: "1. Run FINOS Workspace"
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
+import { ComposeFile, ComposeVariables } from "@site/src/components/QuickStart";
 
 # Quick Start
 
 In about 15 minutes you run FINOS Workspace on your own computer, write a small data backend, and put its widget on a dashboard. FINOS Workspace is self-hosted, so there is no shared instance to sign in to: you start your own first.
 
+## How FINOS Workspace runs
+
+FINOS Workspace is not one container. It runs from four images of its own:
+
+| Image on Docker Hub | What runs from it |
+|---|---|
+| `finos/workspace-backend` | The API, the background worker, and `init`, which prepares the database before the API starts |
+| `finos/workspace-web` | The web app |
+| `finos/workspace-agent` | The Agent |
+| `finos/workspace-agent-mcp` | The Agent's tools server |
+
+With a MySQL database and a Valkey cache, they make eight containers. These containers share a network and their settings, publish the ports 3000, 8000 and 7777, and start in order: `init` waits for the database, the API and the worker wait for `init`, and the Agent waits for the API. A Compose file describes all of that, which is why you use Docker Compose instead of `docker pull`. `docker pull` only downloads an image, and you would have to start and connect every container yourself. `docker compose up` gets every image and starts the containers wired together.
+
+You can run FINOS Workspace in two ways. Each step below has a tab for each, and the tab you choose holds for the whole page:
+
+- **From Docker Hub** runs the released images. You need no clone of the repository: you save a Compose file and a settings file in an empty folder, and Compose downloads the images.
+- **From the repo** builds the images from a clone of the repository. Use it to run code that is not released yet, or to change the code.
+
 ## What you need
-
-- Docker with Docker Compose.
-- Python 3, to run the script that writes the configuration.
-- A clone of the [FINOS Workspace repository](https://github.com/finos-labs/finos-workspace), for the Compose file and the configuration script.
-- For the backend: Python 3.10 or later, or Node.js 22.18 or later. Use whichever language you prefer; every example on this site comes in both.
-
-## 1. Get the images
-
-FINOS Workspace runs from four images. Pull the released ones from Docker Hub, or build them from the clone:
 
 <Tabs groupId="images" queryString>
 <TabItem value="docker-hub" label="From Docker Hub" default>
 
-The released images are public, so you need no GitHub account and nothing is built. They are built for `linux/amd64`, so on a computer with Apple silicon Docker runs them through emulation, which is slower. You need Docker Compose 2.24 or later, which `docker compose version` shows.
+- Docker with Docker Compose 2.24 or later, which `docker compose version` shows.
+- Python 3.6 or later, to write the secrets.
+- The ports 3000, 8000 and 7777 free on your computer.
 
-Write a file called `.env` in the root of the clone:
-
-```bash
-cat > .env <<'EOF'
-COMPOSE_FILE=docker-compose.yml:docker-compose.hub.yml
-WORKSPACE_VERSION=latest
-EOF
-```
-
-`COMPOSE_FILE` makes every `docker compose` command in this guide read `docker-compose.hub.yml` on top of `docker-compose.yml`. It replaces the build of each image with the image from Docker Hub. `WORKSPACE_VERSION` is the tag of the images: `latest` is the newest release, pre-releases included. To run another release, put its tag here, including the leading `v`.
+The released images are public, so you need no account. They are built for `linux/amd64`, so on a computer with Apple silicon Docker runs them through emulation, which is slower.
 
 </TabItem>
 <TabItem value="repo" label="From the repo">
 
-You need a GitHub account that can read the packages of `finos-labs`, and a personal access token (classic) of that account with the `read:packages` scope. The images build on a base image that GitHub's container registry serves to logged-in readers only.
+- Git, to clone the repository.
+- Docker with Docker Compose, with at least 8 GB of memory for Docker. The build of the web app alone gives Node 4.5 GB.
+- Python 3.10 or later, to run the script that writes the configuration. The script fails on Python 3.9, which is the `/usr/bin/python3` of macOS.
+- A GitHub account that can read the packages of `finos-labs`, and a personal access token (classic) of that account with the `read:packages` scope. The images build on a base image that GitHub's container registry serves to logged-in readers only.
+- The ports 3000, 8000 and 7777 free on your computer.
 
-Log in once, with your GitHub user name and the token. Docker keeps the login, so later builds need nothing more:
+</TabItem>
+</Tabs>
+
+For the backend in step 3, you also need Python 3.10 or later, or Node.js 22.18 or later. Use whichever language you prefer; every example on this site comes in both.
+
+## 1. Set up the files
+
+Nothing is downloaded or built in this step: Compose does that in step 2, when you start the stack.
+
+<Tabs groupId="images" queryString>
+<TabItem value="docker-hub" label="From Docker Hub" default>
+
+Make an empty folder and go into it. Every command on this page runs there:
+
+```bash
+mkdir finos-workspace
+cd finos-workspace
+```
+
+Save this file in the folder as `compose.yaml`. Open it, and copy it with the button at its top right:
+
+<details>
+<summary><code>compose.yaml</code></summary>
+
+<ComposeFile />
+
+</details>
+
+The file names every variable that the containers read, so it is the complete list of what you can set. Each variable takes one of four forms:
+
+- A variable with a value, such as `DB_HOST: mysql`, is part of how the containers connect to each other. Leave it as it is.
+- A variable written as `${NAME:?…}`, such as `JWT_SECRET`, is required. Compose stops and names it when `.env` does not set it.
+- A variable written as `${NAME:-value}`, such as `WEB_URL`, has the default that follows `:-`, and `.env` can set another value.
+- A variable with no value, such as `LOG_LEVEL:`, is optional. It stays unset and the container uses its own default, unless `.env` sets it.
+
+[Backend settings](../reference/configuration/backend.mdx), [Agent and MCP server](../reference/configuration/agent.mdx) and [Web app configuration](../reference/configuration/web-app.mdx) give the default and the meaning of each optional variable. The file leaves out the settings of the FINOS Workspace MCP sidecar, which this stack does not run.
+
+Compose itself reads these variables from `.env`:
+
+<ComposeVariables />
+
+The `configs` section at the end of the file is the `config.toml` of the init step. It names the first organization in `[entity]` and its administrator in `[[admins]]`, and the init step creates both on the first start. The file can name more administrators, each in a `[[admins]]` table with `email`, `first_name`, `last_name` and optionally `uuid`, and users in `[[users]]` tables with `email`, `first_name` and `last_name`.
+
+The init step writes `user_create.json` into the folder, and the API and the worker read it. Create the empty file first, because Compose stops when it is missing:
+
+```bash
+touch user_create.json
+```
+
+Then write `.env` with the email address of the first administrator and random secrets:
+
+```bash
+python3 - <your-email> > .env <<'EOF'
+import base64, hashlib, hmac, json, secrets, sys, time
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+jwt_secret = secrets.token_urlsafe(48)
+now = int(time.time())
+header = b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+claims = b64(json.dumps({"sub": "metering", "iat": now, "exp": now + 365 * 86400}, separators=(",", ":")).encode())
+signature = b64(hmac.new(jwt_secret.encode(), f"{header}.{claims}".encode(), hashlib.sha256).digest())
+print(f"ADMIN_EMAIL={sys.argv[1]}")
+print(f"JWT_SECRET={jwt_secret}")
+for name in ["WORKSPACE_AES_KEY", "LOCAL_STORAGE_SECRET_KEY", "AGENT_SCOPE_SECRET", "MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD"]:
+    print(f"{name}={secrets.token_urlsafe(32)}")
+print(f"AGENT_METERING_TOKEN={header}.{claims}.{signature}")
+EOF
+chmod 600 .env
+```
+
+`.env` now has eight lines: `ADMIN_EMAIL`, a random value for each of the six secrets, and `AGENT_METERING_TOKEN`, which the program signs with `JWT_SECRET` and which expires after a year. Keep the file: `WORKSPACE_AES_KEY` decrypts what the API stores, and MySQL keeps the passwords it read on its first start.
+
+To set any other variable of `compose.yaml`, add a line `NAME=value` to `.env`. Never add a line without a value: `NAME=` sets the variable to an empty value, which is not the same as leaving it out, and a container refuses an empty number or switch.
+
+</TabItem>
+<TabItem value="repo" label="From the repo">
+
+Clone the repository and go to its root folder. Every command on this page runs there:
+
+```bash
+git clone https://github.com/finos-labs/finos-workspace.git
+cd finos-workspace
+```
+
+Log in to GitHub's container registry once, with your GitHub user name and the token. Docker keeps the login, so later builds need nothing more:
 
 ```bash
 echo <token> | docker login ghcr.io -u <github-username> --password-stdin
 ```
 
-The next step builds the images from the clone. [Run the stack from source](../tutorials/build-from-source/run-the-stack-from-source.md) describes the same build in more detail.
-
-</TabItem>
-</Tabs>
-
-## 2. Start FINOS Workspace
-
-A script writes the secrets and addresses that FINOS Workspace needs. Run it from the clone, with the email address of the first administrator:
+A script writes the secrets and addresses that FINOS Workspace needs. Run it with the email address of the first administrator:
 
 ```bash
 cd backend-api/backend
@@ -66,39 +152,64 @@ python3 -m scripts.create_local_env --admin-email <your-email>
 cd ../..
 ```
 
-To let the Agent answer questions, open `agent/.env` and set `DEFAULT_MODEL` and the API key of that model's provider. You can skip this for now.
+The script writes four files that git does not track:
 
-Start the stack from the root of the clone:
+| File | What it holds |
+|---|---|
+| `backend-api/backend/envs/.env` | The settings of the API, the worker and the init step, with random secrets |
+| `backend-api/backend/scripts/cfgs/config.toml` | The organization and the administrators that the first start creates |
+| `backend-api/backend/user_create.json` | An empty file that the init step fills in |
+| `agent/.env` | The settings of the agent and its MCP server |
+
+`config.toml` names you and three more administrators: `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`. This stack runs with `MODE=local`, so the first start gives these three the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`, for AI tools that sign in next to you. Anyone who reaches port 3000 of your computer can sign in with them. To leave them out, add `--no-extra-admins` to the command. The script stops when `envs/.env` or `config.toml` exists, and `--force` replaces them.
+
+[Run the stack from source](../tutorials/build-from-source/run-the-stack-from-source.md) lists everything that you can set in this stack.
+
+</TabItem>
+</Tabs>
+
+## 2. Start FINOS Workspace
+
+The Agent needs a model to answer questions: set `DEFAULT_MODEL` to a model in the form `<provider>:<model>`, and set the API key of that provider, such as `OPENAI_API_KEY`. [Pick the providers](../features/agent/choose-the-agent-model.mdx#pick-the-providers) lists the providers and their keys. You can skip this for now: the stack starts without a model, and the Agent then answers that no model is configured.
 
 <Tabs groupId="images" queryString>
 <TabItem value="docker-hub" label="From Docker Hub" default>
+
+Add the two lines to `.env`, then start the stack:
 
 ```bash
 docker compose up
 ```
 
-Compose pulls the four images, about 250 MB, and starts the stack. The first start takes a few minutes.
+Compose downloads the four images, about 200 MB, and MySQL and Valkey, about 250 MB, then starts the eight containers. The first start takes a few minutes.
 
 </TabItem>
 <TabItem value="repo" label="From the repo">
+
+Set the two values in `agent/.env`, then build and start the stack:
 
 ```bash
 docker compose up --build
 ```
 
-The first build takes several minutes.
+Compose builds the four images from the clone and names them `workspace-api:local`, `workspace-web:local`, `workspace-agent:local` and `workspace-agent-mcp:local`. Then it downloads MySQL and Valkey and starts the eight containers. The first build takes several minutes.
+
+On a computer with Apple silicon, run the same command: the images hold x86-64 code, and Docker builds and runs them through emulation, which is slower but works. Leave `PLATFORM` unset, because with `PLATFORM=linux/arm64` the build of the web app fails.
 
 </TabItem>
 </Tabs>
 
-The stack is ready when `docker compose ps`, in a second terminal, shows the API as healthy. Then set the administrator's password. The command asks for it twice:
+The command keeps running and shows the logs of every container. Open a second terminal in the same folder. The stack is ready when `docker compose ps` shows the API as healthy. Then set the administrator's password. The command asks for it twice and does not show what you type:
 
 ```bash
 docker compose run --rm init python -m scripts.init_users --new-password <your-email>
 ```
 
+The password needs at least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character other than the underscore, and no spaces.
+
 Open [http://localhost:3000](http://localhost:3000) and sign in with your email address and that password. The Apps page is empty, because no backend is connected yet.
 
+To change a setting later, edit it and run `docker compose up -d` in the second terminal: Compose recreates the containers whose settings changed. To stop the stack, press `Ctrl+C` in the first terminal, or run `docker compose down`. The data stays in Docker's volumes, so the next start continues where you stopped. `docker compose down -v` deletes the data as well, and you set the password again after the next start.
 ## 3. Write a backend with one HTML widget
 
 A backend is a small web server that the FINOS Workspace API calls for your browser. It answers three requests:
