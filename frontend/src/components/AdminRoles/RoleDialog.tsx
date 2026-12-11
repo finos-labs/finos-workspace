@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import {
 import type { SharingLevel } from "~/lib/state/access";
 import { Button } from "../ds/atoms/Button";
 import { Checkbox } from "../ds/atoms/Checkbox";
-import { FormInput, Input } from "../ds/atoms/Input";
+import { FormInput } from "../ds/atoms/Input";
 import { FormSelect } from "../ds/atoms/Select";
 import { Tag } from "../ds/atoms/Tag";
 import { FormTextarea } from "../ds/atoms/TextArea";
@@ -21,10 +21,8 @@ import { ConfirmDialog } from "../ds/dialogs/ConfirmDialog";
 import { DialogFooter, DialogTitle } from "../ds/dialogs/Dialog";
 import { Form, FormField } from "../ds/molecules/Form";
 import { cn } from "../ds/utils";
-import Icon from "../Icon";
-import Tooltip from "../Tooltip";
-import AddUsersSelect, { colorForEmail, getUserInitials } from "./AddUsersSelect";
 import { useUsers } from "./adminUseQueries";
+import RoleMembers from "./RoleMembers";
 import type { RoleSettings, RoleT } from "./types";
 
 interface User {
@@ -124,7 +122,6 @@ export function RoleDialog(props: Props) {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState("");
   const { data: usersData = [], isLoading: isLoadingUsers, refetch } = useUsers();
   const [entityUsers, setEntityUsers] = useState<User[]>([]);
 
@@ -225,22 +222,7 @@ export function RoleDialog(props: Props) {
 
   const users = form.watch("users") ?? [];
 
-  const dropdownStateRef = useRef({ isOpen: false, closedAt: 0 });
-
-  const handleAddUsersOpenChange = useCallback((isOpen: boolean) => {
-    if (!isOpen && dropdownStateRef.current.isOpen) {
-      dropdownStateRef.current.closedAt = Date.now();
-    }
-    dropdownStateRef.current.isOpen = isOpen;
-  }, []);
-
   const requestClose = useCallback(() => {
-    if (
-      dropdownStateRef.current.isOpen ||
-      Date.now() - dropdownStateRef.current.closedAt < 150
-    ) {
-      return;
-    }
     if (form.formState.isDirty) {
       setDiscardConfirmOpen(true);
     } else {
@@ -253,30 +235,6 @@ export function RoleDialog(props: Props) {
     setDiscardConfirmOpen(false);
     onClose();
   }, [form, initialData, onClose]);
-
-  const filteredUsersList = useMemo(() => {
-    return users
-      .map((userEmail) => {
-        const userInfo = entityUsers.find((user) => user.email === userEmail);
-        if (!userInfo) return null;
-        const matchesSearch =
-          userInfo.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          userInfo.name.toLowerCase().includes(searchQuery.toLowerCase());
-        if (!matchesSearch) return null;
-        return {
-          email: userEmail,
-          name: userInfo.name,
-          initials: getUserInitials(userInfo.name),
-          color: colorForEmail(userEmail),
-        };
-      })
-      .filter(Boolean) as Array<{
-      email: string;
-      name: string;
-      initials: string;
-      color: string;
-    }>;
-  }, [users, entityUsers, searchQuery]);
 
   const isSaving =
     createMutation.isPending || updateMutation.isPending || form.formState.isSubmitting;
@@ -400,107 +358,18 @@ export function RoleDialog(props: Props) {
                 })}
               </div>
 
-              <div className="space-y-2.5">
-                <FormField
-                  name="users"
-                  control={form.control}
-                  render={({ field }) => (
-                    <AddUsersSelect
-                      value={field.value}
-                      onChange={field.onChange}
-                      entityUsers={entityUsers}
-                      isLoading={isLoadingUsers}
-                      onOpenChange={handleAddUsersOpenChange}
-                    />
-                  )}
-                />
-                <div
-                  className={cn(
-                    "flex flex-col gap-2 bg-general-bg-secondary p-2.5 rounded",
-                    {
-                      "items-center justify-center py-4": users.length === 0,
-                    },
-                  )}
-                >
-                  {users.length > 0 && (
-                    <Input
-                      placeholder="Search members"
-                      value={searchQuery}
-                      prefix={<Icon id="search" />}
-                      onChange={(value) => setSearchQuery(value.toString())}
-                    />
-                  )}
-                  {users.length === 0 ? (
-                    <p className="body-xs-regular text-ds-text-caption">
-                      No members added yet
-                    </p>
-                  ) : (
-                    <div className="flex flex-col">
-                      <p className="mb-2.5 text-2xs text-ds-text-caption uppercase tracking-wide">
-                        MEMBERS ({users.length})
-                      </p>
-                      <hr />
-                      <div className="flex flex-col gap-2.5 mt-2.5 text-2xs max-h-40 overflow-y-auto">
-                        {filteredUsersList.length === 0 && searchQuery ? (
-                          <p
-                            role="status"
-                            className="text-ds-text-caption body-xs-regular py-2"
-                          >
-                            No members match "{searchQuery}"
-                          </p>
-                        ) : (
-                          filteredUsersList.map((user) => (
-                            <div
-                              key={user.email}
-                              className="flex items-center gap-2.5 justify-between"
-                            >
-                              <div className="flex items-center gap-2.5 flex-1">
-                                <div
-                                  className="ws-avatar-user"
-                                  style={{
-                                    backgroundColor: user.color,
-                                  }}
-                                >
-                                  {user.initials}
-                                </div>
-                                <div className="flex flex-col">
-                                  <span className="font-medium text-general-label">
-                                    {user.name}
-                                  </span>
-                                  <span className="text-ds-text-caption">
-                                    {user.email}
-                                  </span>
-                                </div>
-                              </div>
-                              <Tooltip position="top" message="Remove user from role">
-                                <button
-                                  className="mr-3"
-                                  type="button"
-                                  aria-label={`Remove ${user.name || user.email} from role`}
-                                  onClick={() => {
-                                    const newUsers = users.filter(
-                                      (email) => email !== user.email,
-                                    );
-                                    form.setValue("users", newUsers, {
-                                      shouldDirty: true,
-                                      shouldValidate: true,
-                                    });
-                                  }}
-                                >
-                                  <Icon
-                                    id="trash-02"
-                                    className="text-ds-text-caption"
-                                  />
-                                </button>
-                              </Tooltip>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <FormField
+                name="users"
+                control={form.control}
+                render={({ field }) => (
+                  <RoleMembers
+                    value={field.value ?? []}
+                    onChange={field.onChange}
+                    entityUsers={entityUsers}
+                    isLoading={isLoadingUsers}
+                  />
+                )}
+              />
             </div>
 
             <DialogFooter>

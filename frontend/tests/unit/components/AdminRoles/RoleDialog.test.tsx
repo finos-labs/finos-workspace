@@ -395,7 +395,10 @@ describe("RoleDialog", () => {
       await waitFor(() => {
         expect(screen.getByText("Unsaved")).toBeInTheDocument();
       });
-      expect(screen.queryByText("Alice Admin")).not.toBeInTheDocument();
+      const groupOf = (name: RegExp) =>
+        within(screen.getByRole("heading", { name }).closest("section") as HTMLElement);
+      expect(groupOf(/^Members/).queryByText("Alice Admin")).not.toBeInTheDocument();
+      expect(groupOf(/^Not in this role/).getByText("Alice Admin")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /save changes/i })).toBeEnabled();
     });
   });
