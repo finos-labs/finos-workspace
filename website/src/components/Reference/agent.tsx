@@ -201,7 +201,7 @@ export function AgentMcpRoutes() {
   );
 }
 
-export function AgentMcpTools({ group }: { group: "backend" | "documents" | "workspace" }) {
+export function AgentMcpTools({ group }: { group: "backend" | "documents" | "language" | "workspace" }) {
   const tools = agentData.mcp.tools.filter((tool) => tool.group === group);
   return (
     <>

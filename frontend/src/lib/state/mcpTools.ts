@@ -27,6 +27,42 @@ export const PENDING_CONNECTION_STATES = [
   "authenticating",
 ] as const;
 
+export const MCP_TOOLS_WAIT_MS = 15_000;
+
+const CONNECTING_STATES: ReadonlySet<McpConnection["state"]> = new Set([
+  "disconnected",
+  "discovering",
+  "connecting",
+  "loading",
+]);
+
+function serversConnecting({
+  servers,
+  mcpConnectionRegistry,
+}: Pick<McpToolsState, "servers" | "mcpConnectionRegistry">): boolean {
+  return servers.some(
+    (server) =>
+      server.enabled &&
+      server.toolsEnabled !== false &&
+      CONNECTING_STATES.has(mcpConnectionRegistry[server.id]?.state ?? "disconnected"),
+  );
+}
+
+export function mcpServersConnected(timeoutMs = MCP_TOOLS_WAIT_MS): Promise<void> {
+  if (!serversConnecting(useMcpToolsStore.getState())) return Promise.resolve();
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    const unsubscribe = useMcpToolsStore.subscribe((state) => {
+      if (!serversConnecting(state)) finish();
+    });
+  });
+}
+
 export type McpInputSchema = {
   type?: string;
   properties?: Record<string, unknown>;
@@ -486,6 +522,7 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
 
     getEnabledToolsForAgent: async () => {
+      await mcpServersConnected();
       const { servers, getMCPConnection } = get();
       const enabledTools: AgentToolConfig[] = [];
       const seenToolKeys = new Set<string>();

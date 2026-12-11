@@ -9,6 +9,7 @@ import { createLimits } from "../../../src/auth/limits.ts";
 import type { WorkspaceClient } from "../../../src/auth/workspace-client.ts";
 import { loadConfig } from "../../../src/lib/config.ts";
 import { agentSkillContent } from "../../../src/skills/index.ts";
+import { GEMMA3_SHOW, QWEN3_SHOW, startFakeOllama } from "../../helpers/fake-ollama.ts";
 
 function app(store: Store = createLocalStore()) {
   const a = new Hono();
@@ -41,6 +42,33 @@ describe("GET /agents.json", () => {
       default_agent: { features: Record<string, unknown> };
     };
     expect(without.default_agent.features).not.toHaveProperty("model");
+  });
+
+  it("lists the parameters of each offered model", async () => {
+    const savedModels = process.env.AGENT_MODELS;
+    process.env.DEFAULT_MODEL = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b";
+    const savedOllama = process.env.OLLAMA_BASE_URL;
+    const ollama = await startFakeOllama({ "qwen3:0.6b": QWEN3_SHOW, "gemma3:270m": GEMMA3_SHOW });
+    process.env.OLLAMA_BASE_URL = ollama.baseUrl;
+    process.env.AGENT_MODELS = "ollama:qwen3:0.6b,ollama:gemma3:270m,test-provider:test-model";
+    try {
+      const body = (await (await app().request("/agents.json")).json()) as {
+        default_agent: { model_settings: Record<string, Record<string, { type: string; min?: number; max?: number }>> };
+      };
+      const settings = body.default_agent.model_settings;
+      expect(Object.keys(settings)).toEqual(["nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b", "ollama:qwen3:0.6b", "ollama:gemma3:270m"]);
+      expect(settings["ollama:qwen3:0.6b"].temperature).toMatchObject({ type: "number", min: 0, max: 2 });
+      expect(settings["ollama:qwen3:0.6b"].num_ctx).toMatchObject({ type: "number", max: 40960 });
+      expect(settings["ollama:qwen3:0.6b"]).toHaveProperty("thinking");
+      expect(settings["ollama:gemma3:270m"]).not.toHaveProperty("thinking");
+      expect(settings["ollama:gemma3:270m"].num_ctx).toMatchObject({ max: 32768 });
+    } finally {
+      await ollama.close();
+      if (savedModels === undefined) delete process.env.AGENT_MODELS;
+      else process.env.AGENT_MODELS = savedModels;
+      if (savedOllama === undefined) delete process.env.OLLAMA_BASE_URL;
+      else process.env.OLLAMA_BASE_URL = savedOllama;
+    }
   });
 
   it("returns the default_agent descriptor", async () => {

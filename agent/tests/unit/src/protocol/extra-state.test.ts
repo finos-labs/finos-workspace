@@ -176,6 +176,8 @@ describe("EXTRA_STATE_KEYS", () => {
     traceparent: "00-trace",
     turn_usage: { inputTokens: 1 },
     timezone: "UTC",
+    transcript_id: "t1",
+    tool_call_id: "call-1",
   };
 
   it("are exactly the keys that readExtraState reads", () => {

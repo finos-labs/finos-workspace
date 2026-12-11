@@ -41,6 +41,31 @@ describe("document reranking", () => {
     }
   });
 
+  it("asks OpenRouter's rerank endpoint for an openrouter: model and orders by relevance", async () => {
+    const priorOpenRouter = process.env.OPENROUTER_API_KEY;
+    process.env.AGENT_RERANK_MODEL = "openrouter:cohere/rerank-v3.5";
+    process.env.OPENROUTER_API_KEY = "or-key";
+    try {
+      globalThis.fetch = async (url, init) => {
+        assert.equal(url, "https://openrouter.ai/api/v1/rerank");
+        assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer or-key");
+        assert.deepEqual(JSON.parse(String(init?.body)), { model: "cohere/rerank-v3.5", query: "growth", documents: passages, top_n: 3 });
+        return Response.json({
+          model: "cohere/rerank-v3.5",
+          results: [
+            { index: 1, relevance_score: 0.9, document: { text: passages[1] } },
+            { index: 2, relevance_score: 0.2, document: { text: passages[2] } },
+            { index: 0, relevance_score: 0.4, document: { text: passages[0] } },
+          ],
+        });
+      };
+      assert.deepEqual(await rerankPassages("growth", passages), { rankings: [{ index: 1, score: 0.9 }, { index: 0, score: 0.4 }, { index: 2, score: 0.2 }] });
+    } finally {
+      if (priorOpenRouter === undefined) delete process.env.OPENROUTER_API_KEY;
+      else process.env.OPENROUTER_API_KEY = priorOpenRouter;
+    }
+  });
+
   it("preserves retrieval results when the provider is unavailable", async () => {
     globalThis.fetch = async () => new Response(null, { status: 503 });
     const result = await rerankPassages("growth", passages);

@@ -16,6 +16,7 @@ const AVAILABILITY: Record<ToolGroup, string> = {
   backend: "Always.",
   search: "When WEB_SEARCH_PROVIDER names a search service and its key or address is set.",
   documents: "When document search is set up.",
+  language: "translate_text when AGENT_TRANSLATE_MODEL names a model, classify_text when AGENT_CLASSIFY_MODEL does, with its provider's key or address.",
   workspace: "In companion mode.",
 };
 
@@ -37,7 +38,7 @@ export interface McpReference {
 }
 
 export async function collectMcp(): Promise<McpReference> {
-  const features = { documents: true, companion: true, webSearch: true };
+  const features = { documents: true, companion: true, webSearch: true, translate: true, classify: true };
   const server = await buildMcpServer(features);
   const client = new Client({ name: "reference", version: "1.0.0" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();

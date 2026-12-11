@@ -8,6 +8,9 @@ import { createMcpApp } from "./app.ts";
 import { scopeSecretProblem } from "./lib/scope-check.ts";
 import { documentSearchAvailable } from "./tools/backend/documents/query-documents.ts";
 import { webSearchSetup } from "./tools/backend/web-search.ts";
+import { CLASSIFY_MODEL_ENV, classifyModelId } from "./tools/backend/language/classify-text.ts";
+import { languageModelSetup } from "./tools/backend/language/model.ts";
+import { TRANSLATE_MODEL_ENV, translateModelId } from "./tools/backend/language/translate-text.ts";
 import { webFetchSetup } from "./lib/page-fetch.ts";
 
 const logger = getLogger(["mcp", "server"]);
@@ -66,7 +69,23 @@ if (!companionToolsEnabled) {
   );
 }
 
-const app = createMcpApp({ documents: docRagEnabled, companion: companionToolsEnabled, webSearch: "provider" in search });
+function languageTool(envName: string, id: string, toolName: string): boolean {
+  if (!id) return false;
+  const setup = languageModelSetup(envName, id);
+  if ("problem" in setup) logger.warn(`${setup.problem} ${toolName} disabled`);
+  return "model" in setup;
+}
+
+const translateEnabled = languageTool(TRANSLATE_MODEL_ENV, translateModelId(), "translate_text");
+const classifyEnabled = languageTool(CLASSIFY_MODEL_ENV, classifyModelId(), "classify_text");
+
+const app = createMcpApp({
+  documents: docRagEnabled,
+  companion: companionToolsEnabled,
+  webSearch: "provider" in search,
+  translate: translateEnabled,
+  classify: classifyEnabled,
+});
 
 const PORT = Number(process.env.MCP_PORT ?? 8787);
 

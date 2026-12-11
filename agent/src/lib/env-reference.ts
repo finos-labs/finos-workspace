@@ -59,6 +59,13 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
         "More models that users may choose, comma-separated and written like DEFAULT_MODEL. The agent offers DEFAULT_MODEL and these models and refuses any other, so a user cannot spend the provider keys on a model that the operator did not choose. The roles in the Workspace (Admin, Roles) choose among them.",
     },
     {
+      name: "AGENT_MODEL_PARAMETERS",
+      readBy: AGENT,
+      type: "string",
+      description:
+        "The parameters that the settings menu offers for some models, as JSON: an object of model ids to lists of parameter names, such as {\"ollama:qwen3:0.6b\":[\"temperature\",\"num_ctx\",\"thinking\"]}. The names are temperature, top_p, max_output_tokens, reasoning_effort, thinking and thinking_budget, and for Ollama models also top_k, min_p, num_ctx, repeat_penalty, repeat_last_n, presence_penalty, frequency_penalty and seed. A model that is not listed offers every parameter that its provider takes; an Ollama model offers Thinking only when Ollama reports that the model thinks, with the levels the model accepts, and a context length up to the model's own. A parameter the user leaves alone keeps the model's own default.",
+    },
+    {
       name: "OPENAI_API_KEY",
       readBy: BOTH,
       type: "secret",
@@ -104,9 +111,9 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       name: "AGENT_TRANSCRIBE_MODEL",
       readBy: AGENT,
       type: "model",
-      providers: ["groq", "openai", "nvidia"],
+      providers: ["groq", "openai", "openrouter", "nvidia"],
       description:
-        "The model that turns a dictated recording into the text of a question, written <provider>:<model>, for example groq:whisper-large-v3-turbo, openai:gpt-4o-mini-transcribe or nvidia:openai/whisper-large-v3. The provider needs its API key. Unset, the chat has no microphone.",
+        "The model that turns a dictated recording into the text of a question, written <provider>:<model>, for example groq:whisper-large-v3-turbo, openai:gpt-4o-mini-transcribe, openrouter:openai/gpt-4o-transcribe or nvidia:openai/whisper-large-v3. The provider needs its API key. Ollama has no transcription API. Unset, the chat has no microphone.",
     },
     {
       name: "AGENT_EMBED_MODEL",
@@ -128,16 +135,32 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       name: "AGENT_RERANK_MODEL",
       readBy: BOTH,
       type: "model",
-      providers: ["nvidia"],
-      description: "NVIDIA model that scores candidate file passages, visual transcriptions, widgets, earlier chat entries and web results against the search query. Requires NVIDIA_API_KEY. Changing it applies to the next search and preserves existing vectors.",
+      providers: ["nvidia", "openrouter"],
+      description: "Reranking model that scores candidate file passages, visual transcriptions, widgets, earlier chat entries and web results against the search query, written nvidia:<model> or openrouter:<model> (for example openrouter:cohere/rerank-v3.5). The provider needs its API key; the other providers have no reranking API. Changing it applies to the next search and preserves existing vectors.",
     },
     {
       name: "AGENT_IMAGE_EMBED_MODEL",
       readBy: BOTH,
       type: "model",
-      providers: ["nvidia"],
+      providers: ["nvidia", "openrouter"],
       description:
-        "NVIDIA multimodal encoder for uploaded images, rendered PDF pages and embedded figures. Questions used for image search are encoded with the same model. Also supplies text embeddings when AGENT_EMBED_MODEL is unset. Requires NVIDIA_API_KEY.",
+        "Multimodal encoder for uploaded images, rendered PDF pages and embedded figures, written nvidia:<model> or openrouter:<model> with a model that embeds images. Questions used for image search are encoded with the same model. Also supplies text embeddings when AGENT_EMBED_MODEL is unset. The provider needs its API key; the other providers have no image embedding API.",
+    },
+    {
+      name: "AGENT_TRANSLATE_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
+      description:
+        "The model behind translate_text, which translates text into another language, written <provider>:<model>, for example nvidia:nvidia/riva-translate-4b-instruct-v2 or any chat model. The provider needs its API key or Ollama address. Unset, the agent has no translate_text tool.",
+    },
+    {
+      name: "AGENT_CLASSIFY_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
+      description:
+        "The model behind classify_text, which labels each of a list of texts with one of the given labels, written <provider>:<model>. Any chat model works; a small, fast one keeps long lists quick. The provider needs its API key or Ollama address. Unset, the agent has no classify_text tool.",
     },
     {
       name: "AGENT_INLINE_TOOL_CALLS",

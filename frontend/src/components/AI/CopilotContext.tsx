@@ -16,6 +16,7 @@ import {
   type CopilotWidget,
   type HierarchicalMention,
   MODEL_SETTING,
+  modelParametersOf,
   modelSettingModels,
   useShallowCopilotStore,
 } from "~/lib/state/copilot";
@@ -44,6 +45,7 @@ import Tooltip from "../Tooltip";
 import { useBuiltinAgentDescriptor } from "./hooks/useBuiltinAgentDescriptor";
 import { useCopilotContextSuggestions } from "./hooks/useCopilotAddToContext";
 import { McpToolsButton } from "./McpToolsButton";
+import { ModelParameters } from "./ModelParameters";
 
 export function CopilotContext() {
   const isMobile = useIsMobile();
@@ -65,7 +67,9 @@ export function CopilotContext() {
       selectedCopilot: s.selectedCopilot,
       setSelectedCopilot: s.setSelectedCopilot,
       initializeCustomFeatures: s.initializeCustomFeatures,
-      enableSettings: someTruthy(customEntries),
+      enableSettings:
+        someTruthy(customEntries) ||
+        Object.keys(s.selectedCopilot?.model_settings ?? {}).length > 0,
     };
   });
 
@@ -153,7 +157,7 @@ export function CopilotContext() {
           side="top"
           align="start"
           id="copilot-settings-dropdown"
-          className="w-80 z-50 overflow-hidden text-xs flex flex-col p-2.5"
+          className="w-80 z-50 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto text-xs flex flex-col p-2.5"
           content={<SettingsContent />}
         >
           <PopoverTrigger asChild={true}>
@@ -466,6 +470,32 @@ function SettingsContent() {
       ) as [string, FeatureMeta][],
   );
 
+  const agentId = copilot.selectedCopilot?.id;
+  const pickedSetting = copilot.customFeatureStates?.[MODEL_SETTING];
+  const currentModelId = useMemo(() => {
+    if (!agentId) return undefined;
+    if (settingModels.length)
+      return selectModelId(
+        access,
+        agentId,
+        settingModels,
+        copilot.pickedModel ??
+          (typeof pickedSetting === "string" ? pickedSetting : undefined),
+      );
+    const models = copilot.selectedCopilot?.models;
+    return models?.length
+      ? selectModelId(access, agentId, models, copilot.pickedModel ?? undefined)
+      : undefined;
+  }, [
+    access,
+    agentId,
+    settingModels,
+    copilot.pickedModel,
+    pickedSetting,
+    copilot.selectedCopilot?.models,
+  ]);
+  const modelParameters = modelParametersOf(copilot.selectedCopilot, currentModelId);
+
   const handleToggleCustomFeature = useCallback(
     (key: string, label: string) => {
       const newState = copilot.toggleCustomFeature?.(key);
@@ -568,6 +598,13 @@ function SettingsContent() {
           />
         );
       })}
+      {agentId && currentModelId && (
+        <ModelParameters
+          agentId={agentId}
+          modelId={currentModelId}
+          parameters={modelParameters}
+        />
+      )}
     </>
   );
 }
