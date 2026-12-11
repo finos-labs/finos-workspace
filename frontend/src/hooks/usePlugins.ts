@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { getUserSkills } from "~/api/auth.api";
 import { getAvailablePlugins, getWidgetsSchema } from "~/api/plugins.api";
 import { useShallowAuthStore } from "~/lib/state/auth";
 import { useBackendConnectorStore } from "~/lib/state/backendConnector";
+import { useSkillsLibraryStore } from "~/lib/state/skillsLibrary";
 import {
   failWidgetsSchema,
   setDefaultPluginVizTypes,
@@ -24,6 +26,13 @@ export const pluginKeys = {
   role: (roleUuid: string) => ["widget-plugins", "role", roleUuid] as const,
   presets: (pluginId: string, widgetId: string) =>
     ["widget-plugins", "presets", pluginId, widgetId] as const,
+  skills: (userUuid?: string) => ["widget-plugins", "skills", userUuid] as const,
+  versionSkill: (
+    pluginId: string,
+    version: string,
+    slug: string,
+    digest: string | null,
+  ) => ["widget-plugins", "version-skill", pluginId, version, slug, digest] as const,
 };
 
 const REFRESH = {
@@ -36,10 +45,18 @@ const REFRESH = {
 export function usePluginRegistrySync() {
   const userUuid = useShallowAuthStore((state) => state.user?.uuid);
   const setListing = usePluginRegistryStore((state) => state.setListing);
+  const setPluginSkills = useSkillsLibraryStore((state) => state.setPluginSkills);
 
   const { data } = useQuery({
     queryKey: pluginKeys.available(userUuid),
     queryFn: getAvailablePlugins,
+    enabled: !!userUuid,
+    retry: 1,
+    ...REFRESH,
+  });
+  const { data: skills } = useQuery({
+    queryKey: pluginKeys.skills(userUuid),
+    queryFn: getUserSkills,
     enabled: !!userUuid,
     retry: 1,
     ...REFRESH,
@@ -51,6 +68,10 @@ export function usePluginRegistrySync() {
     retry: 2,
     ...REFRESH,
   });
+
+  useEffect(() => {
+    if (skills) setPluginSkills(skills);
+  }, [skills, setPluginSkills]);
 
   useEffect(() => {
     if (!data) return;

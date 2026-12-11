@@ -117,21 +117,9 @@ function openDropdownAndSearch(query?: string) {
 
 describe("AddUsersSelect", () => {
   describe("trigger label", () => {
-    it("reads 'Add members' when no users are selected", () => {
-      const { trigger } = setup({ value: [] });
-      expect(trigger).toHaveTextContent("Add members");
-    });
-
-    it("reads '1 member selected' for a singular selection", () => {
+    it("reads 'Add members' whatever the role holds", () => {
       const { trigger } = setup({ value: ["alice@example.com"] });
-      expect(trigger).toHaveTextContent("1 member selected");
-    });
-
-    it("reads 'N members selected' for plural selection", () => {
-      const { trigger } = setup({
-        value: ["alice@example.com", "bob@example.com"],
-      });
-      expect(trigger).toHaveTextContent("2 members selected");
+      expect(trigger).toHaveTextContent("Add members");
     });
 
     it("reads 'Loading users…' and is disabled when isLoading", () => {
@@ -141,63 +129,48 @@ describe("AddUsersSelect", () => {
     });
   });
 
-  describe("Select-all respects the search filter", () => {
-    it("adds only the filtered users to existing value when checking Select all", () => {
+  describe("lists only users not in the role", () => {
+    it("leaves members out of the list", () => {
+      setup({ value: ["bob@example.com"] });
+      openDropdownAndSearch();
+
+      const content = screen.getByTestId("dropdown-content");
+      expect(within(content).getByText("Alice Admin")).toBeInTheDocument();
+      expect(within(content).getByText("Alex Apple")).toBeInTheDocument();
+      expect(within(content).queryByText("Bob Builder")).not.toBeInTheDocument();
+      expect(within(content).getByText("NOT IN THIS ROLE (2)")).toBeInTheDocument();
+    });
+
+    it("adds a user picked from the list", () => {
       const onChange = vi.fn();
       setup({ value: ["bob@example.com"], onChange });
+      openDropdownAndSearch();
 
+      fireEvent.click(screen.getByRole("button", { name: "Add Alice Admin" }));
+
+      expect(onChange).toHaveBeenCalledWith(["bob@example.com", "alice@example.com"]);
+    });
+
+    it("adds every user the search matches with Add all", () => {
+      const onChange = vi.fn();
+      setup({ value: ["bob@example.com"], onChange });
       openDropdownAndSearch("al");
 
-      const selectAll = screen.getByLabelText("Select all");
-      fireEvent.click(selectAll);
+      fireEvent.click(screen.getByRole("button", { name: "Add all" }));
 
       expect(onChange).toHaveBeenCalledTimes(1);
-      const next = onChange.mock.calls[0][0] as string[];
-      expect(new Set(next)).toEqual(
+      expect(new Set(onChange.mock.calls[0][0] as string[])).toEqual(
         new Set(["bob@example.com", "alice@example.com", "alex@example.com"]),
       );
     });
 
-    it("removes only the filtered users from value when unchecking Select all", () => {
-      const onChange = vi.fn();
-      setup({
-        value: ["alice@example.com", "alex@example.com", "bob@example.com"],
-        onChange,
-      });
+    it("searches by email as well as name", () => {
+      setup();
+      openDropdownAndSearch("bob@");
 
-      openDropdownAndSearch("al");
-
-      const selectAll = screen.getByLabelText("Select all");
-      fireEvent.click(selectAll);
-
-      expect(onChange).toHaveBeenCalledTimes(1);
-      const next = onChange.mock.calls[0][0] as string[];
-      expect(next).toEqual(["bob@example.com"]);
-    });
-  });
-
-  describe("Select-all checkbox tri-state", () => {
-    it("is unchecked when no filtered users are selected", () => {
-      setup({ value: [] });
-      openDropdownAndSearch();
-      const selectAll = screen.getByLabelText("Select all");
-      expect(selectAll).toHaveAttribute("data-state", "unchecked");
-    });
-
-    it("is indeterminate when some (but not all) filtered users are selected", () => {
-      setup({ value: ["alice@example.com"] });
-      openDropdownAndSearch();
-      const selectAll = screen.getByLabelText("Select all");
-      expect(selectAll).toHaveAttribute("data-state", "indeterminate");
-    });
-
-    it("is checked when every filtered user is selected", () => {
-      setup({
-        value: ["alice@example.com", "alex@example.com", "bob@example.com"],
-      });
-      openDropdownAndSearch();
-      const selectAll = screen.getByLabelText("Select all");
-      expect(selectAll).toHaveAttribute("data-state", "checked");
+      const content = screen.getByTestId("dropdown-content");
+      expect(within(content).getByText("Bob Builder")).toBeInTheDocument();
+      expect(within(content).queryByText("Alice Admin")).not.toBeInTheDocument();
     });
   });
 
@@ -208,6 +181,18 @@ describe("AddUsersSelect", () => {
 
       const status = screen.getByRole("status");
       expect(within(status).getByText(/No users found/i)).toBeInTheDocument();
+    });
+
+    it("says so when every user is already a member", () => {
+      setup({
+        value: ["alice@example.com", "alex@example.com", "bob@example.com"],
+      });
+      openDropdownAndSearch();
+
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Every user in the organization is a member",
+      );
+      expect(screen.getByRole("button", { name: "Add all" })).toBeDisabled();
     });
   });
 });

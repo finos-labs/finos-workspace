@@ -63,8 +63,6 @@ const createRoleSchema = (initialData: RoleT | undefined, roles: string[]) =>
       copilot_calls_day: limit,
       copilot_tokens_day: limit,
       upload_size_gb: limit,
-      search_web: z.boolean(),
-      fetch_from_web: z.boolean(),
     })
     .refine(
       (data) => {
@@ -101,19 +99,17 @@ function roleFormValues(role: RoleT | undefined): RoleForm {
     copilot_calls_day: limitForm(role?.copilot_calls_day),
     copilot_tokens_day: limitForm(role?.copilot_tokens_day),
     upload_size_gb: limitForm(role?.upload_size_gb),
-    search_web: role?.search_web ?? true,
-    fetch_from_web: role?.fetch_from_web ?? true,
   };
 }
 
-function roleSettings(values: RoleForm): RoleSettings {
+function roleSettings(values: RoleForm, role: RoleT | undefined): RoleSettings {
   return {
     sharing: values.sharing,
     copilot_calls_day: limitValue(values.copilot_calls_day),
     copilot_tokens_day: limitValue(values.copilot_tokens_day),
     upload_size_gb: limitValue(values.upload_size_gb),
-    search_web: values.search_web,
-    fetch_from_web: values.fetch_from_web,
+    search_web: role?.search_web ?? true,
+    fetch_from_web: role?.fetch_from_web ?? true,
   };
 }
 
@@ -121,14 +117,6 @@ const LIMIT_FIELDS = [
   { name: "copilot_calls_day", label: "Agent calls per day" },
   { name: "copilot_tokens_day", label: "Agent tokens per day" },
   { name: "upload_size_gb", label: "Upload size (GB)" },
-] as const;
-
-const SWITCH_FIELDS = [
-  { name: "search_web", label: "Agent may search the web (SEARCH_WEB)" },
-  {
-    name: "fetch_from_web",
-    label: "Agent may read pages from the web (FETCH_FROM_WEB)",
-  },
 ] as const;
 
 export function RoleDialog(props: Props) {
@@ -213,7 +201,7 @@ export function RoleDialog(props: Props) {
         name: data.name,
         description: data.description ?? "",
         users: data.users ?? [],
-        ...roleSettings(data),
+        ...roleSettings(data, initialData),
       };
       if (mode === "edit" && initialData) {
         await updateMutation.mutateAsync({ ...initialData, ...role });
@@ -411,22 +399,6 @@ export function RoleDialog(props: Props) {
                   );
                 })}
               </div>
-
-              {SWITCH_FIELDS.map(({ name, label }) => (
-                <FormField
-                  key={name}
-                  name={name}
-                  control={form.control}
-                  render={({ field }) => (
-                    <Checkbox
-                      label={label}
-                      labelClassName="max-w-none whitespace-nowrap ml-1"
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                    />
-                  )}
-                />
-              ))}
 
               <div className="space-y-2.5">
                 <FormField
