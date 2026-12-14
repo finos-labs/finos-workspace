@@ -18,7 +18,6 @@ const mockState = vi.hoisted(() => {
     features: {
       "widget-global-search": true,
       "mcp-tools": false,
-      "agent-orchestration": false,
     },
   };
 
@@ -37,6 +36,9 @@ const mockState = vi.hoisted(() => {
     servers: [] as Record<string, unknown>[],
     catalog: {} as Record<string, Record<string, unknown>>,
     customFeatureStates: {} as Record<string, boolean | string>,
+    workspaceToolsOff: false,
+    skillsCatalog: [] as Record<string, unknown>[],
+    refreshPluginSkills: vi.fn(),
   };
 });
 
@@ -60,11 +62,7 @@ vi.mock("~/components/AI/hooks/useGetFinalMessagesAndWidgets", () => ({
 }));
 vi.mock("~/lib/constants", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
-  ALL_AI_FEATURES: new Set([
-    "widget-global-search",
-    "mcp-tools",
-    "agent-orchestration",
-  ]),
+  ALL_AI_FEATURES: new Set(["widget-global-search", "mcp-tools"]),
   getAiApiUrl: () => "https://ada.example",
   getDefaultCopilot: () => mockState.selectedCopilot,
   MAX_COPILOT_LINKS: 4,
@@ -82,7 +80,6 @@ vi.mock("~/lib/state/copilot", async (importOriginal) => ({
       getChat: (uuid: string) => ({ uuid, artifacts: [] }),
       selectedModelByAgent: {},
       customFeatureStates: mockState.customFeatureStates,
-      orchestrationModeEnabled: false,
     }),
 }));
 vi.mock("~/lib/state/copilotData", () => ({
@@ -99,7 +96,6 @@ vi.mock("~/lib/state/copilotData", () => ({
         temporaryWidgets: snapshot?.temporaryWidgets ?? mockState.temporaryWidgets,
         allWidgets: [mockState.allWidget],
         workspaceState: {
-          agents: [],
           action_history: [],
           current_dashboard_uuid: "dashboard-1",
           current_dashboard_info: null,
@@ -116,6 +112,9 @@ vi.mock("~/lib/state/mcpTools", () => ({
     }),
   useMcpToolsStore: { getState: () => ({ servers: mockState.servers }) },
 }));
+vi.mock("~/lib/state/workspaceTools", () => ({
+  workspaceToolsSwitchedOff: async () => mockState.workspaceToolsOff,
+}));
 vi.mock("~/components/AI/hooks/useGetAppWidgets", () => ({
   useGetWidgetsStore: {
     getState: () => ({
@@ -129,12 +128,15 @@ vi.mock("~/lib/state/skillsLibrary", () => ({
     selector: (state: Record<string, unknown>) => unknown,
   ) =>
     selector({
-      getSkillsCatalog: () => [],
+      getSkillsCatalog: () => mockState.skillsCatalog,
       getSkillBySlug: () => undefined,
       skills: [],
     }),
 }));
 vi.mock("~/lib/utils", () => ({ extractUrlsFromText: () => [] }));
+vi.mock("~/hooks/usePlugins", () => ({
+  refreshPluginSkills: () => mockState.refreshPluginSkills(),
+}));
 
 import { useAiFetchRequestInit } from "~/components/AI/hooks/useAiFetchRequestInit";
 import type { ArtifactT, CopilotWidget } from "~/lib/state/copilot";
@@ -184,6 +186,9 @@ describe("useAiFetchRequestInit", () => {
     mockState.catalog = {};
     mockState.selectedCopilot.features["mcp-tools"] = false;
     mockState.customFeatureStates = {};
+    mockState.workspaceToolsOff = false;
+    mockState.skillsCatalog = [];
+    mockState.refreshPluginSkills.mockReset().mockResolvedValue(undefined);
     delete (mockState.selectedCopilot.features as Record<string, unknown>).model;
     useCopilotAccessStore.setState({ access: null });
   });
@@ -303,6 +308,20 @@ describe("useAiFetchRequestInit", () => {
     }
   });
 
+  it("tells the agent when the user switched every Workspace tool off", async () => {
+    mockState.selectedCopilot.features["mcp-tools"] = true;
+    for (const payload of await getPayloads())
+      expect(payload.workspace_options["workspace-tools"]).toBeUndefined();
+
+    mockState.workspaceToolsOff = true;
+    for (const payload of await getPayloads())
+      expect(payload.workspace_options["workspace-tools"]).toBe("off");
+
+    mockState.selectedCopilot.features["mcp-tools"] = false;
+    for (const payload of await getPayloads())
+      expect(payload.workspace_options["workspace-tools"]).toBeUndefined();
+  });
+
   it("tells the agent when the user switched Web Search off, and when on", async () => {
     (mockState.selectedCopilot.features as Record<string, unknown>)[
       "workspace-web-search"
@@ -418,6 +437,19 @@ describe("useAiFetchRequestInit", () => {
     mockState.selectedCopilot.features["mcp-tools"] = false;
     for (const payload of await getPayloads())
       expect(payload.widgets.extra).toEqual([mockState.allWidget]);
+  });
+
+  it("sends the skills as the API gives them when the request is built", async () => {
+    mockState.skillsCatalog = [{ slug: "old-chart", description: "Old charts" }];
+    mockState.refreshPluginSkills.mockImplementation(async () => {
+      mockState.skillsCatalog = [{ slug: "maps", description: "Maps" }];
+    });
+
+    const payloads = await getPayloads();
+
+    expect(mockState.refreshPluginSkills).toHaveBeenCalledTimes(2);
+    for (const payload of payloads)
+      expect(payload.skills_catalog).toEqual([{ slug: "maps", description: "Maps" }]);
   });
 
   it("sends a picked skill of the agent's by its slug, without instructions", async () => {
