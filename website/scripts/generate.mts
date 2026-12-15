@@ -17,7 +17,7 @@ import { checkAgreement } from "./lib/agreement.mts";
 import { collectCss } from "./lib/css.mts";
 import { collectAgent, collectAgentApi } from "./lib/agent.mts";
 import { collectBridge } from "./lib/bridge.mts";
-import { checkAbuseCases, checkCoverage, checkExampleListings, checkReferenceLinks, checkRoutes, checkSettingNames } from "./lib/coverage.mts";
+import { checkAbuseCases, checkComposeVariables, checkCoverage, checkExampleListings, checkReferenceLinks, checkRoutes, checkSettingNames } from "./lib/coverage.mts";
 import { collectEnv } from "./lib/env.mts";
 import { collectIframe } from "./lib/iframe.mts";
 import { collectPlugins } from "./lib/plugins.mts";
@@ -72,8 +72,10 @@ const settingNames = new Set<string>([
   ...env.agent.map((variable) => variable.name),
   ...(outputs.webConfig as WebConfigData).groups.flatMap((group) => group.fields.flatMap((field) => [field.containerVariable, field.buildVariable])),
   ...(outputs.webConfig as WebConfigData).buildVariables.map((variable) => variable.name),
+  ...(outputs.webConfig as WebConfigData).containerVariables,
 ]);
 checkSettingNames(settingNames, ["docs/reference/configuration/overview.md", "docs/reference/css/html-documents.mdx"]);
+checkComposeVariables("docker-compose.yml", "docs/tutorials/build-from-source/run-the-stack-from-source.md");
 checkCoverage(outputs.plugins as PluginsData, outputs.agent as AgentData);
 checkRoutes(outputs.api as ApiData, outputs.agent as AgentData, outputs.plugins as PluginsData);
 
