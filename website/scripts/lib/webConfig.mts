@@ -6,6 +6,7 @@ import { fromRepo } from "./paths.mts";
 
 const SCHEMA_FILE = "frontend/src/lib/runtimeConfigSchema.ts";
 const APP_CONFIG_FILE = "frontend/app-config.js";
+const NGINX_FILE = "frontend/nginx.conf";
 
 const ZOD_STUB = `
 const node = (kind, extra = {}) => {
@@ -95,5 +96,11 @@ export async function collectWebConfig(): Promise<WebConfigData> {
     if (variable.description.trim() === "") throw new Error(`${name} has no description in ${SCHEMA_FILE}`);
     return { name, ...variable };
   });
-  return { groups: [...groups.values()], buildVariables };
+  const containerVariables = Array.from(
+    readFileSync(fromRepo(NGINX_FILE), "utf8").matchAll(/^env ([A-Z0-9_]+);$/gm),
+    (match) => match[1] as string,
+  );
+  const unpassed = appConfig.default.FIELDS.map(([, , variable]) => variable).filter((variable) => !containerVariables.includes(variable));
+  if (unpassed.length > 0) throw new Error(`${NGINX_FILE} does not pass ${unpassed.join(", ")} to ${APP_CONFIG_FILE}`);
+  return { groups: [...groups.values()], buildVariables, containerVariables };
 }

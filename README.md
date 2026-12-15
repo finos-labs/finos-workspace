@@ -32,7 +32,15 @@ The docs are built from the Markdown and MDX in [`docs/`](docs/) with Docusaurus
 
 ## Quick start
 
-You need Docker with Docker Compose, Python 3, and a GitHub personal access token (classic) with the `read:packages` scope.
+FINOS Workspace runs on your computer with Docker Compose, from the released images or from a clone of this repository. Both ways work on a Mac with Apple silicon: the images hold x86-64 code, and Docker runs them through emulation, which is slower but works.
+
+### Run the released images
+
+The released images are on Docker Hub, so you need no clone and no account. You need Docker with Docker Compose 2.24 or later, and Python 3.6 or later to write the secrets. The [Quick start guide](https://workspace.finos.org/quick-start?images=docker-hub) gives the `compose.yaml` to copy, which lists every setting of every container and says which are required, and the command that writes the secrets into `.env`. Then `docker compose up` downloads the images and starts FINOS Workspace.
+
+### Build from source
+
+You need Git, Docker with Docker Compose and at least 8 GB of memory for Docker, Python 3.10 or later (the `/usr/bin/python3` of macOS is 3.9 and fails), and a GitHub personal access token (classic) with the `read:packages` scope.
 
 ```bash
 # 1. Get the code
@@ -45,7 +53,7 @@ echo <token> | docker login ghcr.io -u <github-username> --password-stdin
 # 3. Write the local settings and secrets
 (cd backend-api/backend && python3 -m scripts.create_local_env --admin-email <your-email>)
 
-# 4. Start everything (on Apple silicon: PLATFORM=linux/arm64 docker compose up --build)
+# 4. Start everything (the images are linux/amd64; Apple silicon runs them through emulation)
 docker compose up --build
 
 # 5. In a second terminal, when the stack is up, set your password
@@ -54,11 +62,11 @@ docker compose run --rm init python -m scripts.init_users --new-password <your-e
 
 Open <http://localhost:3000> and sign in with your email address and password.
 
-To let the AI agent answer questions, set `DEFAULT_MODEL` and your model provider's API key in `agent/.env`, then run `docker compose up -d`.
+Step 3 also names three administrators for AI tools, `workspace-dev1@example.com` to `workspace-dev3@example.com`, and the first start gives them the known passwords `WorkspaceDev!1` to `WorkspaceDev!3`. To leave them out, add `--no-extra-admins` to step 3.
 
-To pull the images from Docker Hub instead of building them, which needs no token, follow the [Quick start guide](https://workspace.finos.org/quick-start?images=docker-hub).
+To let the AI agent answer questions, set `DEFAULT_MODEL` and your model provider's API key in `agent/.env`, then run `docker compose up -d`. [Run the stack from source](https://workspace.finos.org/tutorials/build-from-source/run-the-stack-from-source) lists every setting of this stack.
 
-The [Quick start guide](https://workspace.finos.org/quick-start) continues from here: you write a small data backend and put its first widget on a dashboard.
+The [Quick start guide](https://workspace.finos.org/quick-start) continues from either way: you write a small data backend and put its first widget on a dashboard.
 
 ## Container images
 
