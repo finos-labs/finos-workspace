@@ -15,7 +15,7 @@ description: Runs FINOS Workspace on a workstation with either the hot-reload de
 | `python3` 3.10 or later, standard library only; the 3.9 `/usr/bin/python3` of macOS fails | first start | first start |
 | `curl`, and `make` (WSL on Windows) | both | `curl` only |
 | `docker login ghcr.io` with a token that has `read:packages` | no | yes, for `ghcr.io/finos-labs/finos-node` |
-| Apple silicon | `export PLATFORM=linux/arm64` in the shell before any `make` or `docker compose` | same |
+| Apple silicon | `export PLATFORM=linux/arm64` in the shell before any `make` or `docker compose` | nothing to set: the images are `linux/amd64` and run through emulation |
 
 ## Choose a stack
 
@@ -181,7 +181,6 @@ After a reset, set the password again. The root services have `restart: unless-s
 | Root `docker compose` stops because `envs/.env` or `agent/.env` is missing | Built-image stack, step 2 |
 | `IsADirectoryError` for `user_create.json` in the `init` logs | `docker compose down`, `rmdir backend-api/backend/user_create.json && echo '{}' > backend-api/backend/user_create.json`, then `docker compose up -d` |
 | Root build cannot pull `ghcr.io/finos-labs/finos-node` | Built-image stack, step 1 |
-| Root `web` build fails with `PLATFORM=linux/arm64` | `unset PLATFORM` and build again: the `finos-node` base is `linux/amd64` only, so Docker builds through emulation |
 | `<your-email> is not an administrator of this FINOS Workspace.` | Use the `[[admins]]` email of `config.toml`; start the stack once so `init` creates it |
 | `Password must be at least 8 characters long, ...` | Follow the rule in development stack, step 3 |
 | Sign-in fails | `make logs s=backend` (root: `docker compose logs api`) |
