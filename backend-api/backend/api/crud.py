@@ -1,19 +1,25 @@
 import json
 import re
+import string
 from datetime import (
+    UTC,
     date as dateType,
     datetime,
+    time,
+    timedelta,
 )
-from typing import Any, Literal, TypedDict, TypeVar
+from typing import Any, Literal, NamedTuple, TypedDict, TypeVar
 from uuid import UUID
 
 from fastapi import HTTPException
 from loguru import logger
 from pydantic import BaseModel
-from sqlalchemy import Select, and_, case, delete, func, insert, or_, select, update
+from sqlalchemy import and_, case, delete, false, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import contains_eager, defer
+from sqlalchemy.orm import defer, load_only, raiseload
+from sqlalchemy.orm.attributes import set_committed_value
+from sqlalchemy.sql.elements import ColumnElement
 
 from api import base, models, schemas
 from api.models import (
@@ -130,6 +136,11 @@ async def bulk_dashboard_insert_update(  # noqa: PLR0912
 
 EXTRACT_HREF_REGEX = r"(?:<a\s+(?:[^>]*?\s+)?href=(['\"])(.*?)\1.*?>)(.*?)(?:<\/a>)"
 EXTRACT_TAGS_CONTEXT_REGEX = r"(?:<.*?>)(.*?)(?:<\/.*?>)"
+SEARCHABLE_TEXT_MAX_BYTES = 65_535
+
+
+def _within_text_column(text: str) -> str:
+    return text.encode(errors="ignore")[:SEARCHABLE_TEXT_MAX_BYTES].decode(errors="ignore")
 
 
 def to_searchable_text(msg: dict[str, Any]) -> str | None:
@@ -137,12 +148,12 @@ def to_searchable_text(msg: dict[str, Any]) -> str | None:
         return None
 
     if msg.get("role") == "human":
-        return text
+        return _within_text_column(text)
 
     text = re.sub(EXTRACT_HREF_REGEX, r"\2", text)
     text = re.sub(EXTRACT_TAGS_CONTEXT_REGEX, r"\1", text)
 
-    return "".join([e.lower() for e in text if e.isalnum() or e.isspace()])
+    return _within_text_column(text)
 
 
 class InsertUpdateDelete(TypedDict):
@@ -264,82 +275,245 @@ async def bulk_copilot_chats_insert_update(
     await db.commit()
 
 
-SelectT = TypeVar("SelectT", bound=Select)
+CHAT_SEARCH_LIMIT = 50
+CHAT_SEARCH_MAX_WORDS = 8
+CHAT_SEARCH_MAX_WORD_CHARS = 64
+CHAT_SEARCH_MESSAGES = 3
+SEARCH_OPERATOR_PREFIXES = "'=^\""
+SEARCH_OPERATOR_SUFFIXES = '$"'
+SEARCH_EXCLUDED_WORD = "!"
+SEARCHED_ROLES = (base.ChatMessageRole.human, base.ChatMessageRole.ai)
+REGEX_SPECIAL = frozenset(string.punctuation)
 
 
-def prefix_match_last_word(search_term: str) -> str:
-    body = search_term.removesuffix("\n")
-    if body and (body[-1].isalnum() or body[-1] == "_"):
-        return f"{body}:*{search_term[len(body) :]}"
-    return search_term
+class ChatSearchTerms(NamedTuple):
+    alternatives: list[list[str]]
+    words: list[str]
+    phrases: list[list[str]]
+
+    def position(self, word: str) -> int:
+        return [w.lower() for w in self.words].index(word.lower())
 
 
-def get_match_exprs(search_term: str) -> list:
-    vector_match_exprs = []
-    match_exprs = []
-
-    if settings.DATABASE_TYPE == "postgresql":
-        search_term = prefix_match_last_word(search_term)
-
-    for w in search_term.split():
-        word = w.strip()
-        if len(word) < 3:  # ruff:ignore[magic-value-comparison]
-            continue
-        if settings.DATABASE_TYPE == "postgresql":
-            vector_match_exprs.extend(
-                [
-                    models.ChatMessages.search_vector.match(word),
-                    models.CopilotChat.search_vector.match(word),
-                ]
-            )
-
-        word = re.sub(r"[^a-zA-Z0-9]", "", word)
-        match_exprs.extend(
-            [
-                models.ChatMessages.searchable_content.contains(word),
-                models.CopilotChat.label.contains(word),
-            ]
-        )
-    return vector_match_exprs + match_exprs
+def _search_word(word: str) -> str | None:
+    if word.startswith(SEARCH_EXCLUDED_WORD):
+        return None
+    word = word.lstrip(SEARCH_OPERATOR_PREFIXES).rstrip(SEARCH_OPERATOR_SUFFIXES)
+    return word[:CHAT_SEARCH_MAX_WORD_CHARS] or None
 
 
-def dialect_query(query: SelectT, search_term: str) -> SelectT:
-    match_exprs = get_match_exprs(search_term)
-    if settings.DATABASE_TYPE == "mysql":
-        search_term = search_term.replace("'", "")
-        msg_match = models.ChatMessages.searchable_content.match(
-            search_term, with_query_expansion=True
-        )
-        label_match = models.CopilotChat.label.match(
-            search_term, with_query_expansion=True
-        )
+def chat_search_terms(search_term: str) -> ChatSearchTerms:
+    parts: list[list[str]] = []
+    for part in search_term.split("|")[:CHAT_SEARCH_MAX_WORDS]:
+        words: dict[str, str] = {}
+        for raw in part.split():
+            if word := _search_word(raw):
+                words.setdefault(word.lower(), word)
+        if words:
+            parts.append(list(words.values()))
 
-        return query.where(or_(*[msg_match, label_match, *match_exprs])).order_by(
-            msg_match.desc(),
-            models.ChatMessages.searchable_content.contains(search_term).desc(),
-            label_match.desc(),
-        )
+    alternatives: list[list[str]] = [[] for _ in parts]
+    kept = 0
+    for rank in range(max((len(words) for words in parts), default=0)):
+        for alternative, words in zip(alternatives, parts, strict=True):
+            if rank < len(words) and kept < CHAT_SEARCH_MAX_WORDS:
+                alternative.append(words[rank])
+                kept += 1
 
-    if settings.DATABASE_TYPE == "postgresql":
-        order_by_clause = func.ts_rank(
-            models.ChatMessages.search_vector,
-            func.plainto_tsquery("simple", search_term),
-        )
-        return query.where(
-            models.ChatMessages.search_vector.is_not(None),
-            models.CopilotChat.search_vector.is_not(None),
-            or_(*match_exprs),
-        ).order_by(order_by_clause.desc())
+    distinct: dict[str, str] = {}
+    for alternative in alternatives:
+        for word in alternative:
+            distinct.setdefault(word.lower(), word)
+    phrases = [alternative for alternative in alternatives if len(alternative) > 1]
+    return ChatSearchTerms(alternatives, list(distinct.values()), phrases)
 
+
+def _regex_literal(text: str) -> str:
+    return "".join(f"\\{e}" if e in REGEX_SPECIAL else e for e in text)
+
+
+def _has(column: ColumnElement, text: str) -> ColumnElement[bool]:
     if settings.DATABASE_TYPE == "sqlite":
-        search_term = search_term.replace("'", "")
+        return column.regexp_match(f"(?i){_regex_literal(text)}")
+    return column.icontains(text, autoescape=True)
 
-        return query.where(or_(*match_exprs)).order_by(
-            models.ChatMessages.searchable_content.contains(search_term).desc(),
-            models.CopilotChat.label.contains(search_term).desc(),
+
+def _has_at_word_start(column: ColumnElement, text: str) -> ColumnElement[bool]:
+    if not text[0].isalnum():
+        return _has(column, text)
+    return and_(_has(column, text), column.regexp_match(f"(?i)(^|\\W|_){_regex_literal(text)}"))
+
+
+def _title_has(word: str, *, at_start: bool = False) -> ColumnElement[bool]:
+    label = models.CopilotChat.label
+    return _has_at_word_start(label, word) if at_start else _has(label, word)
+
+
+def _message_has(word: str, *, at_start: bool = False) -> ColumnElement[bool]:
+    text = models.ChatMessages.searchable_content
+    return _has_at_word_start(text, word) if at_start else _has(text, word)
+
+
+def _message_has_phrase(words: list[str]) -> ColumnElement[bool]:
+    return _has_at_word_start(models.ChatMessages.searchable_content, " ".join(words))
+
+
+def _flag(condition: ColumnElement[bool]) -> ColumnElement[int]:
+    return case((condition, 1), else_=0)
+
+
+def _message_flags(terms: ChatSearchTerms, *, per_chat: bool) -> list:
+    def column(condition: ColumnElement[bool], name: str):
+        flag = _flag(condition)
+        return (func.max(flag) if per_chat else flag).label(name)
+
+    return [
+        *[column(_message_has(word), f"w{i}") for i, word in enumerate(terms.words)],
+        *[column(_message_has(word, at_start=True), f"s{i}") for i, word in enumerate(terms.words)],
+        *[column(_message_has_phrase(phrase), f"p{j}") for j, phrase in enumerate(terms.phrases)],
+    ]
+
+
+def _searched_messages(user_uuid: UUID, terms: ChatSearchTerms) -> tuple[ColumnElement[bool], ...]:
+    return (
+        models.ChatMessages.user_uuid == user_uuid,
+        models.ChatMessages.role.in_(SEARCHED_ROLES),
+        models.ChatMessages.searchable_content.is_not(None),
+        or_(*[_message_has(word) for word in terms.words]),
+    )
+
+
+def _utc(value: datetime) -> datetime:
+    return value.astimezone(UTC) if value.tzinfo else value
+
+
+def _created_between(
+    start_date: dateType | datetime | None, end_date: dateType | datetime | None
+) -> list[ColumnElement[bool]]:
+    created = models.CopilotChat.created_date
+    conditions = []
+    if isinstance(start_date, datetime):
+        conditions.append(created >= _utc(start_date))
+    elif start_date:
+        conditions.append(created >= datetime.combine(start_date, time.min, UTC))
+    if isinstance(end_date, datetime):
+        conditions.append(created <= _utc(end_date))
+    elif end_date:
+        conditions.append(created < datetime.combine(end_date + timedelta(days=1), time.min, UTC))
+    return conditions
+
+
+def _ranked_chats_query(user_uuid: UUID, terms: ChatSearchTerms, created: list[ColumnElement[bool]]):
+    message = models.ChatMessages
+    chat = models.CopilotChat
+    in_range = [message.chat_uuid.in_(select(chat.uuid).where(chat.user_uuid == user_uuid, *created))]
+    found = (
+        select(message.chat_uuid)
+        .add_columns(*_message_flags(terms, per_chat=True))
+        .where(*_searched_messages(user_uuid, terms), *(in_range if created else []))
+        .group_by(message.chat_uuid)
+        .subquery()
+    )
+    latest = (
+        select(message.chat_uuid, func.max(message.created_date).label("at"))
+        .where(message.user_uuid == user_uuid)
+        .group_by(message.chat_uuid)
+        .subquery()
+    )
+
+    def anywhere(word: str) -> ColumnElement[bool]:
+        return or_(_title_has(word), found.c[f"w{terms.position(word)}"] == 1)
+
+    def at_start(word: str) -> ColumnElement[bool]:
+        return or_(_title_has(word, at_start=True), found.c[f"s{terms.position(word)}"] == 1)
+
+    def title_starts(word: str) -> ColumnElement[bool]:
+        return _title_has(word, at_start=True)
+
+    def every(test, alternative: list[str]) -> ColumnElement[bool]:
+        return and_(*[test(word) for word in alternative])
+
+    alternatives = terms.alternatives
+    title_phrase = or_(*[title_starts(" ".join(words)) for words in alternatives])
+    title_words = or_(*[every(title_starts, words) for words in alternatives])
+    message_phrase = or_(false(), *[found.c[f"p{j}"] == 1 for j in range(len(terms.phrases))])
+
+    return (
+        select(chat)
+        .outerjoin(found, found.c.chat_uuid == chat.uuid)
+        .outerjoin(latest, latest.c.chat_uuid == chat.uuid)
+        .where(
+            chat.user_uuid == user_uuid,
+            chat.label.is_not(None),
+            *created,
+            or_(*[every(anywhere, words) for words in alternatives]),
+        )
+        .options(raiseload(chat.messages), defer(chat.artifacts))
+        .order_by(
+            _flag(title_phrase).desc(),
+            _flag(title_words).desc(),
+            _flag(message_phrase).desc(),
+            sum(_flag(at_start(word)) for word in terms.words).desc(),
+            func.coalesce(latest.c.at, chat.created_date).desc(),
+            chat.uuid,
+        )
+        .limit(CHAT_SEARCH_LIMIT)
+    )
+
+
+def _best_messages(rows: list, terms: ChatSearchTerms) -> list[UUID]:
+    words = range(len(terms.words))
+
+    def rank(row) -> tuple:
+        return (
+            -max((row[f"p{j}"] for j in range(len(terms.phrases))), default=0),
+            -sum(row[f"s{i}"] for i in words),
+            -sum(row[f"w{i}"] for i in words),
+            row["role"] != base.ChatMessageRole.human,
+            row["created_date"] or datetime.min,
         )
 
-    return query
+    ranked = sorted(rows, key=rank)
+    picked: dict[UUID, Any] = {}
+    covered: set[int] = set()
+    for flag in ("s", "w"):
+        for row in ranked:
+            if has := {i for i in words if row[f"{flag}{i}"]} - covered:
+                picked.setdefault(row["uuid"], row)
+                covered |= has
+    for row in ranked:
+        if len(picked) >= CHAT_SEARCH_MESSAGES:
+            break
+        picked.setdefault(row["uuid"], row)
+    return [row["uuid"] for row in sorted(picked.values(), key=rank)]
+
+
+async def _matched_messages(
+    db: AsyncSession, user_uuid: UUID, chat_uuids: list[UUID], terms: ChatSearchTerms
+) -> dict[UUID, list[models.ChatMessages]]:
+    message = models.ChatMessages
+    hits = await db.execute(
+        select(message.uuid, message.chat_uuid, message.role, message.created_date)
+        .add_columns(*_message_flags(terms, per_chat=False))
+        .where(*_searched_messages(user_uuid, terms), message.chat_uuid.in_(chat_uuids))
+    )
+    by_chat: dict[UUID, list] = {}
+    for row in hits.mappings().all():
+        by_chat.setdefault(row["chat_uuid"], []).append(row)
+    picks = {chat_uuid: _best_messages(rows, terms) for chat_uuid, rows in by_chat.items()}
+
+    picked = [uuid for uuids in picks.values() for uuid in uuids]
+    if not picked:
+        return {}
+    loaded = await db.execute(
+        select(message)
+        .options(load_only(message.uuid, message.chat_uuid, message.content))
+        .where(message.user_uuid == user_uuid, message.uuid.in_(picked))
+    )
+    contents = {m.uuid: m for m in loaded.scalars().all()}
+    return {
+        chat_uuid: [contents[uuid] for uuid in uuids if uuid in contents] for chat_uuid, uuids in picks.items()
+    }
 
 
 async def search_copilot_chats(
@@ -349,32 +523,20 @@ async def search_copilot_chats(
     start_date: dateType | datetime | None = None,
     end_date: dateType | datetime | None = None,
 ) -> list[schemas.Chat | schemas.ChatInfo]:
-    query = (
-        select(models.CopilotChat)
-        .join(models.CopilotChat.messages)
-        .where(
-            models.CopilotChat.user_uuid == user_uuid,
-            models.CopilotChat.label.is_not(None),
-            models.ChatMessages.role.in_(["human", "ai"]),
-            models.ChatMessages.searchable_content.is_not(None),
-        )
-        .options(
-            contains_eager(models.CopilotChat.messages),
-            defer(models.CopilotChat.artifacts),
-        )
-        .execution_options(populate_existing=True)
-    )
-    query = dialect_query(query, search_term.strip())
+    terms = chat_search_terms(search_term)
+    if not terms.alternatives:
+        return []
 
-    if start_date:
-        query = query.where(models.CopilotChat.created_date >= start_date)
+    query = _ranked_chats_query(user_uuid, terms, _created_between(start_date, end_date))
+    chats = (await db.execute(query)).scalars().all()
+    if not chats:
+        return []
 
-    if end_date:
-        query = query.where(models.CopilotChat.created_date <= end_date)
+    messages = await _matched_messages(db, user_uuid, [chat.uuid for chat in chats], terms)
+    for chat in chats:
+        set_committed_value(chat, "messages", messages.get(chat.uuid, []))
 
-    results = await db.execute(query.limit(20))
-
-    return [schemas.Chat.from_row(x, True) for x in results.unique().scalars().all()]
+    return [schemas.Chat.from_row(chat, True) for chat in chats]
 
 
 T = TypeVar("T", bound="schemas.DashboardReturn | schemas.UserAppReturn")

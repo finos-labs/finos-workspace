@@ -919,8 +919,15 @@ async def delete_copilot_chats(
     response_model=list[schemas.Chat | schemas.ChatInfo],
     summary="Search the user's Copilot chats",
     description=(
-        "Returns the user's chats whose content matches `query`, which needs at least two characters. The optional "
-        "`start_date` and `end_date` limit the search to a time range."
+        "Returns up to 50 of the user's chats that hold every word of `query` in the title or in a message, case "
+        "ignored. The query needs at least two characters; `|` separates alternatives, any of which may match, a "
+        'word that starts with `!` is left out, and the marks `\'`, `=`, `^` and `"` before a word and `$` and `"` '
+        "after it are ignored. Chats whose title has the query at the start of a word come first, then those whose "
+        "title has every word at the start of a word, then those with a message that has the query as written at the "
+        "start of a word, then those where more words start a word, latest first. Each chat carries the messages "
+        "that best match: up to three, or one for each word when the words are spread over more messages. A date in "
+        "`start_date` or `end_date` includes that whole day in UTC; together they limit the search to chats created "
+        "in that range."
     ),
 )
 async def search_copilot_chats(
