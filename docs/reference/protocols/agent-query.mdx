@@ -64,6 +64,8 @@ A message is an object with a `role`.
 
 The agent gives the model the current turn only: the user's last message and what has happened since. The model reads earlier messages with a tool of its own when it needs them, so a long chat does not make every request more expensive.
 
+With the turn, the model gets one note that does not grow with the chat: how many messages came before, the last eight questions, each cut short, and which message answered the last question, or that the last question got no answer. Its core tool `recall_conversation` reads the earlier messages, the newest first, and the results of earlier tool calls as well. A tool result is read as data, at most 6,000 characters of it at a time, and a longer one is read in parts. The tool never reads a file or a skill, and never the parameters that the agent adds to a call itself.
+
 ### Widgets
 
 Each widget object describes one source of data that the user can reach. A widget may carry fields that the table does not list, and the agent passes them on. The `mcp_tool` field is a link from the widget to an MCP tool, as [MCP tool link](mcp-tool-link.md) describes.
@@ -73,6 +75,14 @@ Each widget object describes one source of data that the user can reach. A widge
 The tiers say how close a widget is to the user's question. `primary` holds the widgets that the user selected or mentioned, `secondary` holds the other widgets of the dashboard, and `extra` holds the rest of the catalog. The web app fills `extra` only when the descriptor has the feature `widget-global-search`.
 
 The model finds a widget with its tool `search_widgets`. The tool splits the query into words and keeps the widgets whose name, description, category, sub-category or origin contains at least one of them. It lists at most <AgentLimit name="searchResults" /> widgets, those that match more words first, and among widgets that match the same number of words, the nearer tier first. An empty query lists every widget, nearer tier first and then by name. Each result carries the widget's `uuid`, `widget_id`, `origin`, `kind` (`data`, `note` or `display`), `widget_type`, `params` and a `location` that is `added_to_context`, `on_dashboard` or `connected`, for the three tiers. The model passes a result's `uuid` to the tool that loads data, as [Widget data for the agent](agent-widget-data.mdx) describes.
+
+### Model settings
+
+`model_settings` holds the parameters that the user set for the model of the request. For the built-in agent that is the model in `workspace_options.model`, or `DEFAULT_MODEL` when the request names none. Its keys are those that the model's entry in the descriptor's [`model_settings`](../schemas/agents-json.mdx) lists, such as `{"temperature": 0.2, "num_ctx": 16384, "thinking": "off"}`. A parameter that the request leaves out keeps the model's own default.
+
+The built-in agent checks every value against the model's parameters before it calls the model. A key that the model does not take, a value out of bounds, or a reasoning effort together with a thinking budget gets a message in the chat, as [Refusals and errors](#refusals-and-errors) lists, and the model is not called. The agent then gives the values to the model in its provider's terms, which [Set a model's parameters](../../features/agent/choose-the-agent-model.mdx#set-a-models-parameters) lists for each provider. For an Ollama model the agent asks Ollama which parameters the model takes, so the bounds come from the model itself.
+
+The web app sends the same values with every request of the turn, and with the chat's title request, which [Agent HTTP API](../http-api/agent-api.mdx#helper-routes) describes.
 
 ### Limits on the request
 
@@ -232,6 +242,18 @@ data: {"eventType":"INFO","message":"Let me look at the sales data first, one mo
 
 The agent holds back the text of a model step until the step ends. When the step ends with no tool call, the text is the answer, and the agent sends it in one `copilotMessageChunk`, however long it is. It never sends the answer token by token. A client should still append the `delta` of every chunk it receives, in order, because another agent may send an answer in pieces. The agent removes from the answer the markers that models sometimes write, such as `artifact` and `citation` tags, and it turns image syntax into plain links, so that an answer cannot make the browser load an address that a document chose.
 
+### A turn without an answer
+
+Every turn ends in an answer, an artifact, a function call or a failure that the user can read. When a model step ends with none of them, for example because the model only reasoned, only suggested follow-up questions, stopped without text, or its stream was cut off, the agent gives the model one more pass. It tells the model what it did and asks for the answer, and it names a tool call that the stream cut off before its arguments were complete. There is no second pass when the provider's content filter stopped the response.
+
+When the second pass delivers nothing either, the agent answers with a message that says what ran and why the model stopped, for example ``I ran `web_search`, but the model stopped before composing a final answer. It reached its output limit before it wrote the answer.`` A tool call that the agent rejected is named as rejected, never as run.
+
+An answer that ended early is shown with a note in italics at its end and a status update of type `WARNING` with the same text: `The answer was cut off at the model's output limit.`, `The provider's content filter stopped the answer here.` or `The response ended before the model finished the answer.`
+
+When a response closes without an answer, an artifact, a function call or an error, the web app shows `The agent ended its reply without an answer. Ask again to retry.` in the chat. [The metrics](../http-api/agent-api.mdx#metrics) count these turns under the outcomes `failed` and `empty` of `agent_queries_total`.
+
+### Artifacts and citations in the answer
+
 The web app puts an artifact in the answer at the point where the event arrives and a citation after the text that it follows. A typical complete response to a question that loaded one widget looks like this, with the artifact's HTML left out:
 
 ```
@@ -290,6 +312,10 @@ For a `get_widget_data` result the agent reads `content` as text, fetches a `url
 
 The browser runs one function call at a time and posts again after each result. When the model asks for multiple calls in one step, the agent emits them in order and carries the remaining calls in `extra_state.pending_tool_calls`. Each MCP call identifies its server and tool. On the next request, the agent checks that the tool is still available and validates its arguments before emitting it. It asks the model again after the queue drains.
 
+### The model's own calls across requests
+
+A model gives each of its tool calls an id, and a provider can return reasoning that has to go back to it with the call. Before the agent emits a function call, it keeps the turn's exchange with the model, which is the model's calls, their ids, the provider's reasoning and the results so far, each cut short, for an hour, under the chat and the model, and it puts `transcript_id` and `tool_call_id` in `extra_state`. A call queued in `pending_tool_calls` carries its own `tool_call_id`. The next request restores the exchange and gives the browser's result to the model as the result of that call. A call of the same step that never ran is closed with `This call was not run.`, so the model never sees a call without a result. When the exchange is gone, or belongs to another model or another chat, the results reach the model as notes instead.
+
 ### Extra state
 
 The agent chooses the content of `extra_state`, and the browser stores it with the call and returns it unchanged in the `tool` message. Because the state passes through the browser, an agent has to treat it as input that a user could have edited. The agent reads only the keys below, checks the size and the type of each, and ignores a value that does not fit.
@@ -327,4 +353,4 @@ Before the stream starts, the agent can refuse a request with an ordinary HTTP s
 | 503 | `The FINOS Workspace API is not available` | The agent needs the API to check the user and cannot reach it. |
 | 503 | `The agent is busy signing users in. Try again in a moment.` | Too many sign-in checks are waiting for the API. The response has `Retry-After: 1`. |
 
-Some refusals depend on the user's rights and are therefore sent as an ordinary answer, with the status 200 and one `copilotMessageChunk`, so that the user reads them in the chat. They are the message of the API when the user has reached the usage limit, `The model ... is not available here.` when `workspace_options.model` names a model that this deployment does not offer, `Your role does not allow the model ...` when a role forbids it, and a notice that the question needed more steps than a question may take. When no model is configured at all, the response holds a `copilotStatusUpdate` of type `ERROR` and a `copilotMessageChunk` with the same message. A failure after the stream has started is reported as a `copilotStatusUpdate` of type `ERROR`, and the stream then ends.
+Some refusals depend on the user's rights and are therefore sent as an ordinary answer, with the status 200 and one `copilotMessageChunk`, so that the user reads them in the chat. They are the message of the API when the user has reached the usage limit, `The model ... is not available here.` when `workspace_options.model` names a model that this deployment does not offer, `Your role does not allow the model ...` when a role forbids it, a notice that the question needed more steps than a question may take, and a message that names a parameter of `model_settings` that the model does not take or a value out of its bounds, such as `The model ollama:qwen3:0.6b has no setting "reasoning_effort".`, `Context length must be at most 40960 for the model ollama:qwen3:0.6b.` or `Set either Reasoning effort or Thinking budget for the model openrouter:..., not both.` When no model is configured at all, the response holds a `copilotStatusUpdate` of type `ERROR` and a `copilotMessageChunk` with the same message. A failure after the stream has started is reported as a `copilotStatusUpdate` of type `ERROR`, and the stream then ends.

@@ -1,4 +1,5 @@
 import { AUTH_MODES } from "./env-reference.ts";
+import { modelParametersProblem } from "./model-settings.ts";
 import { transcribeModelProblem } from "./transcribe.ts";
 
 export type AuthConfig =
@@ -142,6 +143,9 @@ export function loadConfig(env: Env = process.env): ServerConfig {
 
   const transcribeProblem = transcribeModelProblem(env);
   if (transcribeProblem) problems.push(transcribeProblem);
+
+  const parametersProblem = modelParametersProblem(env);
+  if (parametersProblem) problems.push(parametersProblem);
 
   const models = configuredModels(env);
   for (const model of models) {

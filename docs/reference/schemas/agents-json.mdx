@@ -22,6 +22,12 @@ The fields below are generated from the schema that the web app validates the fi
       title: "Feature setting",
       description: "The object that a key of `features` holds when it describes a setting that the user can change.",
     },
+    {
+      name: "Model parameter",
+      title: "Model parameter",
+      description:
+        "The object that `model_settings` holds for each parameter of a model, under the model's id and the parameter's key, such as `temperature`. Its `type` is `number` or `select`.",
+    },
   ]}
 />
 
@@ -33,7 +39,7 @@ The web app knows these keys of `features`. A key set to `true` switches the fea
 
 ## Example
 
-This is the file that a running the agent answers with. The agent's exporter writes it with `DEFAULT_MODEL`, `AGENT_MODELS` and `AGENT_TRANSCRIBE_MODEL` set, and the agent builds it in `agent/src/routes/agents.ts`.
+This is the file that a running agent answers with. The agent's exporter writes it with `DEFAULT_MODEL`, `AGENT_MODELS` and `AGENT_TRANSCRIBE_MODEL` set to an OpenAI model, so `model_settings` lists the parameters that the agent offers for an OpenAI model. The agent builds it in `agent/src/routes/agents.ts`.
 
 <AgentsFileExample />
 
@@ -43,3 +49,5 @@ This is the file that a running the agent answers with. The agent's exporter wri
 - A 401 means that the agent refused the request, a 404 means that the file does not exist, and a file that does not match the schema is reported as an invalid agents file.
 - The web app merges the entry `default_agent` of the default agent into its own definition of the default agent, so the models, skills and settings that the agent declares appear in the interface without a change to the app. The Admin → Roles dialog uses the same entry to list the models that a role can be granted.
 - The settings travel in the `workspace_options` of the request that [the query protocol](../protocols/agent-query.mdx) describes.
+- The parameters in `model_settings` appear under **Model settings** in the chat's settings, for the model that the chat uses: a `number` parameter as a field that takes a number between `min` and `max`, and a `select` parameter as a list of its `options` with **Model default** first. The web app keeps the values that a user sets per agent and model in the browser, and sends them in the `model_settings` of every question and every [function call](../protocols/agent-query.mdx#function-calls) of a chat that uses the model. A value that the user leaves alone, or that does not fit the parameter, is not sent, unless the parameter has a `default`, which is then sent in its place. An agent that lists a model without parameters, or no `model_settings` at all, gets no `model_settings` in its requests.
+- An agent that declares `model_settings` checks the values again, because a request can carry any value. The built-in agent answers a value that the model does not take, or one out of bounds, with a message in the chat that names the parameter and its bounds, and does not call the model.

@@ -179,6 +179,29 @@ describe("other providers", () => {
     expect(seen[0].body.truncate).toBeUndefined();
   });
 
+  it("tells OpenRouter which texts are documents and which are questions", async () => {
+    process.env.AGENT_EMBED_MODEL = "openrouter:nvidia/nemotron-3.5-embed-1b:free";
+    process.env.OPENROUTER_API_KEY = "or-key";
+    const seen = recordRequests();
+    await embedChunks([chunk(0)]);
+    await upsertDocument("c-or", {
+      id: "d",
+      name: "d.pdf",
+      format: "pdf",
+      chunks: [chunk(0)],
+      embeddings: [[1, 0, 0]],
+      ingestedAt: 0,
+    });
+    await retrieve("c-or", "what is the budget?", { topK: 1 });
+    expect(seen.map((request) => request.url)).toEqual([
+      "https://openrouter.ai/api/v1/embeddings",
+      "https://openrouter.ai/api/v1/embeddings",
+    ]);
+    expect(seen[0].body).toMatchObject({ model: "nvidia/nemotron-3.5-embed-1b:free", input: ["text 0"], input_type: "document" });
+    expect(seen[1].body).toMatchObject({ input: ["what is the budget?"], input_type: "query" });
+    expect(seen[0].body.truncate).toBeUndefined();
+  });
+
   it("resolves an OpenRouter model", () => {
     process.env.AGENT_EMBED_MODEL = "openrouter:vendor/some-embed-model";
     process.env.OPENROUTER_API_KEY = "or-key";

@@ -74,7 +74,7 @@ describe("get_widget_data — malformed input is rejected without emit", () => {
     expect(findWarn(events)).toBeDefined();
   });
 
-  it("does not run a corrected follow-up call after malformed widget data input", async () => {
+  it("runs the corrected call the model makes after its malformed widget data input was rejected", async () => {
     const events = await collectGenerator(
       runAgentLoop({
         request: { messages: [{ role: "human", content: "go" }] } as QueryRequest,
@@ -88,7 +88,7 @@ describe("get_widget_data — malformed input is rejected without emit", () => {
         conversationId: "malformed-3",
       }),
     );
-    expect(findFunctionCall(events, "get_widget_data")).toBeUndefined();
+    expect(JSON.stringify(findFunctionCall(events, "get_widget_data"))).toContain("w-good");
     expect(findWarn(events)).toBeDefined();
   });
 });

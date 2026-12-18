@@ -109,6 +109,48 @@ describe("recall_conversation — limits", () => {
     expect(text).toContain("more characters of #");
   });
 
+  it("keeps the newest messages when the latest do not all fit, and says older ones were left out", async () => {
+    const long = (n: number) => `answer ${n} ${"word ".repeat(1_400)}`;
+    const messages: Message[] = [];
+    for (let k = 1; k <= 5; k++) messages.push(human(`question ${k}`), ai(long(k)));
+    messages.push(human("now"));
+    const text = await recall(messages, { last: 10 });
+    expect(text).toContain("#10 assistant: answer 5");
+    expect(text).toContain("#9 user: question 5");
+    expect(text).not.toContain("#1 user");
+    expect(text.indexOf("[More messages were left out")).toBeLessThan(text.indexOf("#"));
+  });
+
+  it("reads one long message whole up to the limit of a call, and the rest from where it was cut", async () => {
+    const answer = `${"a".repeat(15_000)}${"b".repeat(10_000)}END`;
+    const messages = [human("q"), ai(answer), human("now")];
+    const first = await recall(messages, { last: 1 });
+    expect(first).toContain("a".repeat(15_000));
+    expect(first).toContain("read on with from 2 and start 20000");
+    expect(first).not.toContain("END");
+    const rest = await recall(messages, { from: 2, start: 20_000 });
+    expect(rest).toContain("[from character 20000]");
+    expect(rest).toContain("END");
+    expect(await recall(messages, { from: 2, start: 30_000 })).toContain("there is nothing from character 30000 on");
+  });
+
+  it("finds what an earlier tool returned", async () => {
+    const messages: Message[] = [
+      human("search the filings"),
+      {
+        role: "tool",
+        function: "execute_agent_tool",
+        input_arguments: { tool_name: "web_search", parameters: { query: "filings" } },
+        data: [{ items: [{ content: "The 10-K lists the codename Kestrel." }] }],
+      } as unknown as Message,
+      ai("I found the filing."),
+      human("now"),
+    ];
+    const text = await recall(messages, { query: "Kestrel" });
+    expect(text).toContain("#2 tool: Result of web_search");
+    expect(text).toContain("Kestrel");
+  });
+
   it("says so in the first question of a conversation", async () => {
     expect(await recall([human("first")])).toContain("no earlier messages");
   });
