@@ -36,7 +36,8 @@ export const manageAppsDescription = describeTool(
   "For list, returns each app with name, template_id, description, tab_count, " +
     "group_count, prompt_count, and allow_customization.",
   "For read, requires app_name (or template_id); returns the full app definition " +
-    "including tabs with layouts, parameter groups, and suggested prompts.",
+    "including tabs with layouts, parameter groups, suggested prompts, and the MCP servers " +
+    "that a backend app declares (mcp_servers, with name and url).",
   "For instantiate, requires app_name (or template_id); creates a fresh dashboard " +
     "from the app template and returns its dashboard_id. Pass that dashboard_id to " +
     "subsequent dashboard-targeting tools. activate defaults to true and routes the " +

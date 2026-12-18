@@ -21,6 +21,7 @@ export interface ProcessedBackendT<P extends string | SharedPromptT = SharedProm
   validatedUrl?: string;
   templates: ProcessedTemplate<P>[];
   isSharedSource?: boolean;
+  declaredMcpServers?: { name: string; url: string }[];
 }
 
 export function useProcessBackendWidgets() {
@@ -113,6 +114,9 @@ export function useProcessBackendWidgets() {
           validatedUrl,
           templates: filteredTemplates ?? [],
           isSharedSource: true,
+          declaredMcpServers: (templates ?? []).flatMap((template) =>
+            (template.mcpServers ?? []).map(({ name, url }) => ({ name, url })),
+          ),
         };
       } catch (err) {
         console.error(`Error processing backend ${backend.name}:`, err);

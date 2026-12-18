@@ -39,7 +39,7 @@ describe("validating a widget against the composed schema", () => {
       {
         pointer: "/type",
         message:
-          "`table` is not a widget type here, which has `markdown`, `html`, `newsfeed`, `pdf`, `iframe`, `test_chart`",
+          "`table` is not a widget type here, which has `markdown`, `html`, `mcp_app`, `newsfeed`, `pdf`, `iframe`, `test_chart`",
       },
     ]);
     expect(problems({ name: "N", description: "D", endpoint: "/n" })).toEqual([

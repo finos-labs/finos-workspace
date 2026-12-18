@@ -124,6 +124,8 @@ The stack reads its settings from these places:
 | `AI_COPILOT_ENABLED` | `true` | `true` shows the Agent in the web app |
 | `ALLOW_HTML_JS_EXECUTION` | `true` | `true` lets the scripts in HTML widgets and Agent artifacts run |
 | `UI_SHOW_COMPANION_MCP_MODE` | `true` | `true` shows the MCP Companion in the web app |
+| `MCP_APPS_SANDBOX_URL` | `http://*.sandbox.localhost:3001` | The address from which the web app frames [MCP Apps](../../features/widgets/add-an-mcp-app.md#run-the-sandbox-origin). The `*` gives each MCP server an origin of its own. |
+| `MCP_APPS_HOST_ORIGINS` | `WEB_URL`, or `http://localhost:3000` without it | The origins that may frame the MCP App sandbox, separated by spaces |
 | `AGENT_MEM_LIMIT` | `4g` | The memory limit of the agent's container and of its MCP server's container |
 | `WORKSPACE_PLUGINS_DIR` | `./widget-plugins` | The folder on your computer that holds the installed widget plugins |
 

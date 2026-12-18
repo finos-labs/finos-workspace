@@ -22,6 +22,8 @@ const mockRemoveWidget = vi.fn();
 const mockIsDashboardLocked = vi.fn((_dashboardId: string) => false);
 const mockGetDashboardWidgetData = vi.fn();
 const mockTriggerCustomEvent = vi.fn();
+const ONE_WIDGET_LAYOUT = [{ i: "widget-uuid-456", x: 0, y: 0, w: 20, h: 10 }];
+let mockMainTabLayout: Record<string, unknown>[] = ONE_WIDGET_LAYOUT;
 const mockGetDashboardInfo = vi.fn();
 const mockDeserializeDashboardTabId = vi.fn((...args: unknown[]) => args[0]);
 
@@ -52,7 +54,7 @@ vi.mock("~/lib/state/app", () => ({
             widgets: [],
             groups: [],
             gridLayout: {
-              "": [{ i: "widget-uuid-456", x: 0, y: 0, w: 20, h: 10 }],
+              "": mockMainTabLayout,
               charts: [],
             },
           },
@@ -122,6 +124,7 @@ describe("FINOS Workspace API", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMainTabLayout = ONE_WIDGET_LAYOUT;
     mockIsDashboardLocked.mockReturnValue(false);
     mockTriggerCustomEvent.mockReturnValue(true);
     mockGetTabWidgetById.mockImplementation(
@@ -528,6 +531,26 @@ describe("FINOS Workspace API", () => {
         }),
       ).toThrow(
         "Widget layout must fit inside the 40-column grid: x + w must be <= 40.",
+      );
+    });
+
+    it("keeps the widget's place among the others on its tab", () => {
+      mockMainTabLayout = [
+        { i: "widget-uuid-123", x: 0, y: 0, w: 20, h: 10 },
+        { i: widgetUuid, x: 20, y: 0, w: 20, h: 10 },
+        { i: "widget-uuid-789", x: 0, y: 10, w: 20, h: 10 },
+      ];
+
+      updateDashboardLayout(dashboardId, widgetUuid, { x: 20, y: 0, w: 20, h: 12 });
+
+      expect(mockUpdateTabWidgetsLayout).toHaveBeenCalledWith(
+        dashboardId,
+        [
+          expect.objectContaining({ i: "widget-uuid-123" }),
+          expect.objectContaining({ i: widgetUuid, h: 12 }),
+          expect.objectContaining({ i: "widget-uuid-789" }),
+        ],
+        "",
       );
     });
 

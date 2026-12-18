@@ -287,7 +287,7 @@ class TestSignIn:
         role = await organization.role(user.uuid, search_web=False)
         grants = {
             "models": [{"agent_id": "default_agent", "model_id": "fast"}],
-            "mcp": [{"server_url": "https://tools.example.com/mcp", "tool_name": "lookup"}],
+            "mcp": [{"server_url": "https://tools.example.com/mcp", "tool_name": "lookup", "server_name": "Tools"}],
         }
         saved = await admin_client.put(f"/admin/role/{role}/copilot-access", json=grants)
         assert saved.status_code == 200

@@ -34,6 +34,8 @@ The tab MCP servers lists the MCP servers that you know in your own workspace, s
 
 A tool that no role grants is not offered to the Agent, and the FINOS Workspace refuses a call to it. The exceptions are the tools of a server that a person of type Admin or Developer added in their own account, and of a server that a backend the person can use declares: the person may use every tool of those servers without a role. If the tab says to add an MCP server to your own workspace to choose its tools here, the server has to be connected in your account before its tools appear in the list.
 
+A server that you grant a tool of appears in the members' own lists of MCP servers, under the name that it has in your workspace, and so does a server that a backend shared with them declares. The members do not need its address. Such a server is marked Shared: a member can connect it and switch it off for a session, but cannot change it or remove it, and may use only the tools that their roles and backends grant.
+
 ## Save
 
 Select Save changes. Confirm Permission Changes lists, under Agents and plugins, how many models and tools you added and removed and which web tools you switched. Select Yes, Continue. A message says that the role permissions were updated. The change takes effect on the members' next question, because the agent asks the API what a person may use on every request.

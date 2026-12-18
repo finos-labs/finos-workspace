@@ -4,7 +4,10 @@ import { v4 as uuidv4 } from "uuid";
 import { fetchAgentSkill } from "~/api/agentSkills.api";
 import { getApiSources, postApiSource } from "~/api/auth.api";
 import * as workspaceApi from "~/api/workspace.api";
-import { handleLibraryCommand } from "~/components/AI/hooks/bridge/libraryCommands";
+import {
+  handleLibraryCommand,
+  shownUrl,
+} from "~/components/AI/hooks/bridge/libraryCommands";
 import { useMcpExecutor } from "~/components/AI/hooks/mcp/useMcpExecutor";
 import { useActiveWorkspaceDashboardId } from "~/components/AI/hooks/useActiveWorkspaceDashboardId";
 import { useFunctionCall } from "~/components/AI/hooks/useFunctionCall";
@@ -1694,6 +1697,10 @@ async function handleManageAppsCommand(
         tabs: entry.template.tabs ?? {},
         groups: entry.template.groups ?? [],
         prompts: entry.template.prompts ?? [],
+        mcp_servers: (entry.template.mcpServers ?? []).map((server) => ({
+          name: server.name,
+          url: shownUrl(server.url),
+        })),
       },
     });
   }
