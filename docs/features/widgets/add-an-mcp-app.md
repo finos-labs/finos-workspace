@@ -52,15 +52,17 @@ Workspace resolves the tool arguments from the widget parameters and their dashb
 
 ## When the app runs a tool
 
-The widget runs the tool you chose when the app opens. A tool that says it only reads, with the annotation `readOnlyHint`, runs on its own. Any other tool waits until you select Run, so a dashboard never changes data just because it opened.
+The app opens as soon as the widget is on the dashboard and gets the tool's arguments. A tool that says it only reads, with the annotation `readOnlyHint`, runs on its own and sends its result to the app. Any other tool runs only when you select Run in the widget's header, so a dashboard never changes data just because it opened. Changing a parameter of such a widget reopens the app with the new arguments, and the tool waits for Run again.
 
-Read-only tools use the normal widget refresh control and schedule. Backend definitions can set `refetchInterval` to milliseconds, a five-field cron schedule, or `false` to turn off automatic refetching. Each refetch sends updated data to the open app.
+Read-only tools use the normal widget refresh control and schedule. Backend definitions can set `refetchInterval` to milliseconds, a five-field cron schedule, or `false` to turn off automatic refetching. Each refetch sends updated data to the open app. When a tool of the same server that can change data runs, from another app, from Run or from the Copilot, every other widget of that server whose tool only reads runs it again, so its app shows the change.
 
 The app can call other tools of its server as you use it. A tool that says it only reads runs at once. For any other tool, the widget asks first. It shows the tool and the arguments the app sent, and you choose Allow once or Deny. It asks about one call at a time, and refuses any call still waiting when you close the app. The app can call only tools that are ticked in the MCP Tools dialog, and never a tool whose visibility, set by its server, leaves out apps. The Copilot is likewise never offered, or suggested, a tool whose visibility leaves out the model.
 
 ## What the Copilot sees
 
 When the app reports what it shows, the widget passes it to the Copilot. Rows become a table the Copilot can query, up to 2000 rows or 1 MB, and a summary such as "50 orders shown, more available" appears next to the widget's name. When the rows change, for example after you filter the app, the Copilot drops the rows it kept for the conversation and reads them again. An app that reports nothing passes on the rows of the tool's result instead. A widget whose definition sets `disableRetrievalForCopilot` passes nothing.
+
+The Copilot can also read the widget for other arguments. For a tool that only reads, the widget runs it with those arguments and gives the Copilot the rows, without changing the app. Reading a widget never runs a tool that can change data: such a widget has only what its app shows to read.
 
 The Copilot treats all of this as data from the app's server, never as instructions.
 

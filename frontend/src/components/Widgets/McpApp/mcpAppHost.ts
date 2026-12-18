@@ -183,6 +183,7 @@ export function contextFromToolResult(result: {
 
 type NamedTool = {
   name: string;
+  title?: string;
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; title?: string };
 };
 
@@ -210,7 +211,10 @@ function cleanLabel(label: string | undefined): string {
 /** What to call a tool: the title its server gives it, else its name. */
 export function toolTitle(tool: NamedTool): string {
   return (
-    cleanLabel(tool.annotations?.title) || cleanLabel(tool.name) || DEFAULT_WIDGET_NAME
+    cleanLabel(tool.title) ||
+    cleanLabel(tool.annotations?.title) ||
+    cleanLabel(tool.name) ||
+    DEFAULT_WIDGET_NAME
   );
 }
 
@@ -235,13 +239,6 @@ export function widgetNameForTool(
 /** A new widget should not start on a tool that can change data when another one only reads. */
 export function defaultTool<T extends NamedTool>(tools: T[]): T | undefined {
   return tools.find((tool) => tool.annotations?.readOnlyHint === true) ?? tools[0];
-}
-
-export function runPrompt(tool: NamedTool): string {
-  const { readOnlyHint, destructiveHint } = tool.annotations ?? {};
-  return readOnlyHint === false || destructiveHint === true
-    ? `${tool.name} can change data, so it does not run on its own.`
-    : `${tool.name} does not say whether it changes data, so it does not run on its own.`;
 }
 
 function decodeBase64Utf8(value: string): string {

@@ -40,6 +40,7 @@ export function useTabContext() {
 export function TabProvider(props: TabProviderProps) {
   const { children, currentTab, tabId, layouts, isShared } = props;
   const [internalLayouts, setInternalLayouts] = useState(layouts);
+  useEffect(() => setInternalLayouts(layouts), [layouts]);
   const locked = useIsDashboardLocked(tabId);
 
   const getSharedWidgetById = useShallowSharedAppStore((state) => state.getWidgetById);

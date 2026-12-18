@@ -79,6 +79,7 @@ const McpServerConnection = memo(({ server }: { server: McpConnectionServer }) =
       const mcpTools = (tools ?? []).map((tool) => ({
         id: tool.name,
         name: tool.name,
+        title: tool.title,
         description: tool.description,
         enabled: true,
         inputSchema: tool.inputSchema,

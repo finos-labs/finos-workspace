@@ -149,7 +149,7 @@ export function useRoleAgentAccess(roleUuid: string, open: boolean) {
     for (const g of granted?.mcp ?? []) {
       const entry = byUrl.get(g.server_url) ?? {
         url: g.server_url,
-        name: g.server_url,
+        name: g.server_name || g.server_url,
         tools: [],
       };
       if (g.tool_name !== ALL_MCP_TOOLS && !entry.tools.includes(g.tool_name)) {
@@ -178,11 +178,14 @@ export function useRoleAgentAccess(roleUuid: string, open: boolean) {
       }),
       mcp: [...mcp].map((key) => {
         const [server_url, tool_name] = splitKey(key);
-        return { server_url, tool_name };
+        const server_name = mcpServers.find((s) => s.url === server_url)?.name;
+        return server_name && server_name !== server_url
+          ? { server_url, tool_name, server_name }
+          : { server_url, tool_name };
       }),
     });
     await queryClient.invalidateQueries({ queryKey: ["roleCopilotAccess", roleUuid] });
-  }, [granted, changes.length, roleUuid, models, mcp, queryClient]);
+  }, [granted, changes.length, roleUuid, models, mcp, mcpServers, queryClient]);
 
   return {
     ready: !!granted,

@@ -46,6 +46,7 @@ export interface AgentToolConfig {
 export interface McpTool {
   id: string;
   name: string;
+  title?: string;
   description?: string;
   enabled: boolean;
   inputSchema?: McpInputSchema;
@@ -76,7 +77,13 @@ export interface McpServer {
   declaredName?: string;
   authType?: "oauth" | "token";
   isDefault?: boolean;
+  granted?: boolean;
+  declaredBy?: McpServerDeclaration[];
 }
+
+export type McpServerDeclaration = { sourceId: string; name: string };
+
+export type SharedMcpDeclarations = Record<string, { name: string; url: string }[]>;
 
 export interface McpConnection {
   callTool: UseMcpResult["callTool"] | undefined;
@@ -118,6 +125,26 @@ interface McpToolsState {
   updateServers: (servers: McpServer[]) => void;
   removeSourceServer: (sourceId: string) => void;
   clearAllStorage: () => void;
+  sharedDeclarations: SharedMcpDeclarations;
+  setSharedDeclarations: (declarations: SharedMcpDeclarations) => void;
+}
+
+function withDeclarations(
+  servers: McpServer[],
+  declarations: SharedMcpDeclarations,
+): McpServer[] {
+  return servers.map((server) => {
+    if (server.iframeWidgetId) return server;
+    const declaredBy = Object.entries(declarations).flatMap(([sourceId, entries]) =>
+      entries
+        .filter((entry) => sameMcpServerUrl(entry.url, server.url))
+        .map((entry) => ({ sourceId, name: entry.name })),
+    );
+    if (isEqual(declaredBy, server.declaredBy ?? [])) return server;
+    if (declaredBy.length > 0) return { ...server, declaredBy };
+    const { declaredBy: _, ...rest } = server;
+    return rest;
+  });
 }
 
 /**
@@ -246,10 +273,15 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
         }
       }
 
-      set({ servers: nextServers, mcpConnectionRegistry });
+      set({
+        servers: withDeclarations(nextServers, get().sharedDeclarations),
+        mcpConnectionRegistry,
+      });
     },
     saveMCPServers: () => {
-      const sent = get().servers.filter((server) => !server.iframeWidgetId);
+      const sent = get()
+        .servers.filter((server) => !(server.iframeWidgetId || server.granted))
+        .map(({ declaredBy: _, ...server }) => server);
       const save = async () => {
         const { status } = await postMCPServers(sent);
         if (status >= 400) throw new Error(`status ${status}`);
@@ -291,10 +323,13 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
     addServer: (server) => {
       set((state) => ({
-        servers: upsertServer(state.servers, {
-          ...server,
-          toolsEnabled: server.iframeWidgetId ? true : undefined,
-        }),
+        servers: withDeclarations(
+          upsertServer(state.servers, {
+            ...server,
+            toolsEnabled: server.iframeWidgetId ? true : undefined,
+          }),
+          state.sharedDeclarations,
+        ),
       }));
       if (server.iframeWidgetId) return;
       if (server.customHeaders) get().saveMCPServers();
@@ -629,6 +664,14 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
     removeSourceServer: (sourceId) => {
       removeServersBy(get, set, (s) => s.sourceId === sourceId);
+    },
+    sharedDeclarations: {},
+    setSharedDeclarations: (declarations) => {
+      if (isEqual(declarations, get().sharedDeclarations)) return;
+      set((state) => ({
+        sharedDeclarations: declarations,
+        servers: withDeclarations(state.servers, declarations),
+      }));
     },
   })),
 );

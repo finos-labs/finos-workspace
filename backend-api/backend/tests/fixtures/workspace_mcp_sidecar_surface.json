@@ -941,7 +941,7 @@
           "openWorldHint": false,
           "readOnlyHint": true
         },
-        "description": "List the MCP servers of the FINOS Workspace user: their own servers, the servers that their data backends declare and the default servers of the deployment. Each server has id, name, url (query values hidden), enabled, connected, status, tool_count, header_names and origin ('user', 'backend' or 'default'). Header values are never returned. Call it before save_mcp_server or remove_mcp_servers to get the server_id.",
+        "description": "List the MCP servers of the FINOS Workspace user: their own servers, the servers that their data backends declare, the servers that an administrator shared with them and the default servers of the deployment. Each server has id, name, url (query values hidden), enabled, connected, status, tool_count, header_names and origin ('user', 'backend', 'shared' or 'default'). Header values are never returned. Call it before save_mcp_server or remove_mcp_servers to get the server_id.",
         "meta": {
           "workspace/access": "any"
         },
@@ -1049,7 +1049,7 @@
           "openWorldHint": false,
           "readOnlyHint": false
         },
-        "description": "List, read, or instantiate FINOS Workspace apps (dashboard templates). There is no app update or delete through this MCP surface. Apps bundle tabs, widget layouts, parameter groups, and suggested prompts. Instantiating one is the programmatic equivalent of clicking an app in the gallery. For list, apps come from the user's own backends (type='backend'), apps shared through their organization (type='shared'), and saved apps they created or that were shared with them (type='saved'). Each app includes name, template_id, description, type, backend_id, backend_name, is_shared, and created_by. For read, requires app_name (or template_id); resolves across all app sources and returns the full app definition including tabs with layouts (or widgets for saved apps), parameter groups, and suggested prompts. For instantiate, requires app_name (or template_id); creates a fresh dashboard from the app template and returns its dashboard_id. Pass that dashboard_id to subsequent dashboard-targeting tools. Apps are defined by the apps.json a backend serves; to author one, read the workspace://app-builder/index resource.",
+        "description": "List, read, or instantiate FINOS Workspace apps (dashboard templates). There is no app update or delete through this MCP surface. Apps bundle tabs, widget layouts, parameter groups, and suggested prompts. Instantiating one is the programmatic equivalent of clicking an app in the gallery. For list, apps come from the user's own backends (type='backend'), apps shared through their organization (type='shared'), and saved apps they created or that were shared with them (type='saved'). Each app includes name, template_id, description, type, backend_id, backend_name, is_shared, and created_by. For read, requires app_name (or template_id); resolves across all app sources and returns the full app definition including tabs with layouts (or widgets for saved apps), parameter groups, suggested prompts, and the MCP servers that a backend app declares (mcp_servers, with name and url). For instantiate, requires app_name (or template_id); creates a fresh dashboard from the app template and returns its dashboard_id. Pass that dashboard_id to subsequent dashboard-targeting tools. Apps are defined by the apps.json a backend serves; to author one, read the workspace://app-builder/index resource.",
         "meta": {
           "workspace/access": "any"
         },
@@ -1549,7 +1549,7 @@
           "openWorldHint": false,
           "readOnlyHint": false
         },
-        "description": "Remove user MCP servers from the FINOS Workspace AI Library. Needs an Admin or Developer account. Accepts 1 to 20 server ids from list_mcp_servers. Servers that a data backend declares and default servers are refused. Returns the removed servers and the refused ids with a reason.",
+        "description": "Remove user MCP servers from the FINOS Workspace AI Library. Needs an Admin or Developer account. Accepts 1 to 20 server ids from list_mcp_servers. Servers that a data backend declares, shared servers and default servers are refused. Returns the removed servers and the refused ids with a reason.",
         "meta": {
           "workspace/access": "connections"
         },
@@ -1583,7 +1583,7 @@
           "openWorldHint": false,
           "readOnlyHint": false
         },
-        "description": "Add a user MCP server, or change one, in the FINOS Workspace AI Library. Needs an Admin or Developer account. To add a server, send name and url and no server_id. To change one, send its server_id from list_mcp_servers and the fields to change. headers is write-only: a header that the list leaves out stays as it is, and a header with value null is deleted. Names are unique. Servers that a data backend declares cannot be changed. A default server can only be switched on or off with enabled. Returns the server, what changed ('added', 'edited' or 'unchanged') and its connection status.",
+        "description": "Add a user MCP server, or change one, in the FINOS Workspace AI Library. Needs an Admin or Developer account. To add a server, send name and url and no server_id. To change one, send its server_id from list_mcp_servers and the fields to change. headers is write-only: a header that the list leaves out stays as it is, and a header with value null is deleted. Names are unique. Servers that a data backend declares cannot be changed. A shared or default server can only be switched on or off with enabled. Returns the server, what changed ('added', 'edited' or 'unchanged') and its connection status.",
         "meta": {
           "workspace/access": "connections"
         },

@@ -19,6 +19,17 @@ describe("flattenToolResult — the same text the web app made of a result", () 
   it("passes a plain string through", () => {
     expect(flattenToolResult("plain")).toBe("plain");
   });
+
+  it("keeps the structured content of any server, once", () => {
+    const rows = { orders: [{ id: 2, side: "sell" }] };
+    expect(JSON.parse(flattenToolResult({ content: [{ type: "text", text: "1 sell order" }], structuredContent: rows }))).toEqual([
+      "1 sell order",
+      rows,
+    ]);
+    expect(
+      JSON.parse(flattenToolResult({ content: [{ type: "text", text: JSON.stringify(rows) }], structuredContent: rows })),
+    ).toEqual([JSON.stringify(rows)]);
+  });
 });
 
 describe("sameMcpServer — the backend's normalize_mcp_url rules", () => {

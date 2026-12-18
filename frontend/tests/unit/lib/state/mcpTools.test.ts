@@ -70,7 +70,64 @@ describe("useMcpToolsStore", () => {
       useMcpToolsStore.setState({
         servers: [],
         mcpConnectionRegistry: {},
+        sharedDeclarations: {},
       });
+    });
+  });
+
+  describe("servers that backends shared with the user declare", () => {
+    const ORDERS = "https://orders.example.com/mcp";
+    const declared = { "backend-a": [{ name: "Orders", url: `${ORDERS}/` }] };
+
+    it("links each server to the backends that declare its address", () => {
+      const shared = createMockServer({ id: "granted-1", url: ORDERS, granted: true });
+      const other = createMockServer({ id: "own-1" });
+      act(() => useMcpToolsStore.setState({ servers: [shared, other] }));
+
+      act(() => useMcpToolsStore.getState().setSharedDeclarations(declared));
+
+      const [linked, unlinked] = useMcpToolsStore.getState().servers;
+      expect(linked.declaredBy).toEqual([{ sourceId: "backend-a", name: "Orders" }]);
+      expect(unlinked).toBe(other);
+
+      act(() => useMcpToolsStore.getState().setSharedDeclarations({}));
+      expect(useMcpToolsStore.getState().servers[0]).not.toHaveProperty("declaredBy");
+    });
+
+    it("keeps the links when the list is loaded again or a server is added", () => {
+      act(() => useMcpToolsStore.getState().setSharedDeclarations(declared));
+
+      act(() =>
+        useMcpToolsStore
+          .getState()
+          .updateServers([
+            createMockServer({ id: "granted-1", url: ORDERS, granted: true }),
+          ]),
+      );
+      expect(useMcpToolsStore.getState().servers[0].declaredBy).toEqual([
+        { sourceId: "backend-a", name: "Orders" },
+      ]);
+
+      act(() => useMcpToolsStore.setState({ servers: [] }));
+      act(() =>
+        useMcpToolsStore
+          .getState()
+          .addServer(createMockServer({ id: "own-1", url: ORDERS })),
+      );
+      expect(useMcpToolsStore.getState().servers[0].declaredBy).toEqual([
+        { sourceId: "backend-a", name: "Orders" },
+      ]);
+    });
+
+    it("never saves a shared server or the links as the user's own", async () => {
+      const own = createMockServer({ id: "own-1", url: ORDERS });
+      const shared = createMockServer({ id: "granted-1", granted: true });
+      act(() => useMcpToolsStore.setState({ servers: [own, shared] }));
+      act(() => useMcpToolsStore.getState().setSharedDeclarations(declared));
+
+      await useMcpToolsStore.getState().saveMCPServers();
+
+      expect(postMCPServers).toHaveBeenCalledWith([own]);
     });
   });
 

@@ -1,9 +1,15 @@
 import type { ParamDef, StoredParamValue, WidgetT } from "~/components/types";
 import { type CopilotAccess, isMcpToolAllowed } from "~/lib/state/copilotAccess";
-import type { McpServer, McpTool } from "~/lib/state/mcpTools";
+import type { McpConnection, McpServer, McpTool } from "~/lib/state/mcpTools";
 import { linkedMcpServer } from "~/lib/utils/mcpLink";
 import { createParamDefs } from "~/lib/utils/widgetParams";
-import { type McpAppConfig, toolTitle, toolUiResourceUri } from "./mcpAppHost";
+import {
+  contextFromApp,
+  contextFromToolResult,
+  type McpAppConfig,
+  toolTitle,
+  toolUiResourceUri,
+} from "./mcpAppHost";
 
 export function mcpAppLaunchTool(
   server: McpServer | undefined,
@@ -37,16 +43,27 @@ function inputParams(tool: McpTool): ParamDef[] {
         type !== "boolean"
       )
         return [];
-      const initial =
-        property && typeof property === "object" && "default" in property
-          ? property.default
-          : undefined;
+      const schema: Record<string, unknown> =
+        property && typeof property === "object" ? { ...property } : {};
+      const initial = schema.default;
+      const allowed = (Array.isArray(schema.enum) ? schema.enum : []).filter(
+        (value): value is string | number | boolean =>
+          typeof value === "string" ||
+          typeof value === "number" ||
+          typeof value === "boolean",
+      );
       return [
         {
           paramName,
           label: paramName,
           show: true,
           type: type === "string" ? "text" : type === "boolean" ? "boolean" : "number",
+          ...(typeof schema.description === "string" && schema.description
+            ? { description: schema.description }
+            : {}),
+          ...(allowed.length
+            ? { options: allowed.map((value) => ({ label: String(value), value })) }
+            : {}),
           ...(typeof initial === "string" ||
           typeof initial === "number" ||
           typeof initial === "boolean"
@@ -163,4 +180,49 @@ export function resolveMcpAppConfig(
         ? { ...(link ? {} : stored?.toolInput), ...mapped }
         : undefined,
   };
+}
+
+type ToolResult = {
+  content?: { type: string; text?: string }[];
+  structuredContent?: unknown;
+  isError?: boolean;
+};
+
+function resultText(result: ToolResult) {
+  return (result.content ?? [])
+    .flatMap((block) => (block.type === "text" && block.text ? [block.text] : []))
+    .join("\n");
+}
+
+export async function readMcpAppData(
+  widget: WidgetT,
+  inputArgs: Record<string, StoredParamValue>,
+  servers: McpServer[],
+  access: CopilotAccess | null,
+  connections: Record<string, McpConnection | undefined>,
+): Promise<unknown> {
+  const config = resolveMcpAppConfig(widget, servers, inputArgs);
+  const server = servers.find(
+    (candidate) => candidate.enabled && candidate.id === config?.serverId,
+  );
+  const tool = config && mcpAppLaunchTool(server, config.toolName, access);
+  if (!config || !server || !tool) {
+    throw new Error(`The MCP App ${widget.name} is not available to you.`);
+  }
+  if (tool.annotations?.readOnlyHint !== true) {
+    throw new Error(
+      `${widget.name} has no data to read for these arguments. Its tool ${tool.name} can change data, and reading a widget never runs it.`,
+    );
+  }
+  const connection = connections[server.id];
+  if (connection?.state !== "ready" || !connection.callTool) {
+    throw new Error(`${server.name} is not connected.`);
+  }
+  const result = (await connection.callTool(config.toolName, config.toolInput)) as
+    | ToolResult
+    | undefined;
+  if (!result) throw new Error(`${tool.name} returned nothing.`);
+  if (result.isError) throw new Error(resultText(result) || `${tool.name} failed.`);
+  const context = contextFromToolResult(result);
+  return (context && contextFromApp(context)?.data) ?? result.structuredContent ?? null;
 }

@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { getUserResourcePermissions } from "~/api/user_roles.api";
 import { useProcessBackendWidgets } from "~/hooks/useProcessBackendWidgets";
 import { useUserResourcePermissions } from "~/hooks/useUserResourcePermissions";
+import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import { useShallowPermissionsStore } from "~/lib/state/permissions";
 import { malformed, partial, stubStoreState } from "../mocks";
 
@@ -242,6 +243,35 @@ describe("useUserResourcePermissions", () => {
       expect(
         result.current.data?.backends.every((b) => "processed" in b && b.processed),
       ).toBe(true);
+    });
+  });
+
+  describe("MCP servers of shared backends", () => {
+    it("tells the MCP store which servers each shared backend declares", async () => {
+      useMcpToolsStore.setState({ servers: [], sharedDeclarations: {} });
+      const orders = { name: "Orders", url: "https://orders.example.com/mcp" };
+      vi.mocked(getUserResourcePermissions).mockResolvedValue(
+        partial({
+          backends: [{ uuid: "backend-1" }, { uuid: "backend-2" }],
+          files: [],
+          prompts: [],
+        }),
+      );
+      mockProcessBackendWidgets.mockImplementation((backend) =>
+        Promise.resolve({
+          ...backend,
+          declaredMcpServers: backend.uuid === "backend-1" ? [orders] : [],
+        }),
+      );
+
+      const { result } = renderHook(() => useUserResourcePermissions(), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      expect(useMcpToolsStore.getState().sharedDeclarations).toEqual({
+        "backend-1": [orders],
+      });
     });
   });
 

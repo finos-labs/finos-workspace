@@ -43,6 +43,7 @@ import {
   useShallowMcpToolsStore,
 } from "~/lib/state/mcpTools";
 import { useShallowThemeStore } from "~/lib/state/theme";
+import { useEventListener } from "~/lib/utils";
 import { resolveCronRefetchInterval } from "~/lib/utils/cronSchedule";
 import { jitteredRefreshInterval } from "~/lib/utils/refreshInterval";
 import {
@@ -58,7 +59,6 @@ import {
   type McpAppConfig,
   OUTER_SANDBOX,
   parseUiResource,
-  runPrompt,
   safeLink,
   sandboxBaseFor,
   sandboxFrameUrl,
@@ -69,6 +69,7 @@ import {
   widgetNameForTool,
 } from "./mcpAppHost";
 import { mcpAppLaunchTool, resolveMcpAppConfig } from "./mcpAppWidgets";
+import { noteToolRan, useMcpServerChanges } from "./serverChanges";
 import { useCallConsent } from "./useCallConsent";
 
 const HOST_INFO = { name: "FINOS Workspace", version: "0.1.0" };
@@ -245,12 +246,10 @@ function AppView({
   const disconnected = failed || switchedOff;
   const resourceUri = tool ? toolUiResourceUri(tool) : undefined;
   const autoRun = tool?.annotations?.readOnlyHint === true;
-  const [approved, setApproved] = useState(false);
   const { pending, ask, answer, declineAll } = useCallConsent();
   const available = Boolean(tool && server?.enabled);
   useEffect(() => {
     if (!available) {
-      setApproved(false);
       useCopilotDataStore.getState().removeDataFromDashboardWidget(widget.id);
     }
   }, [available, widget.id]);
@@ -374,13 +373,15 @@ function AppView({
       resource && sandboxBase ? sandboxFrameUrl(sandboxBase, resource.csp) : undefined,
     [resource, sandboxBase],
   );
-  const mayRun = available && missingArgs.length === 0 && (autoRun || approved);
+  const mayRun = available && missingArgs.length === 0;
   const inputKey = JSON.stringify(config.toolInput ?? {});
   const toolInputRef = useRef({ key: inputKey, args: config.toolInput });
   toolInputRef.current = { key: inputKey, args: config.toolInput };
   const [runReadOnlyTool, setRunReadOnlyTool] = useState<
     ((signal: AbortSignal) => Promise<null>) | null
   >(null);
+  const runLaunchTool = useRef<(() => void) | null>(null);
+  useEventListener(`runParams-${widget.id}`, () => runLaunchTool.current?.());
   const queryId = useId();
   const canRefetch =
     runReadOnlyTool !== null && mayRun && autoRun && connectionState === "ready";
@@ -404,6 +405,18 @@ function AppView({
     lastRefresh.current = widget.refreshQuery;
     if (canRefetch) void refetch({ cancelRefetch: false });
   }, [widget.refreshQuery, canRefetch, refetch]);
+
+  const serverChange = useMcpServerChanges((s) =>
+    server ? s.changes[server.id] : undefined,
+  );
+  const seenChange = useRef(serverChange);
+  useEffect(() => {
+    if (seenChange.current === serverChange) return;
+    seenChange.current = serverChange;
+    if (serverChange?.by !== widget.id && canRefetch) {
+      void refetch({ cancelRefetch: false });
+    }
+  }, [serverChange, canRefetch, refetch, widget.id]);
 
   useEffect(() => {
     updateHostContext({ theme, styles: readHostStyles() });
@@ -485,6 +498,7 @@ function AppView({
       if (!call) throw refuse("The MCP connection is not ready");
       const result = await call(params.name, params.arguments);
       if (!result) throw refuse("The tool returned nothing");
+      noteToolRan(server?.id, target, result, widget.id);
       return result as CallToolResult;
     };
     bridge.onreadresource = async (params) => {
@@ -552,6 +566,7 @@ function AppView({
           | undefined;
         if (!isCurrent()) return null;
         if (!result) throw new Error("The tool returned nothing");
+        noteToolRan(server?.id, launchTool, result, widget.id);
         // Until the app says what it shows, if it ever does.
         const seed = appSentContext ? null : contextFromToolResult(result);
         if (seed) onModelContextRef.current(seed);
@@ -569,9 +584,14 @@ function AppView({
       if (disposed || started) return;
       started = true;
       clearTimeout(timer);
-      if (autoRun)
+      if (autoRun) {
         setRunReadOnlyTool(() => (signal: AbortSignal) => runTool(true, signal));
-      else await runTool(false);
+        return;
+      }
+      runLaunchTool.current = () => void runTool(false);
+      const { key, args } = toolInputRef.current;
+      sentInputKey = key;
+      await bridge.sendToolInput({ arguments: args ?? {} }).catch(() => {});
     };
 
     void bridge
@@ -584,6 +604,7 @@ function AppView({
       disposed = true;
       clearTimeout(timer);
       setRunReadOnlyTool(null);
+      runLaunchTool.current = null;
       declineAll();
       bridgeRef.current = null;
       void (async () => {
@@ -680,21 +701,6 @@ function AppView({
     }
     return <LoadingElement loading className="h-full" />;
   }
-  if (!mayRun) {
-    return (
-      <SearchResultsNotFound firstMessage={runPrompt(tool)} secondMessage={null}>
-        <Button
-          size="xs"
-          variant="secondary"
-          className="mt-2"
-          onClick={() => setApproved(true)}
-        >
-          Run
-        </Button>
-      </SearchResultsNotFound>
-    );
-  }
-
   return (
     <div className="flex h-full w-full flex-col">
       <div ref={setBox} className="relative min-h-0 flex-1">
@@ -828,7 +834,8 @@ export default function McpAppWidget() {
         title={widget.name}
         aiEnabled={Boolean(config)}
         aiData={false}
-        lastUpdated={readOnly ? lastUpdated : undefined}
+        lastUpdated={launchTool ? lastUpdated : undefined}
+        refreshButtonType={launchTool && !readOnly ? "run" : undefined}
         elementRightNextToTitle={renderRow0Params}
         elementBelowNavbar={renderBelowNavbarRows}
         extraSettings={
@@ -850,7 +857,7 @@ export default function McpAppWidget() {
               config.serverId,
               config.serverUrl,
               config.toolName,
-              readOnly ? null : [config.toolInput, widget.refreshQuery],
+              readOnly ? null : config.toolInput,
             ])}
             config={config}
             server={server}
@@ -863,10 +870,14 @@ export default function McpAppWidget() {
             icon={linked}
             firstMessage={
               linked
-                ? "This backend's MCP App server is unavailable."
+                ? `This widget's MCP server, ${widget.mcp_tool?.mcp_server}, is not available to you.`
                 : "No MCP App selected"
             }
-            secondMessage={null}
+            secondMessage={
+              linked
+                ? "An administrator can share it with you through one of your roles."
+                : null
+            }
           >
             {canConfigure && (
               <Button

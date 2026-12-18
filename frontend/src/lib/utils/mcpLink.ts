@@ -16,9 +16,17 @@ export function linkedMcpServer(
 ): McpServer | undefined {
   const link = widget?.mcp_tool;
   if (!(link && widget?.sourceId)) return undefined;
-  return servers.find(
-    (server) =>
-      server.sourceId === widget.sourceId && server.declaredName === link.mcp_server,
+  return (
+    servers.find(
+      (server) =>
+        server.sourceId === widget.sourceId && server.declaredName === link.mcp_server,
+    ) ??
+    servers.find((server) =>
+      server.declaredBy?.some(
+        (declared) =>
+          declared.sourceId === widget.sourceId && declared.name === link.mcp_server,
+      ),
+    )
   );
 }
 

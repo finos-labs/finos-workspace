@@ -759,3 +759,95 @@ class TestUsersOwnServersAreTheirs:
 
         access = (await auth_client.get("/app/copilot/access")).json()
         assert access["mcp"] == []
+
+
+def _granted_servers(sync):
+    return [(s["name"], s["url"]) for s in sync["mcp_servers"] if s.get("granted")]
+
+
+class TestRolesListTheServersTheyGrant:
+    @pytest.mark.asyncio
+    async def test_a_member_sees_each_granted_server_once_by_the_name_the_admin_knew(
+        self, organization, admin_client, auth_client
+    ):
+        role = await organization.role(MEMBER_UUID)
+        mcp = [
+            {"server_url": MCP_URL, "tool_name": "list_orders", "server_name": "Orders"},
+            {"server_url": MCP_URL, "tool_name": "edit_orders", "server_name": "Orders"},
+            {"server_url": OTHER_MCP_URL, "tool_name": "*"},
+        ]
+        await admin_client.put(f"/admin/role/{role}/copilot-access", json={"models": [], "mcp": mcp})
+
+        stored = (await admin_client.get(f"/admin/role/{role}/copilot-access")).json()
+        assert {(m["server_url"], m["server_name"]) for m in stored["mcp"]} == {
+            (MCP_URL, "Orders"),
+            (OTHER_MCP_URL, None),
+        }
+        with patch.object(settings, "DEFAULT_MCP_SERVERS", []):
+            sync = (await auth_client.get("/app/dash/validate-and-sync")).json()
+
+        assert _granted_servers(sync) == [("Orders", MCP_URL), ("tools.example.com", OTHER_MCP_URL)]
+        assert _servers(sync["copilot_access"]) == {
+            (MCP_URL, "list_orders"),
+            (MCP_URL, "edit_orders"),
+            (OTHER_MCP_URL, "*"),
+        }
+
+    @pytest.mark.asyncio
+    async def test_a_server_the_user_has_and_the_workspace_tools_are_not_listed_again(
+        self, organization, admin_client, auth_client
+    ):
+        await organization.set_type(MEMBER_UUID, models.DEVELOPER_TYPE)
+        role = await organization.role(MEMBER_UUID)
+        mcp = [
+            {"server_url": MCP_URL, "tool_name": "*", "server_name": "Orders"},
+            {"server_url": "workspace://tools", "tool_name": "*"},
+        ]
+        await admin_client.put(f"/admin/role/{role}/copilot-access", json={"models": [], "mcp": mcp})
+        await auth_client.post("/app/mcp-servers", json=_own_servers("https://MCP.example.com/mcp/"))
+
+        with patch.object(settings, "DEFAULT_MCP_SERVERS", []):
+            sync = (await auth_client.get("/app/dash/validate-and-sync")).json()
+
+        assert _granted_servers(sync) == []
+        assert [s["url"] for s in sync["mcp_servers"]] == ["https://MCP.example.com/mcp/"]
+
+    @pytest.mark.asyncio
+    async def test_a_backend_shared_through_a_role_lists_its_servers(self, organization, admin_client, auth_client):
+        owner = await organization.add_user(models.DEVELOPER_TYPE)
+        source = uuid4()
+        organization.db.add(
+            models.ApiSource(
+                uuid=source,
+                name="Shared backend",
+                url="https://shared.example.com",
+                user_uuid=owner.uuid,
+                mcp_servers=[TUNNEL_URL, MCP_URL],
+            )
+        )
+        role = await organization.role(MEMBER_UUID)
+        organization.db.add(models.RoleBackend(role_uuid=role, backend_uuid=source, access="access"))
+        await organization.db.commit()
+        mcp = [{"server_url": MCP_URL, "tool_name": "list_orders", "server_name": "Orders"}]
+        await admin_client.put(f"/admin/role/{role}/copilot-access", json={"models": [], "mcp": mcp})
+
+        with patch.object(settings, "DEFAULT_MCP_SERVERS", []):
+            sync = (await auth_client.get("/app/dash/validate-and-sync")).json()
+
+        assert _granted_servers(sync) == [("Orders", MCP_URL), ("tunnel.example.com", TUNNEL_URL)]
+
+    @pytest.mark.asyncio
+    async def test_a_granted_server_is_never_saved_as_the_users_own(self, organization, admin_client, auth_client):
+        await organization.set_type(MEMBER_UUID, models.DEVELOPER_TYPE)
+        role = await organization.role(MEMBER_UUID)
+        mcp = [{"server_url": MCP_URL, "tool_name": "list_orders", "server_name": "Orders"}]
+        await admin_client.put(f"/admin/role/{role}/copilot-access", json={"models": [], "mcp": mcp})
+        granted = {"id": "granted-orders", "name": "Orders", "url": MCP_URL, "enabled": True, "granted": True}
+
+        with patch.object(settings, "DEFAULT_MCP_SERVERS", []):
+            saved = await auth_client.post("/app/mcp-servers", json={"servers": [granted]})
+
+        assert saved.status_code == 200
+        assert [(s["url"], s["granted"]) for s in saved.json()["servers"]] == [(MCP_URL, True)]
+        access = (await auth_client.get("/app/copilot/access")).json()
+        assert _servers(access) == {(MCP_URL, "list_orders")}

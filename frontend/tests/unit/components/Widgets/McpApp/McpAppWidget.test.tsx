@@ -11,6 +11,7 @@ import {
   type McpAppConfig,
   OUTER_SANDBOX,
 } from "~/components/Widgets/McpApp/mcpAppHost";
+import { useMcpServerChanges } from "~/components/Widgets/McpApp/serverChanges";
 import { CONSENT_ARM_MS } from "~/components/Widgets/McpApp/useCallConsent";
 import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
 import { useCopilotDataStore } from "~/lib/state/copilotData";
@@ -61,14 +62,28 @@ vi.mock("~/components/DraggableCard", () => ({
   default: ({
     title,
     extraNavbarElements,
+    refreshButtonType,
     children,
   }: {
     title: string;
     extraNavbarElements?: ReactNode;
+    refreshButtonType?: "timer" | "run";
     children: ReactNode;
   }) => (
     <div>
       <h2>{title}</h2>
+      {refreshButtonType === "run" && (
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("runParams-test-uuid", { detail: { runParams: true } }),
+            )
+          }
+        >
+          Run
+        </button>
+      )}
       {extraNavbarElements}
       {children}
     </div>
@@ -194,6 +209,7 @@ beforeEach(() => {
     .getState()
     .setAccess({ models: [], mcp: [{ server_url: SERVER_URL, tool_name: "*" }] });
   useCopilotDataStore.setState({ dashboardWidgetsData: {} });
+  useMcpServerChanges.setState({ changes: {} });
 });
 
 afterEach(() => {
@@ -262,6 +278,7 @@ describe("running an MCP App", () => {
     });
     expect(callTool).toHaveBeenCalledWith("list_orders", { status: "open" });
     expect(bridge.sendToolResult).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
   });
 
   it("refetches read-only data in the same app on the widget interval", async () => {
@@ -300,13 +317,13 @@ describe("running an MCP App", () => {
       <McpAppWidget />,
       configured({ serverUrl: SERVER_URL, toolName }, { refetchInterval }),
     );
-    if (toolName === "edit_orders") {
-      fireEvent.click(await screen.findByRole("button", { name: "Run" }));
-    }
     await waitFor(() => expect(bridges).toHaveLength(1));
     vi.useFakeTimers();
     try {
       await act(() => bridges[0].oninitialized());
+      if (toolName === "edit_orders") {
+        fireEvent.click(screen.getByRole("button", { name: "Run" }));
+      }
       await act(() => vi.advanceTimersByTimeAsync(3000));
       expect(callTool).toHaveBeenCalledOnce();
     } finally {
@@ -319,15 +336,17 @@ describe("running an MCP App", () => {
       <McpAppWidget />,
       configured({ serverUrl: SERVER_URL, toolName: "edit_orders" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
     await waitFor(() => expect(bridges).toHaveLength(1));
     const bridge = bridges[0];
 
     await act(() => bridge.oninitialized());
     await act(() => bridge.oninitialized());
     await act(() => bridge.oninitialized());
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(bridge.sendToolResult).toHaveBeenCalled());
     expect(callTool).toHaveBeenCalledTimes(1);
     expect(callTool).toHaveBeenCalledWith("edit_orders", undefined);
+    expect(bridge.sendToolInput).toHaveBeenCalledOnce();
   });
 
   it("drops the first tool's result when it comes after the app closed", async () => {
@@ -351,16 +370,55 @@ describe("running an MCP App", () => {
     expect(bridge.sendToolCancelled).not.toHaveBeenCalled();
   });
 
-  it("waits for Run before a first tool that does not say it only reads", async () => {
-    renderWidget(
-      <McpAppWidget />,
-      configured({ serverUrl: SERVER_URL, toolName: "edit_orders" }),
-    );
-    const run = await screen.findByRole("button", { name: "Run" });
-    expect(bridges).toHaveLength(0);
+  it("shows the app of a tool that does not say it only reads, and runs the tool only on Run", async () => {
+    const { bridge, container } = await renderApp({
+      serverUrl: SERVER_URL,
+      toolName: "edit_orders",
+      toolInput: { side: "sell" },
+    });
+    expect(container.querySelector("iframe")).not.toBeNull();
 
-    fireEvent.click(run);
-    await waitFor(() => expect(bridges).toHaveLength(1));
+    await act(() => bridge.oninitialized());
+    expect(bridge.sendToolInput).toHaveBeenCalledWith({ arguments: { side: "sell" } });
+    expect(callTool).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(bridge.sendToolResult).toHaveBeenCalled());
+    expect(callTool).toHaveBeenCalledOnce();
+    expect(callTool).toHaveBeenCalledWith("edit_orders", { side: "sell" });
+    expect(bridge.sendToolInput).toHaveBeenCalledOnce();
+    expect(useMcpServerChanges.getState().changes.orders).toMatchObject({
+      by: "test-uuid",
+    });
+  });
+
+  it("runs its tool again when a tool that can change data ran on its server elsewhere", async () => {
+    const { bridge } = await renderApp();
+    await act(() => bridge.oninitialized());
+    expect(callTool).toHaveBeenCalledOnce();
+
+    await act(async () => useMcpServerChanges.getState().noteChange("other"));
+    await act(async () =>
+      useMcpServerChanges.getState().noteChange("orders", "test-uuid"),
+    );
+    expect(callTool).toHaveBeenCalledOnce();
+
+    await act(async () => useMcpServerChanges.getState().noteChange("orders"));
+    await waitFor(() => expect(bridge.sendToolResult).toHaveBeenCalledTimes(2));
+    expect(callTool).toHaveBeenCalledTimes(2);
+    expect(bridge.sendToolInput).toHaveBeenCalledOnce();
+  });
+
+  it("does not run a tool that can change data when its server changes", async () => {
+    const { bridge } = await renderApp({
+      serverUrl: SERVER_URL,
+      toolName: "edit_orders",
+      toolInput: { side: "sell" },
+    });
+    await act(() => bridge.oninitialized());
+
+    await act(async () => useMcpServerChanges.getState().noteChange("orders"));
+    expect(callTool).not.toHaveBeenCalled();
   });
 
   it("frames the view from this server's own sandbox origin", async () => {
@@ -497,6 +555,7 @@ describe("what the view may ask of the host", () => {
     await act(() => bridge.oncalltool({ name: "get_order", arguments: { id: "O1" } }));
     expect(callTool).toHaveBeenCalledWith("get_order", { id: "O1" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(useMcpServerChanges.getState().changes.orders).toBeUndefined();
   });
 
   it("runs a tool that can change data only once the user allows it", async () => {
@@ -518,6 +577,9 @@ describe("what the view may ask of the host", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Allow once" }));
     await act(() => result);
     expect(callTool).toHaveBeenCalledWith("book_order", { id: "O9", qty: 5 });
+    expect(useMcpServerChanges.getState().changes.orders).toMatchObject({
+      by: "test-uuid",
+    });
   });
 
   it("does not let a double-click on Allow allow the next call too", async () => {
@@ -666,6 +728,33 @@ describe("MCP App grants and backend parameters", () => {
     });
     expect(callTool).toHaveBeenCalledOnce();
     expect(useCopilotDataStore.getState().dashboardWidgetsData).toEqual({});
+  });
+
+  it("names the server a backend widget needs when the user does not have it", () => {
+    setServers([{ ...ordersServer, sourceId: "trades", declaredName: "Quotes" }]);
+    renderWidget(<McpAppWidget />, {
+      widgetOverrides: getWidgetData({
+        widget: {
+          id: "test-uuid",
+          name: "Declared Portfolio",
+          widgetId: "portfolio_app",
+          external: true,
+          type: "mcp_app",
+          sourceId: "trades",
+          mcp_tool: { mcp_server: "Orders", tool_id: "list_orders" },
+        },
+      }),
+    });
+
+    expect(
+      screen.getByText("This widget's MCP server, Orders, is not available to you."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "An administrator can share it with you through one of your roles.",
+      ),
+    ).toBeInTheDocument();
+    expect(bridges).toHaveLength(0);
   });
 
   it("runs changed backend parameters in the open app and drops the previous result", async () => {

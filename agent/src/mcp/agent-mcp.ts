@@ -34,6 +34,23 @@ export function agentToolError(code: string, message: string, retryable: boolean
   return JSON.stringify([JSON.stringify({ $agent_kind: "error", error: { code, message, retryable } })]);
 }
 
+function parsedText(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function withStructuredContent(flattened: unknown, structured: unknown): unknown {
+  if (!structured || typeof structured !== "object") return flattened;
+  const items = Array.isArray(flattened) ? flattened : [flattened];
+  const serialized = JSON.stringify(structured);
+  if (items.some((item) => JSON.stringify(parsedText(item)) === serialized)) return flattened;
+  return [...items, structured];
+}
+
 export function flattenToolResult(result: unknown): string {
   const content = (() => {
     if (result && typeof result === "object") {
@@ -47,7 +64,7 @@ export function flattenToolResult(result: unknown): string {
           if (typeof item === "object" && "text" in item) return item.text;
           return item;
         };
-        return flat(result.content);
+        return withStructuredContent(flat(result.content), "structuredContent" in result ? result.structuredContent : undefined);
       }
     }
     return result;

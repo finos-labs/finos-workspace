@@ -17,7 +17,6 @@ import {
   modelMayCallTool,
   OUTER_SANDBOX,
   parseUiResource,
-  runPrompt,
   safeLink,
   sandboxBaseFor,
   sandboxFrameUrl,
@@ -35,6 +34,17 @@ describe("the title of a tool", () => {
     expect(
       toolTitle({ name: "list_orders", annotations: { title: " Open orders " } }),
     ).toBe("Open orders");
+  });
+
+  it("prefers the tool's own title to the title in its annotations", () => {
+    expect(
+      toolTitle({
+        name: "list_orders",
+        title: "Open orders",
+        annotations: { title: "Orders" },
+      }),
+    ).toBe("Open orders");
+    expect(toolTitle({ name: "list_orders", title: " " })).toBe("list_orders");
   });
 
   it("is one short line with no brackets, since the chat lists widgets by name", () => {
@@ -236,18 +246,6 @@ describe("the tool a new widget offers first, and how it asks to run", () => {
   it("falls back to the first tool when none does", () => {
     expect(defaultTool([named("a"), named("b")])?.name).toBe("a");
     expect(defaultTool([])).toBeUndefined();
-  });
-
-  it("says a tool can change data only when the tool says so", () => {
-    expect(runPrompt(named("amend", { readOnlyHint: false }))).toBe(
-      "amend can change data, so it does not run on its own.",
-    );
-    expect(runPrompt(named("amend", { destructiveHint: true }))).toBe(
-      "amend can change data, so it does not run on its own.",
-    );
-    expect(runPrompt(named("list_orders"))).toBe(
-      "list_orders does not say whether it changes data, so it does not run on its own.",
-    );
   });
 });
 

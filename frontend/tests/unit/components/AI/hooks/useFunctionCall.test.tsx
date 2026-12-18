@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "~/api/api";
 import { type Source, useBackendConnectorStore } from "~/lib/state/backendConnector";
 import type { CopilotCommandResultT } from "~/lib/state/copilot";
+import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
+import { type McpConnection, useMcpToolsStore } from "~/lib/state/mcpTools";
 import type { AddGenerativeWidgetInputArgumentsT, DataSourceT } from "~/lib/utils/ai";
 import { provideWidgetContext, provideWidgetRows } from "~/lib/widgetRowsRegistry";
 import { usePluginRegistryStore } from "~/plugins/registry";
@@ -198,6 +200,68 @@ describe("useFunctionCall", () => {
         "treasury-widget",
       );
       expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("runs a read-only MCP App's tool when the call asks for other arguments", async () => {
+      const url = "https://mcp.example.com/mcp";
+      const callTool = vi
+        .fn()
+        .mockResolvedValue({ structuredContent: { orders: [{ id: 7 }] } });
+      useCopilotAccessStore.setState({
+        access: { models: [], mcp: [{ server_url: url, tool_name: "list" }] },
+      });
+      useMcpToolsStore.setState({
+        servers: [
+          {
+            id: "orders",
+            name: "Orders",
+            url,
+            enabled: true,
+            tools: [
+              {
+                id: "list",
+                name: "list",
+                enabled: true,
+                annotations: { readOnlyHint: true },
+                _meta: { ui: { resourceUri: "ui://orders/list" } },
+                inputSchema: {
+                  type: "object",
+                  properties: { side: { type: "string" } },
+                },
+              },
+            ],
+          },
+        ],
+        mcpConnectionRegistry: {
+          orders: { state: "ready", callTool } as unknown as McpConnection,
+        },
+      });
+      mockGetWidgetById.mockReturnValue({
+        id: "orders-widget",
+        widgetId: "mcp_app-orders-list",
+        type: "mcp_app",
+        name: "list",
+        storage: {
+          mcpApp: { serverId: "orders", serverUrl: url, toolName: "list" },
+          params: { side: "buy" },
+        },
+      });
+      const { result } = renderUseFunctionCall();
+
+      await expect(
+        result.current.getWidgetData([
+          {
+            origin: "Workspace",
+            id: "mcp_app-orders-list",
+            widget_uuid: "orders-widget",
+            input_args: { side: "sell" },
+          },
+        ]),
+      ).resolves.toEqual([{ items: [{ content: JSON.stringify([{ id: 7 }]) }] }]);
+      expect(callTool).toHaveBeenCalledWith("list", { side: "sell" });
+      expect(mockGetDashboardWidgetData).not.toHaveBeenCalled();
+      useMcpToolsStore.setState({ servers: [], mcpConnectionRegistry: {} });
+      useCopilotAccessStore.setState({ access: null });
     });
 
     it("reads a requested chat artifact by UUID from the active chat", async () => {
