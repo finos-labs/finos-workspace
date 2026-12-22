@@ -84,6 +84,21 @@ jobs:
             echo "::error::The first entry of frontend/CHANGELOG.md is '$top'. Add the entry '## Version $version - <date>' with this release's changes at the top" >&2
             exit 1
           fi
+          stale=
+          for f in frontend/package.json website/package.json; do
+            [ "$(jq -r .version "$f")" = "$version" ] || stale+=" $f"
+            [ "$(jq -r '.version + " " + .packages[""].version' "${f%.json}-lock.json")" = "$version $version" ] || stale+=" ${f%.json}-lock.json"
+          done
+          grep -qx "version = \"$version\"" backend-api/backend/pyproject.toml || stale+=" backend-api/backend/pyproject.toml"
+          for f in agent/mcp-server/src/app.ts agent/src/mcp/agent-mcp.ts agent/scripts/reference/index.ts frontend/src/components/AI/hooks/mcp/useMcp.ts frontend/src/components/Widgets/McpApp/McpAppWidget.tsx; do
+            if grep -oE 'version: "[^"]+"' "$f" | grep -vx "version: \"$version\"" > /dev/null; then
+              stale+=" $f"
+            fi
+          done
+          if [ -n "$stale" ]; then
+            echo "::error::These files do not give the version $version:$stale" >&2
+            exit 1
+          fi
 
           args=(-f "tag_name=$tag" -f "target_commitish=$HEAD_SHA")
           [ -z "$previous" ] || args+=(-f "previous_tag_name=$previous")

@@ -2,7 +2,7 @@
   "name": "finos-workspace-docs",
   "private": true,
   "license": "Apache-2.0",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "scripts": {
     "reference": "bash scripts/reference.sh",
     "generate": "node --disable-warning=ExperimentalWarning scripts/generate.mts",
