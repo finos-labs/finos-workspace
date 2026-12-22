@@ -15,7 +15,7 @@ description: Runs FINOS Workspace on a workstation with either the hot-reload de
 | `python3` 3.10 or later, standard library only; the 3.9 `/usr/bin/python3` of macOS fails | first start | first start |
 | `curl`, and `make` (WSL on Windows) | both | `curl` only |
 | `docker login ghcr.io` with a token that has `read:packages` | no | yes, for `ghcr.io/finos-labs/finos-node` |
-| Apple silicon | `export PLATFORM=linux/arm64` in the shell before any `make` or `docker compose` | same |
+| Apple silicon | `export PLATFORM=linux/arm64` in the shell before any `make` or `docker compose` | nothing to set: the images are `linux/amd64` and run through emulation |
 
 ## Choose a stack
 
@@ -132,7 +132,7 @@ Services: `mysql`, `valkey`, `init`, `api` (8000), `worker`, `web` (3000), `agen
 
 ## Turn on the agent (built-image stack)
 
-1. In `agent/.env`, set `DEFAULT_MODEL=<provider>:<model>` and that provider's key: `openai` with `OPENAI_API_KEY`, `openrouter` with `OPENROUTER_API_KEY`, `groq` with `GROQ_API_KEY`, `nvidia` with `NVIDIA_API_KEY`, or `ollama` with `OLLAMA_BASE_URL=http://host.docker.internal:11434/api` (Docker Desktop). `AGENT_MODELS` offers additional chat models. Configure search separately with `AGENT_EMBED_MODEL` for text, `AGENT_IMAGE_EMBED_MODEL` for pixels, `AGENT_VISION_MODEL` for visual transcription and `AGENT_RERANK_MODEL` for candidate relevance. Both agent services read this environment.
+1. In `agent/.env`, set `DEFAULT_MODEL=<provider>:<model>` and that provider's key: `openai` with `OPENAI_API_KEY`, `openrouter` with `OPENROUTER_API_KEY`, `groq` with `GROQ_API_KEY`, `nvidia` with `NVIDIA_API_KEY`, or `ollama` with `OLLAMA_BASE_URL=http://host.docker.internal:11434/api` (Docker Desktop). `AGENT_MODELS` offers additional chat models. Configure search separately with `AGENT_EMBED_MODEL` for text, `AGENT_IMAGE_EMBED_MODEL` for pixels, `AGENT_VISION_MODEL` for visual transcription and `AGENT_RERANK_MODEL` for candidate relevance. `AGENT_TRANSLATE_MODEL` and `AGENT_CLASSIFY_MODEL` switch on the tools `translate_text` and `classify_text`. Both agent services read this environment.
 2. Recreate the agent containers.
    ```bash
    docker compose up -d
@@ -181,7 +181,6 @@ After a reset, set the password again. The root services have `restart: unless-s
 | Root `docker compose` stops because `envs/.env` or `agent/.env` is missing | Built-image stack, step 2 |
 | `IsADirectoryError` for `user_create.json` in the `init` logs | `docker compose down`, `rmdir backend-api/backend/user_create.json && echo '{}' > backend-api/backend/user_create.json`, then `docker compose up -d` |
 | Root build cannot pull `ghcr.io/finos-labs/finos-node` | Built-image stack, step 1 |
-| Root `web` build fails with `PLATFORM=linux/arm64` | `unset PLATFORM` and build again: the `finos-node` base is `linux/amd64` only, so Docker builds through emulation |
 | `<your-email> is not an administrator of this FINOS Workspace.` | Use the `[[admins]]` email of `config.toml`; start the stack once so `init` creates it |
 | `Password must be at least 8 characters long, ...` | Follow the rule in development stack, step 3 |
 | Sign-in fails | `make logs s=backend` (root: `docker compose logs api`) |

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import type { WidgetId } from "~/components/Widgets";
+import { refreshPluginSkills } from "~/hooks/usePlugins";
 import { ALL_AI_FEATURES, getAiApiUrl, MAX_COPILOT_LINKS } from "~/lib/constants";
 import {
   type ArtifactT,
@@ -10,11 +11,16 @@ import {
   type CopilotWidgets,
   type Message,
   MODEL_SETTING,
+  type ModelParameterValue,
   modelSettingModels,
+  modelSettingsPayload,
   useShallowCopilotStore,
 } from "~/lib/state/copilot";
 import { getCopilotAccess, selectModelId } from "~/lib/state/copilotAccess";
-import { useShallowCopilotDataStore } from "~/lib/state/copilotData";
+import {
+  useCopilotDataStore,
+  useShallowCopilotDataStore,
+} from "~/lib/state/copilotData";
 import {
   type AgentToolConfig,
   useMcpToolsStore,
@@ -69,6 +75,26 @@ const withGrantedModelSetting = (
   return modelId ? { ...options, [MODEL_SETTING]: modelId } : options;
 };
 
+type ModelSelection = {
+  model?: string;
+  workspace_options?: Record<string, boolean | string>;
+};
+
+function sentModelId(payload: ModelSelection) {
+  const option = payload.workspace_options?.[MODEL_SETTING];
+  return typeof option === "string" ? option : payload.model;
+}
+
+function sentModelSettings(
+  payload: ModelSelection,
+  agent: Copilot | null | undefined,
+  values: Record<string, Record<string, Record<string, ModelParameterValue>>>,
+) {
+  const modelId = sentModelId(payload);
+  if (!agent?.id || !modelId) return undefined;
+  return modelSettingsPayload(agent, modelId, values[agent.id]?.[modelId]);
+}
+
 function parseSkillSlashCommands(message: string) {
   const regex = /\/skill:([a-z0-9]+(?:-[a-z0-9]+)*)\b/gi;
   const slugs = new Set<string>();
@@ -101,12 +127,14 @@ export function useAiFetchRequestInit() {
     getCurrentChat,
     getChat,
     customFeatureStates,
+    modelSettingValues,
     selectedModelByAgent,
   } = useShallowCopilotStore((s) => ({
     selectedCopilot: s.selectedCopilot,
     getCurrentChat: s.getCurrentChat,
     getChat: s.getChat,
     customFeatureStates: s.customFeatureStates,
+    modelSettingValues: s.modelSettingValues,
     selectedModelByAgent: {
       ...s.selectedModelByAgent,
       ...s.getCurrentChat().selectedModelByAgent,
@@ -225,6 +253,7 @@ export function useAiFetchRequestInit() {
 
       const finalWorkspaceState = { ...(workspaceState || {}) } as WorkspaceStateT;
 
+      await refreshPluginSkills();
       const skillsCatalog = getSkillsCatalog();
       const pluginArtifacts = getPluginArtifactCatalog();
       const { slugs: forcedSkillSlugs } = parseSkillSlashCommands(incomingMessage);
@@ -266,7 +295,7 @@ export function useAiFetchRequestInit() {
 
       const payload: HumanQueryPayload = {
         model: selectedModelId,
-        widgets: linkRows(
+        widgets: prepareWidgetRows(
           {
             primary: expandedPrimaryWidgets,
             secondary: expandedSecondaryWidgets,
@@ -296,6 +325,11 @@ export function useAiFetchRequestInit() {
         plugin_artifacts: pluginArtifacts.length > 0 ? pluginArtifacts : undefined,
         selected_skills: selectedSkills.length > 0 ? selectedSkills : undefined,
       };
+      payload.model_settings = sentModelSettings(
+        payload,
+        agentForModel,
+        modelSettingValues,
+      );
 
       console.debug(
         "[copilot-debug] mcpToolsEnabled:",
@@ -328,6 +362,7 @@ export function useAiFetchRequestInit() {
       getRequestContext,
       widgetSubsetData,
       customFeatureStates,
+      modelSettingValues,
       selectedModelByAgent,
       getFinalMessagesAndWidgets,
       getEnabledToolsForAgent,
@@ -390,6 +425,7 @@ export function useAiFetchRequestInit() {
 
       const finalWorkspaceState = { ...(workspaceState || {}) } as WorkspaceStateT;
 
+      await refreshPluginSkills();
       const skillsCatalog = getSkillsCatalog();
       const pluginArtifacts = getPluginArtifactCatalog();
       const agentForModel = targetAgent ?? selectedCopilot;
@@ -407,7 +443,7 @@ export function useAiFetchRequestInit() {
       const payload: FunctionCallPayload = {
         model: selectedModelId,
         selected_skills: selectedSkills?.length ? selectedSkills : undefined,
-        widgets: linkRows(
+        widgets: prepareWidgetRows(
           {
             primary: expandedPrimaryWidgets,
             secondary: expandedSecondaryWidgets,
@@ -434,6 +470,11 @@ export function useAiFetchRequestInit() {
         skills_catalog: skillsCatalog.length > 0 ? skillsCatalog : undefined,
         plugin_artifacts: pluginArtifacts.length > 0 ? pluginArtifacts : undefined,
       };
+      payload.model_settings = sentModelSettings(
+        payload,
+        agentForModel,
+        modelSettingValues,
+      );
 
       const queryUrl =
         targetAgent?.endpoints?.query || selectedCopilot?.endpoints?.query;
@@ -457,6 +498,7 @@ export function useAiFetchRequestInit() {
       getCopilotRequestHeaders,
       widgetSubsetData,
       workspaceOptions,
+      modelSettingValues,
       selectedModelByAgent,
       getFinalMessagesAndWidgets,
       getSkillsCatalog,
@@ -479,6 +521,33 @@ export function useAiFetchRequestInit() {
             content: message.content.slice(0, 500),
           })),
       };
+      const agent = selectedCopilot;
+      if (agent?.id === "default-copilot") {
+        const selection: ModelSelection = {
+          model: agent.models?.length
+            ? selectModelId(
+                getCopilotAccess(),
+                agent.id,
+                agent.models,
+                selectedModelByAgent[agent.id],
+              )
+            : undefined,
+          workspace_options: withGrantedModelSetting(
+            workspaceOptions,
+            agent,
+            selectedModelByAgent,
+          ),
+        };
+        const modelId = sentModelId(selection);
+        if (modelId) {
+          payload.model = modelId;
+          payload.model_settings = sentModelSettings(
+            selection,
+            agent,
+            modelSettingValues,
+          );
+        }
+      }
       return {
         url: `${getAiApiUrl()}/v1/generate/chat/title`,
         init: {
@@ -488,7 +557,13 @@ export function useAiFetchRequestInit() {
         },
       };
     },
-    [getCopilotRequestHeaders],
+    [
+      getCopilotRequestHeaders,
+      selectedCopilot,
+      workspaceOptions,
+      selectedModelByAgent,
+      modelSettingValues,
+    ],
   );
 
   return [
@@ -559,20 +634,42 @@ function mutuallyExclude(
   }, [] as CopilotWidget[][]);
 }
 
-function linkRows(widgets: CopilotWidgets, tools: AgentToolConfig[]): CopilotWidgets {
-  if (!tools.length) return widgets;
+function prepareWidgetRows(
+  widgets: CopilotWidgets,
+  tools: AgentToolConfig[],
+): CopilotWidgets {
   const { servers } = useMcpToolsStore.getState();
   const { getAppWidget } = useGetWidgetsStore.getState();
-  const link = (rows: CopilotWidget[]) =>
-    withMcpLinks(rows, tools, servers, (row) =>
+  const { dashboardWidgetsData } = useCopilotDataStore.getState();
+  const prepare = (rows: CopilotWidget[]) => {
+    const current = rows.map((row) => {
+      if (row.widget_type !== "mcp_app" || !row.uuid) return row;
+      const {
+        view_summary: _summary,
+        data_version: _version,
+        ...metadata
+      } = row.metadata ?? {};
+      const live = dashboardWidgetsData[row.uuid]?.metadata;
+      return {
+        ...row,
+        metadata: {
+          ...metadata,
+          view_summary: live?.view_summary,
+          data_version: live?.data_version,
+        },
+      };
+    });
+    if (!tools.length) return current;
+    return withMcpLinks(current, tools, servers, (row) =>
       row.origin && row.widget_id
         ? getAppWidget(row.widget_id as WidgetId, row.origin)
         : undefined,
     );
+  };
   return {
-    primary: link(widgets.primary),
-    secondary: link(widgets.secondary),
-    extra: link(widgets.extra),
+    primary: prepare(widgets.primary),
+    secondary: prepare(widgets.secondary),
+    extra: prepare(widgets.extra),
   };
 }
 
@@ -689,6 +786,7 @@ type HumanQueryPayload = {
   urls: string[];
   workspace_state?: WorkspaceStateT;
   workspace_options?: Record<string, boolean | string>;
+  model_settings?: Record<string, ModelParameterValue>;
   timezone: string;
   tools?: AgentToolConfig[];
   skills_catalog?: SkillCatalogEntry[];
@@ -703,6 +801,7 @@ type FunctionCallPayload = {
   context: CopilotContextItem[];
   workspace_state?: WorkspaceStateT;
   workspace_options?: Record<string, boolean | string>;
+  model_settings?: Record<string, ModelParameterValue>;
   tools: AgentToolConfig[];
   skills_catalog?: SkillCatalogEntry[];
   plugin_artifacts?: PluginArtifactCatalogEntry[];
@@ -711,6 +810,8 @@ type FunctionCallPayload = {
 
 type UpdateTitlePayload = {
   messages: { role: "human"; content: string }[];
+  model?: string;
+  model_settings?: Record<string, ModelParameterValue>;
   workspace_state?: WorkspaceStateT;
   workspace_options?: Record<string, boolean | string>;
 };

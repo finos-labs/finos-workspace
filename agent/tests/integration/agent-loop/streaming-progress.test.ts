@@ -869,7 +869,7 @@ describe("streaming — in-process tool chain surfaces progress live", () => {
     );
     expect(warning).toBeDefined();
     expect((warning!.data as { details?: Array<Record<string, unknown>> }).details).toEqual([
-      { tool_calls: ["search_widgets"] },
+      { finish_reason: "tool-calls", tool_calls: ["search_widgets"] },
     ]);
     expect(
       events.find(
@@ -1094,7 +1094,7 @@ describe("streaming — in-process tool chain surfaces progress live", () => {
     );
     expect(warning).toBeDefined();
     expect((warning!.data as { details?: Array<Record<string, unknown>> }).details).toEqual([
-      { tool_calls: ["execute_sql"] },
+      { finish_reason: "stop", tool_calls: ["execute_sql"] },
     ]);
     expect(
       events.find(

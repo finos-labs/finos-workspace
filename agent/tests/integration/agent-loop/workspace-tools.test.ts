@@ -168,8 +168,8 @@ describe("a call of the FINOS Workspace's tool", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].input_arguments.parameters).toEqual({ widget_uuid: "w-1", data_args: { symbol: "MSFT" } });
     expect(calls[0].extra_state?.pending_tool_calls).toEqual([
-      { server_id: "workspace", tool_name: "Workspace_update_widget", input_arguments: { widget_uuid: "w-2", data_args: { symbol: "MSFT" } } },
-      { server_id: "workspace", tool_name: "Workspace_update_widget", input_arguments: { widget_uuid: "w-3", data_args: { symbol: "MSFT" } } },
+      { server_id: "workspace", tool_name: "Workspace_update_widget", input_arguments: { widget_uuid: "w-2", data_args: { symbol: "MSFT" } }, tool_call_id: "c2" },
+      { server_id: "workspace", tool_name: "Workspace_update_widget", input_arguments: { widget_uuid: "w-3", data_args: { symbol: "MSFT" } }, tool_call_id: "c3" },
     ]);
   });
 

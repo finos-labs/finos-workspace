@@ -2282,6 +2282,27 @@
         "raw"
       ]
     },
+    "mcp_app": {
+      "summary": "An interactive MCP App from a tool of the same backend",
+      "returns": "An MCP App UI resource and the result of its linked tool",
+      "required": [
+        "name",
+        "description",
+        "mcp_tool"
+      ],
+      "properties": {},
+      "dataProperties": {},
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "locations": [
+        "query",
+        "header",
+        "body"
+      ],
+      "reservedQueryNames": []
+    },
     "newsfeed": {
       "summary": "Articles and updates, each with a title, an excerpt and a full text",
       "returns": "A JSON array of articles, or JSON with the array at `data.dataKey`",

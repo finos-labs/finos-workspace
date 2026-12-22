@@ -6,6 +6,7 @@ import { sseResponse } from "../protocol/stream.ts";
 import { messageChunk, reasoningStep } from "../protocol/events.ts";
 import { getTieredWidgets } from "../widgets/tiers.ts";
 import { resolveModel } from "../lib/providers.ts";
+import { modelCallSettings, modelSettingsRequestSchema, parseModelSettings } from "../lib/model-settings.ts";
 import { getLogger, withContext } from "../lib/logger.ts";
 import { bodyBudget } from "../lib/body-budget.ts";
 import { metrics } from "../lib/metrics.ts";
@@ -23,7 +24,7 @@ import type { UsageCounts } from "../lib/token-usage.ts";
 import { ANONYMOUS, type AppEnv, type Principal, type Services } from "../auth/middleware.ts";
 import type { Billing } from "../auth/limits.ts";
 import type { Capability, Failure, ToolRef } from "../auth/workspace-client.ts";
-import { runAgentLoop } from "../agent/loop.ts";
+import { runAgentLoop, type TurnEnd } from "../agent/loop.ts";
 import { toolResultHasError } from "../mcp/results.ts";
 import { sameMcpServer } from "../mcp/agent-mcp.ts";
 import { keptToolResults, withKeptToolResults } from "../agent/agent-tool-results.ts";
@@ -129,6 +130,11 @@ export const QueryRequestSchema = z.object({
     .optional()
     .describe(
       `The settings that the user picked from the features of the descriptor, as an object of names to booleans or strings. At most ${LIMITS.options} keys. The FINOS Workspace adds \`workspace-tools: "off"\` when the user's roles grant none of its tools or the user switched every one of them off: the agent then offers no tool that changes the dashboard.`,
+    ),
+  model_settings: modelSettingsRequestSchema
+    .optional()
+    .describe(
+      "The parameters that the user set for the model, such as temperature or reasoning_effort, from the model's entry in model_settings of the descriptor. A parameter that is left out keeps the model's own default. The agent refuses a parameter that the model does not take or a value outside its bounds.",
     ),
   skills_catalog: z
     .array(
@@ -311,6 +317,7 @@ function trackQuery(run: QueryRun) {
   metrics.activeQueries.inc();
   let outcome: string | null = null;
   let sawFunctionCall = false;
+  let sawAnswer = false;
   let ended = false;
 
   function end(fallback: string): void {
@@ -328,15 +335,20 @@ function trackQuery(run: QueryRun) {
     );
   }
 
-  async function* events(inner: AsyncGenerator<SSEEvent>): AsyncGenerator<SSEEvent> {
+  async function* events(inner: AsyncGenerator<SSEEvent, TurnEnd | undefined>): AsyncGenerator<SSEEvent> {
     try {
+      let end: TurnEnd | undefined;
       while (true) {
         const step = await withContext(run.context, () => inner.next());
-        if (step.done) break;
+        if (step.done) {
+          end = step.value;
+          break;
+        }
         if (step.value.event === "copilotFunctionCall") sawFunctionCall = true;
+        if (step.value.event === "copilotMessageChunk" || step.value.event === "copilotMessageArtifact") sawAnswer = true;
         yield step.value;
       }
-      outcome = sawFunctionCall ? "continued" : "completed";
+      outcome = sawFunctionCall ? "continued" : end === "failed" ? "failed" : sawAnswer ? "completed" : "empty";
     } catch (error) {
       outcome = "error";
       throw error;
@@ -463,6 +475,12 @@ async function answerQuery(
     audit.info("Refused the model {model}: this deployment does not offer it", { model: rawModelId });
     return chatNotice(`The model ${rawModelId} is not available here.`);
   }
+  const modelSettings = await parseModelSettings(rawModelId, body.model_settings);
+  if (!modelSettings.ok) {
+    metrics.queries.inc({ outcome: "denied" });
+    return chatNotice(modelSettings.message);
+  }
+  const callSettings = modelCallSettings(rawModelId, modelSettings.values);
   const workspaceState = parseWorkspaceState(body.workspace_state);
 
   let disabledCapabilities: Capability[] = [];
@@ -493,7 +511,7 @@ async function answerQuery(
     }
   }
   try {
-    model = resolveModel(rawModelId, personalOpenAiKey);
+    model = resolveModel(rawModelId, personalOpenAiKey, callSettings.extraBody);
   } catch (err) {
     return modelFailure(err instanceof Error ? err.message : String(err));
   }
@@ -559,6 +577,7 @@ async function answerQuery(
         request: body,
         rawModelId,
         model,
+        callSettings,
         allWidgets,
         tieredWidgets,
         workspaceState,

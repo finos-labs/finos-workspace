@@ -1,10 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
+import { useParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "~/api/api";
 import { type Source, useBackendConnectorStore } from "~/lib/state/backendConnector";
 import type { CopilotCommandResultT } from "~/lib/state/copilot";
+import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
+import { type McpConnection, useMcpToolsStore } from "~/lib/state/mcpTools";
 import type { AddGenerativeWidgetInputArgumentsT, DataSourceT } from "~/lib/utils/ai";
-import { provideWidgetRows } from "~/lib/widgetRowsRegistry";
+import { provideWidgetContext, provideWidgetRows } from "~/lib/widgetRowsRegistry";
 import { usePluginRegistryStore } from "~/plugins/registry";
 import { PluginListingSchema } from "~/plugins/types";
 
@@ -144,6 +147,7 @@ import { partial, required } from "../../../mocks";
 describe("useFunctionCall", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useParams).mockReturnValue({ id: "test-dashboard-id" });
     mockAddArtifactToCurrentChat.mockClear();
     mockGetCurrentChat.mockReturnValue({ uuid: "chat-1" });
     mockGetChat.mockImplementation((uuid) =>
@@ -170,6 +174,96 @@ describe("useFunctionCall", () => {
   };
 
   describe("getWidgetData", () => {
+    it("reads a backend-linked MCP App on the dashboard opened after mounting", async () => {
+      const rows = [{ date: "2025-07-17", spread_bp: 6 }];
+      mockCheckWidgetSignature.mockReturnValue(true);
+      mockReadWidget.mockImplementation((dashboardId) => {
+        if (dashboardId === "treasury-dashboard") return { data: rows };
+        throw new Error("The widget is on another dashboard");
+      });
+      const { result, rerender } = renderUseFunctionCall();
+      vi.mocked(useParams).mockReturnValue({ id: "treasury-dashboard" });
+      rerender();
+
+      await expect(
+        result.current.getWidgetData([
+          {
+            origin: "Treasury",
+            id: "treasury_curve",
+            widget_uuid: "treasury-widget",
+            input_args: {},
+          },
+        ]),
+      ).resolves.toEqual([{ items: [{ content: JSON.stringify(rows) }] }]);
+      expect(mockReadWidget).toHaveBeenCalledWith(
+        "treasury-dashboard",
+        "treasury-widget",
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("runs a read-only MCP App's tool when the call asks for other arguments", async () => {
+      const url = "https://mcp.example.com/mcp";
+      const callTool = vi
+        .fn()
+        .mockResolvedValue({ structuredContent: { orders: [{ id: 7 }] } });
+      useCopilotAccessStore.setState({
+        access: { models: [], mcp: [{ server_url: url, tool_name: "list" }] },
+      });
+      useMcpToolsStore.setState({
+        servers: [
+          {
+            id: "orders",
+            name: "Orders",
+            url,
+            enabled: true,
+            tools: [
+              {
+                id: "list",
+                name: "list",
+                enabled: true,
+                annotations: { readOnlyHint: true },
+                _meta: { ui: { resourceUri: "ui://orders/list" } },
+                inputSchema: {
+                  type: "object",
+                  properties: { side: { type: "string" } },
+                },
+              },
+            ],
+          },
+        ],
+        mcpConnectionRegistry: {
+          orders: { state: "ready", callTool } as unknown as McpConnection,
+        },
+      });
+      mockGetWidgetById.mockReturnValue({
+        id: "orders-widget",
+        widgetId: "mcp_app-orders-list",
+        type: "mcp_app",
+        name: "list",
+        storage: {
+          mcpApp: { serverId: "orders", serverUrl: url, toolName: "list" },
+          params: { side: "buy" },
+        },
+      });
+      const { result } = renderUseFunctionCall();
+
+      await expect(
+        result.current.getWidgetData([
+          {
+            origin: "Workspace",
+            id: "mcp_app-orders-list",
+            widget_uuid: "orders-widget",
+            input_args: { side: "sell" },
+          },
+        ]),
+      ).resolves.toEqual([{ items: [{ content: JSON.stringify([{ id: 7 }]) }] }]);
+      expect(callTool).toHaveBeenCalledWith("list", { side: "sell" });
+      expect(mockGetDashboardWidgetData).not.toHaveBeenCalled();
+      useMcpToolsStore.setState({ servers: [], mcpConnectionRegistry: {} });
+      useCopilotAccessStore.setState({ access: null });
+    });
+
     it("reads a requested chat artifact by UUID from the active chat", async () => {
       mockGetCurrentChat.mockReturnValue({
         uuid: "chat-1",
@@ -418,6 +512,72 @@ describe("useFunctionCall", () => {
         ]);
       });
       failing();
+    });
+
+    it("gives a plugin card's rows with what the plugin says the card shows now", async () => {
+      const rows = [{ label: "Berlin", value: 4 }];
+      const context = { filtered_by: { shapes: ["Area 1"], marks_inside: 1 } };
+      mockCheckWidgetSignature.mockReturnValue(true);
+      const withdrawRows = provideWidgetRows("plugin-card-uuid", async () => rows);
+      const withdrawContext = provideWidgetContext(
+        "plugin-card-uuid",
+        async () => context,
+      );
+      const { result } = renderUseFunctionCall();
+      const source = {
+        origin: "Reference Backend",
+        id: "positions_file",
+        widget_uuid: "plugin-card-uuid",
+        input_args: {},
+      };
+
+      await act(async () => {
+        await expect(result.current.getWidgetData([source])).resolves.toEqual([
+          {
+            items: [
+              { content: JSON.stringify(rows) },
+              {
+                content: JSON.stringify({ widget_context: context }),
+                data_format: { data_type: "object", parse_as: "text" },
+              },
+            ],
+          },
+        ]);
+      });
+
+      withdrawContext();
+      const failing = provideWidgetContext("plugin-card-uuid", () =>
+        Promise.reject(new Error("copilotContext did not answer in time")),
+      );
+      await act(async () => {
+        await expect(result.current.getWidgetData([source])).resolves.toEqual([
+          { items: [{ content: JSON.stringify(rows) }] },
+        ]);
+      });
+      failing();
+      withdrawRows();
+    });
+
+    it("leaves out a plugin card's context when the call asks for other arguments", async () => {
+      mockCheckWidgetSignature.mockReturnValue(false);
+      const context = vi.fn(async () => ({ shows: "the card as it is" }));
+      const withdraw = provideWidgetContext("plugin-card-uuid", context);
+      mockGetJsonWidget.mockResolvedValue([{ value: 1 }]);
+      mockGetWidgetById.mockReturnValue(undefined);
+      const { result } = renderUseFunctionCall();
+
+      await act(async () => {
+        await result.current.getWidgetData([
+          {
+            origin: "Reference Backend",
+            id: "positions_file",
+            widget_uuid: "plugin-card-uuid",
+            input_args: { region: "Europe" },
+          },
+        ]);
+      });
+      expect(context).not.toHaveBeenCalled();
+      withdraw();
     });
 
     it("does not re-fetch a file that only a plugin can read", async () => {

@@ -132,6 +132,7 @@ export function useAllTemplates(isLoadingApiSources = false) {
           totalWidgets,
           widgets,
           prompts: template.prompts,
+          mcpServers: template.mcpServers,
           img: template.img,
           img_dark: template.img_dark,
           img_light: template.img_light,

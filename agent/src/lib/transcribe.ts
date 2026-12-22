@@ -8,6 +8,7 @@ type Env = Record<string, string | undefined>;
 const PROVIDERS: Record<string, { keyEnv: string }> = {
   groq: { keyEnv: "GROQ_API_KEY" },
   openai: { keyEnv: "OPENAI_API_KEY" },
+  openrouter: { keyEnv: "OPENROUTER_API_KEY" },
   nvidia: { keyEnv: "NVIDIA_API_KEY" },
 };
 
@@ -81,7 +82,12 @@ export async function transcribe(audio: WavAudio, signal?: AbortSignal, env: Env
   if (provider === "nvidia") {
     return recognize({ wav: audio.bytes, sampleRateHertz: audio.sampleRate, channels: audio.channels, model: modelId, apiKey, signal });
   }
-  const model = provider === "groq" ? createGroq({ apiKey }).transcription(modelId) : createOpenAI({ apiKey }).transcription(modelId);
+  const model =
+    provider === "groq"
+      ? createGroq({ apiKey }).transcription(modelId)
+      : provider === "openrouter"
+        ? createOpenAI({ apiKey, baseURL: "https://openrouter.ai/api/v1" }).transcription(modelId)
+        : createOpenAI({ apiKey }).transcription(modelId);
   const { text } = await transcribeAudio({ model, audio: audio.bytes, abortSignal: signal });
   return text.trim();
 }

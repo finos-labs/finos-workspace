@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
+import { noteToolRan } from "~/components/Widgets/McpApp/serverChanges";
 import { getIframeWidget } from "~/lib/iframeWidgetRegistry";
 import type { CopilotDataT } from "~/lib/state/copilot";
 import { CopilotErrorType } from "~/lib/state/copilot";
@@ -78,6 +79,28 @@ ${error.message}`,
       },
     ],
   };
+}
+
+function parsedText(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+export function withStructuredContent(
+  flattened: unknown,
+  structured: unknown,
+): unknown {
+  if (!structured || typeof structured !== "object") return flattened;
+  const items = Array.isArray(flattened) ? flattened : [flattened];
+  const serialized = JSON.stringify(structured);
+  if (items.some((item) => JSON.stringify(parsedText(item)) === serialized)) {
+    return flattened;
+  }
+  return [...items, structured];
 }
 
 export function useMcpExecutor() {
@@ -183,6 +206,8 @@ export function useMcpExecutor() {
           }
         }
 
+        noteToolRan(server.id, calledTool, result);
+
         if (server.iframeWidgetId) {
           if (calledTool?.annotations?.destructiveHint === true) {
             getIframeWidget(server.iframeWidgetId)?.sendRefresh();
@@ -208,7 +233,10 @@ export function useMcpExecutor() {
                 if (typeof item === "object" && "text" in item) return item.text;
                 return item;
               };
-              return handleItem(result.content);
+              return withStructuredContent(
+                handleItem(result.content),
+                "structuredContent" in result ? result.structuredContent : undefined,
+              );
             }
           }
 

@@ -4,7 +4,10 @@ import { v4 as uuidv4 } from "uuid";
 import { fetchAgentSkill } from "~/api/agentSkills.api";
 import { getApiSources, postApiSource } from "~/api/auth.api";
 import * as workspaceApi from "~/api/workspace.api";
-import { handleLibraryCommand } from "~/components/AI/hooks/bridge/libraryCommands";
+import {
+  handleLibraryCommand,
+  shownUrl,
+} from "~/components/AI/hooks/bridge/libraryCommands";
 import { useMcpExecutor } from "~/components/AI/hooks/mcp/useMcpExecutor";
 import { useActiveWorkspaceDashboardId } from "~/components/AI/hooks/useActiveWorkspaceDashboardId";
 import { useFunctionCall } from "~/components/AI/hooks/useFunctionCall";
@@ -50,6 +53,7 @@ import {
   getDashboardInfo,
   serializeDashboardTabId,
 } from "~/lib/utils/workspaceDashboard";
+import { widgetContext } from "~/lib/widgetRowsRegistry";
 import { commandRefusal, commandTool } from "~/lib/workspaceBridge/access";
 import type { SkillPayload } from "~/types/auth.type";
 import { getWidgetOrigin } from "./utils";
@@ -941,10 +945,14 @@ async function handleWidgetCommand(
 
       try {
         const widget = workspaceApi.readWidget(dashboardId, widgetUuid);
+        const context = await widgetContext(widgetUuid)?.catch(() => undefined);
         return successResult("Widget loaded.", {
           dashboard_id: dashboardId,
           widget_uuid: widgetUuid,
-          widget,
+          widget:
+            widget && context !== undefined && context !== null
+              ? { ...widget, widget_context: context }
+              : widget,
         });
       } catch (error) {
         return errorResult(
@@ -1689,6 +1697,10 @@ async function handleManageAppsCommand(
         tabs: entry.template.tabs ?? {},
         groups: entry.template.groups ?? [],
         prompts: entry.template.prompts ?? [],
+        mcp_servers: (entry.template.mcpServers ?? []).map((server) => ({
+          name: server.name,
+          url: shownUrl(server.url),
+        })),
       },
     });
   }

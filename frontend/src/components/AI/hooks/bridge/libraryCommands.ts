@@ -185,6 +185,7 @@ export function summarizeMcpServer(server: McpServer) {
 function originOf(server: McpServer) {
   if (server.sourceId) return "backend" as const;
   if (server.isDefault) return "default" as const;
+  if (server.granted) return "shared" as const;
   return "user" as const;
 }
 
@@ -202,6 +203,9 @@ const BACKEND_SERVER_REASON =
 
 const DEFAULT_SERVER_REASON =
   "The deployment sets up this MCP server for every user: it can only be switched on or off, with enabled.";
+
+const SHARED_SERVER_REASON =
+  "An administrator shared this MCP server with the user: it can only be switched on or off, with enabled.";
 
 const SETTLED_STATES = new Set(["ready", "failed", "authenticating"]);
 
@@ -260,10 +264,10 @@ async function saveMcpServer(
   }
   if (existing?.sourceId) throw invalid(BACKEND_SERVER_REASON);
   if (
-    existing?.isDefault &&
+    (existing?.isDefault || existing?.granted) &&
     (command.name != null || command.url != null || command.headers != null)
   ) {
-    throw invalid(DEFAULT_SERVER_REASON);
+    throw invalid(existing.isDefault ? DEFAULT_SERVER_REASON : SHARED_SERVER_REASON);
   }
 
   const name = (command.name ?? existing?.name ?? "").trim();
@@ -364,6 +368,8 @@ async function removeMcpServers(
       refused.push({ id: reference, reason: BACKEND_SERVER_REASON });
     else if (server.isDefault)
       refused.push({ id: reference, reason: DEFAULT_SERVER_REASON });
+    else if (server.granted)
+      refused.push({ id: reference, reason: SHARED_SERVER_REASON });
     else found.set(server.id, server);
   }
   if (found.size === 0) {

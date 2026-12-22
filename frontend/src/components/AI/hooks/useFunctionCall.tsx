@@ -7,6 +7,7 @@ import { getPreSignedUrl } from "~/api/auth.api";
 import * as workspaceApi from "~/api/workspace.api";
 import type { ParamDefT, StoredParamValue, WidgetT } from "~/components/types";
 import type { WidgetId } from "~/components/Widgets";
+import { readMcpAppData } from "~/components/Widgets/McpApp/mcpAppWidgets";
 import { getAiApiUrl } from "~/lib/constants";
 import { getIframeWidget } from "~/lib/iframeWidgetRegistry";
 import { getConfig } from "~/lib/runtimeConfig";
@@ -25,10 +26,12 @@ import {
   type DataUrl,
   useCopilotStore,
 } from "~/lib/state/copilot";
+import { getCopilotAccess } from "~/lib/state/copilotAccess";
 import {
   type DashboardWidgetData,
   useShallowCopilotDataStore,
 } from "~/lib/state/copilotData";
+import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import { useSharedAppStore } from "~/lib/state/sharedApp";
 import { useShallowThemeStore } from "~/lib/state/theme";
 import {
@@ -54,7 +57,7 @@ import {
   buildWidgetRequest,
   type RequestProblem,
 } from "~/lib/utils/widgetRequest";
-import { widgetRows } from "~/lib/widgetRowsRegistry";
+import { widgetContext, widgetRows } from "~/lib/widgetRowsRegistry";
 import { fileAnswerOf } from "~/plugins/fileAnswer";
 import { resolveVizHandler } from "~/plugins/registry";
 import { buildHtmlWidget, buildNoteWidget } from "./buildWidget";
@@ -312,6 +315,7 @@ export function useFunctionCall() {
           continue;
         }
 
+        let liveContext: Promise<unknown> | undefined;
         if (dataSource.origin !== "the backend") {
           const { origin, id, input_args } = dataSource;
           const widgetUuid = dataSource.widget_uuid;
@@ -323,14 +327,18 @@ export function useFunctionCall() {
               args: input_args,
             })
           ) {
+            liveContext = widgetContext(widgetUuid)?.catch(() => undefined);
             const rows = widgetRows(widgetUuid);
             if (rows) {
               finalResults.push(
-                await rows.then(convertToCopilotData, (error) =>
-                  toFunctionCallError(
-                    error,
-                    `Reading the rows of ${describeDataSource(dataSource)} failed.`,
+                await withWidgetContext(
+                  await rows.then(convertToCopilotData, (error) =>
+                    toFunctionCallError(
+                      error,
+                      `Reading the rows of ${describeDataSource(dataSource)} failed.`,
+                    ),
                   ),
+                  liveContext,
                 ),
               );
               continue;
@@ -342,7 +350,12 @@ export function useFunctionCall() {
               );
               const cachedData = widgetData?.data;
               if (widgetData && isTruthy(cachedData)) {
-                finalResults.push(convertToCopilotData(cachedData));
+                finalResults.push(
+                  await withWidgetContext(
+                    convertToCopilotData(cachedData),
+                    liveContext,
+                  ),
+                );
                 continue;
               }
             } catch (error) {
@@ -362,6 +375,25 @@ export function useFunctionCall() {
               CopilotErrorType.NOT_FOUND,
               "Tab widgets cannot be used directly for data fetching. They should be expanded into their constituent widgets.",
             );
+          }
+
+          const appWidget = dataSource.widget_uuid
+            ? (useAppStore.getState().getWidgetById(dataSource.widget_uuid) ??
+              useSharedAppStore.getState().getWidgetById(dataSource.widget_uuid))
+            : undefined;
+          if (appWidget?.type === "mcp_app") {
+            const mcp = useMcpToolsStore.getState();
+            const appData = await readMcpAppData(
+              appWidget,
+              (dataSource.input_args ?? {}) as Record<string, StoredParamValue>,
+              mcp.servers,
+              getCopilotAccess(),
+              mcp.mcpConnectionRegistry,
+            );
+            finalResults.push(
+              await withWidgetContext(convertToCopilotData(appData), liveContext),
+            );
+            continue;
           }
 
           let result: unknown = null;
@@ -384,7 +416,9 @@ export function useFunctionCall() {
               );
               break;
           }
-          finalResults.push(convertToCopilotData(result));
+          finalResults.push(
+            await withWidgetContext(convertToCopilotData(result), liveContext),
+          );
         } catch (error) {
           console.error("Error fetching data", error);
           finalResults.push(
@@ -398,6 +432,7 @@ export function useFunctionCall() {
       return finalResults;
     },
     [
+      currentDashboardId,
       getWidgetFromBackend,
       getDashboardWidgetData,
       checkWidgetSignature,
@@ -1047,6 +1082,25 @@ function binaryFileFormat(mime: string) {
   return (["png", "jpeg", "gif", "webp"] as const).find(
     (format) => contentType === `image/${format}`,
   );
+}
+
+export async function withWidgetContext(
+  result: CopilotDataT | CopilotFunctionCallError,
+  context: Promise<unknown> | undefined,
+): Promise<CopilotDataT | CopilotFunctionCallError> {
+  if (!context || !("items" in result)) return result;
+  const value = await context;
+  if (value === undefined || value === null) return result;
+  return {
+    ...result,
+    items: [
+      ...result.items,
+      {
+        content: JSON.stringify({ widget_context: value }),
+        data_format: { data_type: "object", parse_as: "text" },
+      },
+    ],
+  };
 }
 
 export function convertToCopilotData(data: unknown): CopilotDataT {

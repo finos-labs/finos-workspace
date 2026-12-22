@@ -6,7 +6,10 @@ import {
   getChatStreamingState,
   useStreamingStore,
 } from "~/components/AI/hooks/useStreaming";
-import { useHandleStreaming } from "~/components/AI/hooks/useStreamResponse";
+import {
+  EMPTY_REPLY_MESSAGE,
+  useHandleStreaming,
+} from "~/components/AI/hooks/useStreamResponse";
 import {
   type AIMessage,
   type Chat,
@@ -398,6 +401,58 @@ describe("the reasoning", () => {
     await stream.end();
 
     expect(aiMessages().map((m) => m.content)).toEqual(["First part.", "Second part."]);
+  });
+});
+
+describe("a reply that ends without an answer", () => {
+  it("says so in the chat when only reasoning came", async () => {
+    const stream = await startAsking();
+    await stream.send("copilotStatusUpdate", {
+      eventType: "INFO",
+      message: "Looking at the top close.",
+      group: "reasoning",
+    });
+    await stream.send("done");
+    await stream.end();
+
+    expect(aiMessages()).toHaveLength(0);
+    expect(statusMessages()).toEqual([
+      "Looking at the top close.",
+      EMPTY_REPLY_MESSAGE,
+    ]);
+    expect(getChatStreamingState().loading).toBe(false);
+  });
+
+  it("says so once when the stream closes with nothing at all", async () => {
+    const stream = await startAsking();
+    await stream.end();
+
+    expect(statusMessages()).toEqual([EMPTY_REPLY_MESSAGE]);
+  });
+
+  it("adds nothing when the agent reported an error", async () => {
+    const stream = await startAsking();
+    await stream.send("copilotStatusUpdate", {
+      eventType: "ERROR",
+      message: "The model failed.",
+    });
+    await stream.end();
+
+    expect(statusMessages()).toEqual(["The model failed."]);
+  });
+
+  it("adds nothing when an artifact was the reply", async () => {
+    const stream = await startAsking();
+    await stream.send("copilotMessageArtifact", {
+      type: "table",
+      name: "prices",
+      description: "Prices",
+      uuid: "artifact-1",
+      content: [{ close: 200 }],
+    });
+    await stream.end();
+
+    expect(statusMessages()).toEqual([]);
   });
 });
 

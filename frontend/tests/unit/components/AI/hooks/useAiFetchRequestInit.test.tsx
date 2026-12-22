@@ -29,6 +29,7 @@ const mockState = vi.hoisted(() => {
     chatModels: {} as Record<string, string>,
     activeChat: "chat-1",
     temporaryWidgets: [] as CopilotWidget[],
+    dashboardWidgetsData: {} as Record<string, { metadata: Record<string, unknown> }>,
     tools: [] as Record<string, unknown>[],
     artifacts: [] as ArtifactT[],
     builtinRetrieval: false,
@@ -36,7 +37,13 @@ const mockState = vi.hoisted(() => {
     servers: [] as Record<string, unknown>[],
     catalog: {} as Record<string, Record<string, unknown>>,
     customFeatureStates: {} as Record<string, boolean | string>,
+    modelSettingValues: {} as Record<
+      string,
+      Record<string, Record<string, number | string>>
+    >,
     workspaceToolsOff: false,
+    skillsCatalog: [] as Record<string, unknown>[],
+    refreshPluginSkills: vi.fn(),
   };
 });
 
@@ -78,9 +85,13 @@ vi.mock("~/lib/state/copilot", async (importOriginal) => ({
       getChat: (uuid: string) => ({ uuid, artifacts: [] }),
       selectedModelByAgent: {},
       customFeatureStates: mockState.customFeatureStates,
+      modelSettingValues: mockState.modelSettingValues,
     }),
 }));
 vi.mock("~/lib/state/copilotData", () => ({
+  useCopilotDataStore: {
+    getState: () => ({ dashboardWidgetsData: mockState.dashboardWidgetsData }),
+  },
   useShallowCopilotDataStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
       widgetSubsetData: [],
@@ -126,15 +137,18 @@ vi.mock("~/lib/state/skillsLibrary", () => ({
     selector: (state: Record<string, unknown>) => unknown,
   ) =>
     selector({
-      getSkillsCatalog: () => [],
+      getSkillsCatalog: () => mockState.skillsCatalog,
       getSkillBySlug: () => undefined,
       skills: [],
     }),
 }));
 vi.mock("~/lib/utils", () => ({ extractUrlsFromText: () => [] }));
+vi.mock("~/hooks/usePlugins", () => ({
+  refreshPluginSkills: () => mockState.refreshPluginSkills(),
+}));
 
 import { useAiFetchRequestInit } from "~/components/AI/hooks/useAiFetchRequestInit";
-import type { ArtifactT, CopilotWidget } from "~/lib/state/copilot";
+import type { ArtifactT, CopilotWidget, Message } from "~/lib/state/copilot";
 import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
 
 async function getPayloads() {
@@ -173,6 +187,7 @@ describe("useAiFetchRequestInit", () => {
     mockState.chatModels = {};
     delete mockState.selectedCopilot.models;
     mockState.temporaryWidgets = [];
+    mockState.dashboardWidgetsData = {};
     mockState.tools = [];
     mockState.artifacts = [];
     mockState.builtinRetrieval = false;
@@ -181,7 +196,11 @@ describe("useAiFetchRequestInit", () => {
     mockState.catalog = {};
     mockState.selectedCopilot.features["mcp-tools"] = false;
     mockState.customFeatureStates = {};
+    mockState.modelSettingValues = {};
+    delete (mockState.selectedCopilot as Record<string, unknown>).model_settings;
     mockState.workspaceToolsOff = false;
+    mockState.skillsCatalog = [];
+    mockState.refreshPluginSkills.mockReset().mockResolvedValue(undefined);
     delete (mockState.selectedCopilot.features as Record<string, unknown>).model;
     useCopilotAccessStore.setState({ access: null });
   });
@@ -266,6 +285,98 @@ describe("useAiFetchRequestInit", () => {
       }
     });
 
+    describe("and the parameters of each model", () => {
+      const temperature = { type: "number", label: "Temperature", min: 0, max: 2 };
+      const thinking = {
+        type: "select",
+        label: "Thinking",
+        options: [
+          { label: "On", value: "on" },
+          { label: "Off", value: "off" },
+        ],
+      };
+      beforeEach(() => {
+        grant("small", "large");
+        mockState.customFeatureStates = { model: "small" };
+        (mockState.selectedCopilot as Record<string, unknown>).model_settings = {
+          small: { temperature, thinking },
+          large: { temperature },
+        };
+      });
+
+      it("sends the picked model's values with the question and every round trip", async () => {
+        mockState.modelSettingValues = {
+          "default-copilot": {
+            small: { temperature: 0.3, thinking: "off", top_p: 0.5 },
+            large: { temperature: 1.5 },
+          },
+        };
+        for (const payload of await getPayloads())
+          expect(payload.model_settings).toEqual({ temperature: 0.3, thinking: "off" });
+      });
+
+      it("follows the model that the chat picked", async () => {
+        mockState.chatModels = { "default-copilot": "large" };
+        mockState.modelSettingValues = {
+          "default-copilot": {
+            small: { temperature: 0.3 },
+            large: { temperature: 1.5 },
+          },
+        };
+        for (const payload of await getPayloads())
+          expect(payload.model_settings).toEqual({ temperature: 1.5 });
+      });
+
+      it("sends none when the user left the model's defaults alone, and drops a value out of bounds", async () => {
+        for (const payload of await getPayloads())
+          expect(payload.model_settings).toBeUndefined();
+        mockState.modelSettingValues = {
+          "default-copilot": { small: { temperature: 5, thinking: "maybe" } },
+        };
+        for (const payload of await getPayloads())
+          expect(payload.model_settings).toBeUndefined();
+      });
+
+      it("names the chat's model and its values when it asks for the chat's title", async () => {
+        mockState.chatModels = { "default-copilot": "large" };
+        mockState.modelSettingValues = {
+          "default-copilot": {
+            small: { temperature: 0.3 },
+            large: { temperature: 1.5 },
+          },
+        };
+        const { result } = renderHook(() => useAiFetchRequestInit());
+        const title = await result.current[2]({
+          xTraceId: "chat-1",
+          messages: [
+            { role: "human", content: "How are my holdings doing?" },
+          ] as Message[],
+        });
+        expect(JSON.parse(title.init.body as string)).toEqual({
+          messages: [{ role: "human", content: "How are my holdings doing?" }],
+          model: "large",
+          model_settings: { temperature: 1.5 },
+        });
+      });
+
+      it("names no model for the title of a chat with another agent", async () => {
+        const builtin = mockState.selectedCopilot;
+        mockState.selectedCopilot = { ...builtin, id: "remote-agent" };
+        try {
+          const { result } = renderHook(() => useAiFetchRequestInit());
+          const title = await result.current[2]({
+            xTraceId: "chat-1",
+            messages: [{ role: "human", content: "Hi" }] as Message[],
+          });
+          expect(JSON.parse(title.init.body as string)).toEqual({
+            messages: [{ role: "human", content: "Hi" }],
+          });
+        } finally {
+          mockState.selectedCopilot = builtin;
+        }
+      });
+    });
+
     it("sends a model their roles grant in place of one they do not", async () => {
       grant("small");
       mockState.customFeatureStates = { model: "large" };
@@ -274,6 +385,37 @@ describe("useAiFetchRequestInit", () => {
         expect(payload.workspace_options.model).toBe("small");
       }
     });
+  });
+
+  it("reads MCP App view metadata at request time and removes it when the app closes", async () => {
+    mockState.temporaryWidgets = [
+      {
+        uuid: "app-instance",
+        widget_id: "holdings",
+        widget_type: "mcp_app",
+        origin: "Portfolio",
+        name: "Holdings",
+        description: "Visible holdings",
+        params: [],
+        metadata: { view_summary: "Previous rows", data_version: 1, lastUpdated: 10 },
+      },
+    ];
+    mockState.dashboardWidgetsData = {
+      "app-instance": {
+        metadata: { view_summary: "Two visible positions", data_version: 2 },
+      },
+    };
+    for (const payload of await getPayloads()) {
+      expect(payload.widgets.primary[0].metadata).toEqual({
+        view_summary: "Two visible positions",
+        data_version: 2,
+        lastUpdated: 10,
+      });
+    }
+    mockState.dashboardWidgetsData = {};
+    for (const payload of await getPayloads()) {
+      expect(payload.widgets.primary[0].metadata).toEqual({ lastUpdated: 10 });
+    }
   });
 
   it("skips MCP discovery when the agent does not offer MCP tools", async () => {
@@ -430,6 +572,19 @@ describe("useAiFetchRequestInit", () => {
     mockState.selectedCopilot.features["mcp-tools"] = false;
     for (const payload of await getPayloads())
       expect(payload.widgets.extra).toEqual([mockState.allWidget]);
+  });
+
+  it("sends the skills as the API gives them when the request is built", async () => {
+    mockState.skillsCatalog = [{ slug: "old-chart", description: "Old charts" }];
+    mockState.refreshPluginSkills.mockImplementation(async () => {
+      mockState.skillsCatalog = [{ slug: "maps", description: "Maps" }];
+    });
+
+    const payloads = await getPayloads();
+
+    expect(mockState.refreshPluginSkills).toHaveBeenCalledTimes(2);
+    for (const payload of payloads)
+      expect(payload.skills_catalog).toEqual([{ slug: "maps", description: "Maps" }]);
   });
 
   it("sends a picked skill of the agent's by its slug, without instructions", async () => {

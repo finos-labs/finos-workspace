@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useMcpServerChanges } from "~/components/Widgets/McpApp/serverChanges";
 import { type CopilotDataT, CopilotErrorType } from "~/lib/state/copilot";
 import type { McpConnection, McpServer } from "~/lib/state/mcpTools";
 import { useMcpToolsStore } from "~/lib/state/mcpTools";
@@ -348,6 +349,76 @@ describe("useMcpExecutor", () => {
       const content = (result[0].items[0] as { content: string }).content;
       expect(content).toContain("normal tool output");
       expect(content).not.toContain("isError");
+    });
+  });
+
+  describe("other widgets of the server", () => {
+    it("tells them when a tool that can change data ran", async () => {
+      useMcpServerChanges.setState({ changes: {} });
+      const connection = createMockConnection({
+        callTool: vi
+          .fn()
+          .mockResolvedValue({ content: [{ type: "text", text: "done" }] }),
+      });
+      setupStore(
+        createMockServer({
+          tools: [
+            {
+              id: "read",
+              name: "read",
+              enabled: true,
+              annotations: { readOnlyHint: true },
+            },
+            { id: "write", name: "write", enabled: true },
+          ],
+        }),
+        connection,
+      );
+      const executeAgentTool = await getExecutor();
+
+      await executeAgentTool("server-1", "TestServer_read", {});
+      expect(useMcpServerChanges.getState().changes["server-1"]).toBeUndefined();
+
+      await executeAgentTool("server-1", "TestServer_write", {});
+      expect(useMcpServerChanges.getState().changes["server-1"]).toMatchObject({
+        serial: 1,
+      });
+    });
+  });
+
+  describe("structured content", () => {
+    it("gives the agent the structured content as well as the text", async () => {
+      const rows = { orders: [{ id: 2, side: "sell" }] };
+      const connection = createMockConnection({
+        callTool: vi.fn().mockResolvedValue({
+          content: [{ type: "text", text: "1 sell order" }],
+          structuredContent: rows,
+        }),
+      });
+      setupStore(createMockServer(), connection);
+      const executeAgentTool = await getExecutor();
+
+      const result = await executeAgentTool("server-1", "TestServer_some_tool", {});
+
+      const content = (result[0].items[0] as { content: string }).content;
+      expect(JSON.parse(content)).toEqual(["1 sell order", rows]);
+    });
+
+    it("does not repeat structured content that a text block already holds", async () => {
+      const rows = { orders: [{ id: 2, side: "sell" }] };
+      const connection = createMockConnection({
+        callTool: vi.fn().mockResolvedValue({
+          content: [{ type: "text", text: JSON.stringify(rows) }],
+          structuredContent: rows,
+        }),
+      });
+      setupStore(createMockServer(), connection);
+      const executeAgentTool = await getExecutor();
+
+      const result = await executeAgentTool("server-1", "TestServer_some_tool", {});
+
+      const content = (result[0].items[0] as { content: string }).content;
+      expect(JSON.parse(content)).toEqual([JSON.stringify(rows)]);
     });
   });
 

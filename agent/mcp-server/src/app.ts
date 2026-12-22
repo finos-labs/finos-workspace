@@ -177,13 +177,26 @@ import {
   deletePromptsDescription,
 } from "./tools/workspace/delete-prompts.ts";
 
+import {
+  classifyTextDescription,
+  classifyTextHandler,
+  classifyTextSchema,
+} from "./tools/backend/language/classify-text.ts";
+import {
+  translateTextDescription,
+  translateTextHandler,
+  translateTextSchema,
+} from "./tools/backend/language/translate-text.ts";
+
 interface McpFeatures {
   documents: boolean;
   companion: boolean;
   webSearch: boolean;
+  translate?: boolean;
+  classify?: boolean;
 }
 
-export type ToolGroup = "backend" | "search" | "documents" | "workspace";
+export type ToolGroup = "backend" | "search" | "documents" | "language" | "workspace";
 
 interface Tool {
   name: string;
@@ -210,6 +223,7 @@ function tool<Shape extends ZodRawShape>(
   };
 }
 
+const LANGUAGE: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const READ: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const WRITE: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const DESTRUCTIVE: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
@@ -252,6 +266,24 @@ export const TOOLS: readonly Tool[] = [
     observed("list_documents", requireScope(listDocumentsHandler)),
     true,
   ),
+  tool(
+    "language",
+    "translate_text",
+    translateTextDescription,
+    translateTextSchema,
+    observed("translate_text", translateTextHandler),
+    false,
+    LANGUAGE,
+  ),
+  tool(
+    "language",
+    "classify_text",
+    classifyTextDescription,
+    classifyTextSchema,
+    observed("classify_text", classifyTextHandler),
+    false,
+    LANGUAGE,
+  ),
   workspaceTool("get_workspace_snapshot", getWorkspaceSnapshotDescription, getWorkspaceSnapshotSchema, getWorkspaceSnapshotHandler, READ),
   workspaceTool("list_available_widgets", listAvailableWidgetsDescription, listAvailableWidgetsSchema, listAvailableWidgetsHandler, READ),
   workspaceTool("get_widget_schema", getWidgetSchemaDescription, getWidgetSchemaSchema, getWidgetSchemaHandler, READ),
@@ -286,6 +318,8 @@ const PROMPT_NAMES = ["workspace_tool_usage", "workspace_session_context"] as co
 
 export function isToolEnabled(entry: Tool, features: McpFeatures): boolean {
   if (entry.group === "search") return features.webSearch;
+  if (entry.name === "translate_text") return features.translate === true;
+  if (entry.name === "classify_text") return features.classify === true;
   if (entry.name === "query_documents") return features.documents;
   if (entry.group === "workspace") return features.companion;
   return true;

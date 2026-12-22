@@ -719,6 +719,9 @@ class UserAdminReturn(BaseModel, extra="ignore"):  # type: ignore[call-arg]
         description="The state of the account: `active`, `pending`, `revoked` or `expired`.",
     )
     permissions_uuid: UUID | None = Field(None, description="The UUID of the user's permissions map.")
+    is_superuser: bool = Field(
+        False, description="Whether the user is a superuser, whom only a superuser may manage."
+    )
     source: UserSourceType = Field(description="Whether the entry is a `user` or an `invite`.")
 
 
@@ -1014,9 +1017,16 @@ class MCPServer(BaseModel):
             "switched on and off, but not changed or removed."
         ),
     )
+    granted: bool = Field(
+        False,
+        description=(
+            "Whether one of the user's roles grants the server, rather than the user adding it. A granted server is "
+            "never saved in the user's own list, and only the tools that the roles grant can be called."
+        ),
+    )
 
     def stored_fields(self) -> dict:
-        return self.model_dump(exclude={"custom_header_names", "has_token", "is_default"})
+        return self.model_dump(exclude={"custom_header_names", "has_token", "is_default", "granted"})
 
 
 class MCPServers(BaseModel):
@@ -1150,6 +1160,11 @@ class McpGrant(BaseModel):
         min_length=1,
         max_length=200,
         description="The name of the tool, or `*` for every tool of the server.",
+    )
+    server_name: str | None = Field(
+        default=None,
+        max_length=200,
+        description="The name of the server as the administrator who granted it knew it.",
     )
 
     @field_validator("server_url")

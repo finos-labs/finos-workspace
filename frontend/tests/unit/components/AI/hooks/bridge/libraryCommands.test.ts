@@ -417,6 +417,44 @@ describe("handleLibraryCommand", () => {
       });
     });
 
+    it("lists a server an administrator shared, which can only be switched on or off", async () => {
+      useMcpToolsStore.setState({
+        servers: [server({ granted: true })],
+        mcpConnectionRegistry: { "srv-1": connection() },
+      });
+      const listed = await run({ command: "list_mcp_servers" });
+      expect(listed.data).toMatchObject({
+        servers: [{ id: "srv-1", origin: "shared" }],
+      });
+
+      const renamed = await run({
+        command: "save_mcp_server",
+        server_id: "srv-1",
+        name: "Renamed",
+      });
+      expect(renamed).toMatchObject({ ok: false, error: { code: "invalid_request" } });
+      expect(renamed.message).toContain("An administrator shared this MCP server");
+
+      const removed = await run({
+        command: "remove_mcp_servers",
+        server_ids: ["srv-1"],
+      });
+      expect(removed).toMatchObject({ ok: false });
+      expect(useMcpToolsStore.getState().servers.map((item) => item.id)).toEqual([
+        "srv-1",
+      ]);
+
+      const off = await run({
+        command: "save_mcp_server",
+        server_id: "srv-1",
+        enabled: false,
+      });
+      expect(off).toMatchObject({
+        ok: true,
+        data: { change: "edited", server: { enabled: false, origin: "shared" } },
+      });
+    });
+
     it("refuses to remove a default server", async () => {
       useMcpToolsStore.setState({
         servers: [

@@ -2,7 +2,11 @@ import { createWithEqualityFn } from "zustand/traditional";
 
 export type CopilotModelGrant = { agent_id: string; model_id: string };
 
-export type McpGrant = { server_url: string; tool_name: string };
+export type McpGrant = {
+  server_url: string;
+  tool_name: string;
+  server_name?: string | null;
+};
 
 type CopilotCapability = "SEARCH_WEB" | "FETCH_FROM_WEB";
 

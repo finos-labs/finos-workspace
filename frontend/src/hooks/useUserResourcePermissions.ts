@@ -10,6 +10,7 @@ import {
   useProcessBackendWidgets,
 } from "~/hooks/useProcessBackendWidgets";
 import type { Extension } from "~/lib/constants";
+import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import { useShallowPermissionsStore } from "~/lib/state/permissions";
 
 type SharedFilePermissionsT = FilePermissionsT & { shared: true };
@@ -41,6 +42,17 @@ export function useUserResourcePermissions(
         const processedBackends = await Promise.all(
           backends.map(processBackendWidgets),
         );
+        useMcpToolsStore
+          .getState()
+          .setSharedDeclarations(
+            Object.fromEntries(
+              processedBackends.flatMap((backend) =>
+                backend.declaredMcpServers?.length
+                  ? [[backend.uuid, backend.declaredMcpServers]]
+                  : [],
+              ),
+            ),
+          );
 
         return {
           backends: processedBackends,

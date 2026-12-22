@@ -25,6 +25,7 @@ function capped(text: string): string {
 interface BuildMessagesOptions extends PromptOptions {
   workspaceState?: WorkspaceState | null;
   loadedSkillSlugs?: ReadonlySet<string>;
+  turnResultsKept?: boolean;
 }
 
 function renderBridgeResultForHistory(toolMsg: ToolMessage): string | null {
@@ -39,7 +40,7 @@ function renderBridgeResultForHistory(toolMsg: ToolMessage): string | null {
 export function buildTurnMessages(
   request: QueryRequest,
   options?: BuildMessagesOptions,
-): { messages: ModelMessage[]; firstResultIndex: number } {
+): { messages: ModelMessage[]; firstResultIndex: number; turnEnd: number } {
   const messages: ModelMessage[] = [
     { role: "system", content: buildSystemPrompt(request, options) },
   ];
@@ -77,6 +78,8 @@ export function buildTurnMessages(
     if (msg.role === "human") {
       messages.push({ role: "user", content: capped(msg.content as string) });
       firstResultIndex = messages.length;
+    } else if (options?.turnResultsKept) {
+      continue;
     } else if (msg.role === "ai" && typeof msg.content === "string") {
       const content = sanitizeAssistantContent(msg.content);
       if (content) messages.push({ role: "assistant", content: capped(content) });
@@ -113,7 +116,7 @@ export function buildTurnMessages(
     }
   }
 
-  return { messages, firstResultIndex };
+  return { messages, firstResultIndex, turnEnd: messages.length };
 }
 
 export function buildMessages(request: QueryRequest, options?: BuildMessagesOptions): ModelMessage[] {

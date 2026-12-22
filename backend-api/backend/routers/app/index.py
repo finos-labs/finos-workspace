@@ -919,8 +919,15 @@ async def delete_copilot_chats(
     response_model=list[schemas.Chat | schemas.ChatInfo],
     summary="Search the user's Copilot chats",
     description=(
-        "Returns the user's chats whose content matches `query`, which needs at least two characters. The optional "
-        "`start_date` and `end_date` limit the search to a time range."
+        "Returns up to 50 of the user's chats that hold every word of `query` in the title or in a message, case "
+        "ignored. The query needs at least two characters; `|` separates alternatives, any of which may match, a "
+        'word that starts with `!` is left out, and the marks `\'`, `=`, `^` and `"` before a word and `$` and `"` '
+        "after it are ignored. Chats whose title has the query at the start of a word come first, then those whose "
+        "title has every word at the start of a word, then those with a message that has the query as written at the "
+        "start of a word, then those where more words start a word, latest first. Each chat carries the messages "
+        "that best match: up to three, or one for each word when the words are spread over more messages. A date in "
+        "`start_date` or `end_date` includes that whole day in UTC; together they limit the search to chats created "
+        "in that range."
     ),
 )
 async def search_copilot_chats(
@@ -1358,6 +1365,22 @@ async def get_user_prompt(
     return await app_helpers.get_user_prompt_state(db, user.uuid)
 
 
+@router.get(
+    "/skills",
+    response_model=list[schemas.SkillReturn],
+    summary="List the user's skills",
+    description=(
+        "Returns the signed-in user's skills with the skills of the widget plugins that are approved and enabled for "
+        "the user's organization, as they are now."
+    ),
+)
+async def get_user_skills(
+    db: Annotated[AsyncSession, Depends(aget_read_db)],
+    user=Depends(auth_helpers.GetCurrentUser(["uuid"], app_session=True)),
+):
+    return await app_helpers.get_user_skill_state(db, user.uuid)
+
+
 @router.post(
     "/skills",
     response_model=list[schemas.SkillReturn],
@@ -1641,10 +1664,20 @@ async def check_mcp_tool_calls(db: AsyncSession, user_uuid: UUID, data: MCPProxy
         and isinstance(call.get("params"), dict)
         and isinstance(call["params"].get("name"), str)
     ]
-    if not tool_names:
+    reads_resources = any(
+        isinstance(call, dict)
+        and isinstance((method := call.get("method")), str)
+        and method in {"resources/list", "resources/read", "resources/templates/list"}
+        for call in calls
+    )
+    if not tool_names and not reads_resources:
         return
 
     access = await app_helpers.get_user_copilot_access(db, user_uuid)
+    if reads_resources:
+        server = schemas.normalize_mcp_url(data.server_url)
+        if not any(grant.server_url == server for grant in access.mcp):
+            raise HTTPException(status_code=403, detail="You do not have access to this MCP server's resources")
     for name in tool_names:
         if not app_helpers.is_mcp_tool_allowed(access, data.server_url, name):
             raise HTTPException(status_code=403, detail=f"You do not have access to the tool `{name}`")
