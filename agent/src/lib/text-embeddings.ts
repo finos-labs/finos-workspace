@@ -6,12 +6,12 @@ import { embeddingProfile, textEmbeddingModelId } from "./retrieval-models.ts";
 
 type EmbedKind = "query" | "passage";
 
-function withInputType(kind: EmbedKind): typeof fetch {
+function withBodyFields(fields: Record<string, string>): typeof fetch {
   return ((input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     return fetch(input, {
       ...init,
-      body: JSON.stringify({ ...body, input_type: kind, truncate: "NONE" }),
+      body: JSON.stringify({ ...body, ...fields }),
     });
   }) as typeof fetch;
 }
@@ -28,7 +28,11 @@ const EMBEDDING_PROVIDERS: Record<string, EmbeddingProvider> = {
   },
   openrouter: {
     keyEnv: "OPENROUTER_API_KEY",
-    model: (id, _kind, apiKey) => createOpenRouter({ apiKey }).textEmbeddingModel(id),
+    model: (id, kind, apiKey) =>
+      createOpenRouter({
+        apiKey,
+        fetch: withBodyFields({ input_type: kind === "passage" ? "document" : "query" }),
+      }).textEmbeddingModel(id),
   },
   nvidia: {
     keyEnv: "NVIDIA_API_KEY",
@@ -36,7 +40,7 @@ const EMBEDDING_PROVIDERS: Record<string, EmbeddingProvider> = {
       createOpenAI({
         apiKey,
         baseURL: "https://integrate.api.nvidia.com/v1",
-        fetch: withInputType(kind),
+        fetch: withBodyFields({ input_type: kind, truncate: "NONE" }),
       }).textEmbeddingModel(id),
   },
   ollama: {

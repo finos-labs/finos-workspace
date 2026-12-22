@@ -149,6 +149,34 @@ describe("useProcessBackendWidgets", () => {
       expect(processed.validatedUrl).toBeDefined();
     });
 
+    it("names the MCP servers of every app of the backend, those the user cannot open too", async () => {
+      const orders = { name: "Orders", url: "https://orders.example.com/mcp" };
+      const quotes = {
+        name: "Quotes",
+        url: "https://quotes.example.com/mcp",
+        authType: "oauth",
+      };
+      mockGetApiSourceWidgets.mockResolvedValue({
+        widgets: createMockWidgets(),
+        templates: [
+          { ...createMockTemplates()[0], mcpServers: [orders] },
+          { name: "template-2", tabs: {}, mcpServers: [quotes] },
+        ],
+        errorMessage: null,
+      } as Partial<ValidateBackend>);
+
+      const { result } = renderHook(() => useProcessBackendWidgets());
+      const processed = await result.current(createMockBackend());
+
+      expect(processed.templates.map((template) => template.name)).toEqual([
+        "template-1",
+      ]);
+      expect(processed.declaredMcpServers).toEqual([
+        orders,
+        { name: "Quotes", url: "https://quotes.example.com/mcp" },
+      ]);
+    });
+
     it("should call createSourceWidget for each widget with access", async () => {
       const mockBackend = createMockBackend();
       const mockWidgets = createMockWidgets();

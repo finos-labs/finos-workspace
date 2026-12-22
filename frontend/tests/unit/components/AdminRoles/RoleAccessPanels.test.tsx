@@ -189,7 +189,13 @@ describe("agent access of a role", () => {
     await waitFor(() =>
       expect(putRoleCopilotAccess).toHaveBeenCalledWith("role-1", {
         models: [{ agent_id: "default_agent", model_id: "smart" }],
-        mcp: [{ server_url: "https://docs.example.com/mcp", tool_name: "search" }],
+        mcp: [
+          {
+            server_url: "https://docs.example.com/mcp",
+            tool_name: "search",
+            server_name: "Docs",
+          },
+        ],
       }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -234,7 +240,13 @@ describe("agent access of a role", () => {
     await waitFor(() =>
       expect(putRoleCopilotAccess).toHaveBeenCalledWith("role-1", {
         models: [],
-        mcp: [{ server_url: "https://docs.example.com/mcp", tool_name: "*" }],
+        mcp: [
+          {
+            server_url: "https://docs.example.com/mcp",
+            tool_name: "*",
+            server_name: "Docs",
+          },
+        ],
       }),
     );
   });
@@ -280,7 +292,13 @@ describe("agent access of a role", () => {
   it("keeps grants for models and servers the admin cannot see", async () => {
     (getRoleCopilotAccess as Mock).mockResolvedValue({
       models: [{ agent_id: "custom", model_id: "hidden" }],
-      mcp: [{ server_url: "https://gone.example.com/mcp", tool_name: "*" }],
+      mcp: [
+        {
+          server_url: "https://gone.example.com/mcp",
+          tool_name: "*",
+          server_name: "Gone",
+        },
+      ],
     });
     renderDialog();
 
@@ -295,7 +313,13 @@ describe("agent access of a role", () => {
           { agent_id: "custom", model_id: "hidden" },
           { agent_id: "default_agent", model_id: "fast" },
         ],
-        mcp: [{ server_url: "https://gone.example.com/mcp", tool_name: "*" }],
+        mcp: [
+          {
+            server_url: "https://gone.example.com/mcp",
+            tool_name: "*",
+            server_name: "Gone",
+          },
+        ],
       }),
     );
   });
@@ -352,8 +376,16 @@ describe("agent access of a role", () => {
       expect(putRoleCopilotAccess).toHaveBeenCalledWith("role-1", {
         models: [],
         mcp: [
-          { server_url: "workspace://tools", tool_name: "get_workspace_snapshot" },
-          { server_url: "workspace://tools", tool_name: "save_skill" },
+          {
+            server_url: "workspace://tools",
+            tool_name: "get_workspace_snapshot",
+            server_name: "Workspace Tools",
+          },
+          {
+            server_url: "workspace://tools",
+            tool_name: "save_skill",
+            server_name: "Workspace Tools",
+          },
         ],
       }),
     );

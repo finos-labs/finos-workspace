@@ -239,10 +239,14 @@ function updateDashboardLayout(
       " Only the width and height of its widgets can change.",
     );
   }
-  const targetLayout = [...(gridLayout?.[targetTabId] || [])].filter(
-    (entry) => entry.i !== widgetUuid,
+  const currentLayout = gridLayout?.[targetTabId] || [];
+  const position = currentLayout.findIndex((entry) => entry.i === widgetUuid);
+  const targetLayout = currentLayout.filter((entry) => entry.i !== widgetUuid);
+  targetLayout.splice(
+    position === -1 ? targetLayout.length : position,
+    0,
+    nextGridData,
   );
-  targetLayout.push(nextGridData);
 
   if (sourceTabId !== targetTabId) {
     const sourceLayout = [...(gridLayout?.[sourceTabId] || [])];

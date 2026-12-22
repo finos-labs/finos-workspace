@@ -44,7 +44,7 @@ Servers differ in how they know who you are:
 
 ## Use the server
 
-Open the Agent and select the control with a number next to the gear, which lists your MCP servers and their tools as [Ask the Agent about a dashboard](ask-the-agent-about-a-dashboard.md#change-the-agents-settings) describes. A tick next to a server or a tool lets the Agent use it for your questions. When you ask a question, the Agent decides by itself whether a tool helps, calls it through your browser, and shows the call among its steps.
+Open the Agent and select the control with a number next to the gear, which lists your MCP servers and their tools as [Ask the Agent about a dashboard](ask-the-agent-about-a-dashboard.md#change-the-agents-settings) describes. A tick next to a server or a tool lets the Agent use it for your questions. When you ask a question, the Agent decides by itself whether a tool helps, calls it through your browser, and shows the call among its steps. When you ask while a server whose tools are on is still connecting, for example right after you open the page, the web app waits for the connection for at most <WebAppValue of="mcpToolsWaitMs" unit="ms" />, so that the server's tools go with the question. A server that is not connected by then is left out of that question.
 
 ## Disconnect, edit or delete the server
 

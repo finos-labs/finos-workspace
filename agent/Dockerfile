@@ -174,7 +174,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY mcp-server ./mcp-server
 COPY src/lib/logging.ts src/lib/env-reference.ts src/lib/redact.ts src/lib/metrics.ts src/lib/scope.ts src/lib/safe-fetch.ts src/lib/isolate.ts src/lib/isolate-protocol.ts src/lib/isolate-child.ts src/lib/zip-guard.ts src/lib/bounded-cache.ts src/lib/html-page.ts src/lib/html-child.ts src/lib/page-text.ts src/lib/page-view.ts ./src/lib/
-COPY src/lib/providers.ts src/lib/inline-tool-calls.ts src/lib/logger.ts src/lib/retrieval-models.ts src/lib/text-embeddings.ts src/lib/rerank.ts src/lib/semantic-ranking.ts ./src/lib/
+COPY src/lib/providers.ts src/lib/ollama.ts src/lib/inline-tool-calls.ts src/lib/logger.ts src/lib/retrieval-models.ts src/lib/text-embeddings.ts src/lib/rerank.ts src/lib/semantic-ranking.ts ./src/lib/
 COPY src/protocol/document-formats.ts ./src/protocol/
 
 EXPOSE 8787

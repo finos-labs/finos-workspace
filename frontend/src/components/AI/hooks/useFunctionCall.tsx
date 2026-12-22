@@ -7,6 +7,7 @@ import { getPreSignedUrl } from "~/api/auth.api";
 import * as workspaceApi from "~/api/workspace.api";
 import type { ParamDefT, StoredParamValue, WidgetT } from "~/components/types";
 import type { WidgetId } from "~/components/Widgets";
+import { readMcpAppData } from "~/components/Widgets/McpApp/mcpAppWidgets";
 import { getAiApiUrl } from "~/lib/constants";
 import { getIframeWidget } from "~/lib/iframeWidgetRegistry";
 import { getConfig } from "~/lib/runtimeConfig";
@@ -25,10 +26,12 @@ import {
   type DataUrl,
   useCopilotStore,
 } from "~/lib/state/copilot";
+import { getCopilotAccess } from "~/lib/state/copilotAccess";
 import {
   type DashboardWidgetData,
   useShallowCopilotDataStore,
 } from "~/lib/state/copilotData";
+import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import { useSharedAppStore } from "~/lib/state/sharedApp";
 import { useShallowThemeStore } from "~/lib/state/theme";
 import {
@@ -374,6 +377,25 @@ export function useFunctionCall() {
             );
           }
 
+          const appWidget = dataSource.widget_uuid
+            ? (useAppStore.getState().getWidgetById(dataSource.widget_uuid) ??
+              useSharedAppStore.getState().getWidgetById(dataSource.widget_uuid))
+            : undefined;
+          if (appWidget?.type === "mcp_app") {
+            const mcp = useMcpToolsStore.getState();
+            const appData = await readMcpAppData(
+              appWidget,
+              (dataSource.input_args ?? {}) as Record<string, StoredParamValue>,
+              mcp.servers,
+              getCopilotAccess(),
+              mcp.mcpConnectionRegistry,
+            );
+            finalResults.push(
+              await withWidgetContext(convertToCopilotData(appData), liveContext),
+            );
+            continue;
+          }
+
           let result: unknown = null;
           switch (dataSource.origin) {
             case "the backend":
@@ -410,6 +432,7 @@ export function useFunctionCall() {
       return finalResults;
     },
     [
+      currentDashboardId,
       getWidgetFromBackend,
       getDashboardWidgetData,
       checkWidgetSignature,

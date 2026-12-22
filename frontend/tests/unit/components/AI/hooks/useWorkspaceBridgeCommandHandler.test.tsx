@@ -61,6 +61,7 @@ const sharedTemplate = {
   allowCustomization: false,
   tabs: {},
   prompts: [],
+  mcpServers: [{ name: "Orders", url: "https://orders.example.com/mcp?key=secret" }],
   source: sharedBackendSource,
   createdBy: "teammate@example.com",
 };
@@ -223,7 +224,12 @@ vi.mock("~/components/AI/hooks/mcp/useMcpExecutor", () => ({
   useMcpExecutor: () => mockExecuteAgentTool,
 }));
 
-vi.mock("~/components/AI/hooks/bridge/libraryCommands", () => ({
+vi.mock("~/components/AI/hooks/bridge/libraryCommands", async (importOriginal) => ({
+  shownUrl: (
+    await importOriginal<
+      typeof import("~/components/AI/hooks/bridge/libraryCommands")
+    >()
+  ).shownUrl,
   handleLibraryCommand: (...args: unknown[]) => mockHandleLibraryCommand(...args),
 }));
 
@@ -2014,6 +2020,9 @@ describe("useWorkspaceBridgeCommandHandler", () => {
             type: "shared",
             is_shared: true,
             tabs: {},
+            mcp_servers: [
+              { name: "Orders", url: "https://orders.example.com/mcp?key=\u2026" },
+            ],
           }),
         },
       });
