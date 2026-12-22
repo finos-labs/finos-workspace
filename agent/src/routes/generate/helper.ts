@@ -2,8 +2,12 @@ import type { Context } from "hono";
 import { z } from "zod";
 import { ANONYMOUS, type AppEnv } from "../../auth/middleware.ts";
 import { singleShotLlm } from "../../lib/llm.ts";
+import { getLogger } from "../../lib/logger.ts";
 import { metrics } from "../../lib/metrics.ts";
+import { type ModelCallSettings, modelCallSettings, parseModelSettings } from "../../lib/model-settings.ts";
 import { AGENT_ID } from "../agents.ts";
+
+const logger = getLogger(["app", "generate"]);
 
 export const MAX_HELPER_TEXT_CHARS = 4_000;
 
@@ -40,16 +44,33 @@ async function modelFor(c: Context<AppEnv>, requested: string | undefined) {
   throw new Error("No authorized model is available for this helper.");
 }
 
+async function callSettingsFor(
+  used: string,
+  requested: string | undefined,
+  values: Record<string, number | string> | undefined,
+  functionId: string,
+): Promise<ModelCallSettings | undefined> {
+  if (!values || Object.keys(values).length === 0 || used !== requested) return undefined;
+  const parsed = await parseModelSettings(used, values);
+  if (!parsed.ok) {
+    logger.warn("Left out the model settings of {functionId}: {reason}", { functionId, reason: parsed.message });
+    return undefined;
+  }
+  return modelCallSettings(used, parsed.values);
+}
+
 export async function helperLlm(
   c: Context<AppEnv>,
   prompt: string,
-  opts: { model?: string; maxTokens?: number; functionId: string },
+  opts: { model?: string; modelSettings?: Record<string, number | string>; maxTokens?: number; functionId: string },
 ): Promise<string> {
   const services = c.get("services");
   const principal = c.get("principal") ?? ANONYMOUS;
   const model = await modelFor(c, opts.model);
+  const call = await callSettingsFor(model.model, opts.model, opts.modelSettings, opts.functionId);
   return singleShotLlm(prompt, {
     ...model,
+    call,
     maxTokens: opts.maxTokens,
     functionId: opts.functionId,
     onUsage: (usage) => {

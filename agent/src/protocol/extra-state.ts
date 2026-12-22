@@ -16,6 +16,8 @@ export const EXTRA_STATE_KEYS = [
   "traceparent",
   "turn_usage",
   "timezone",
+  "transcript_id",
+  "tool_call_id",
 ] as const satisfies readonly (keyof ExtraState)[];
 
 interface ExtraState {
@@ -37,6 +39,8 @@ interface ExtraState {
   traceparent?: string;
   turn_usage?: TurnUsage;
   timezone?: string;
+  transcript_id?: string;
+  tool_call_id?: string;
 }
 
 const MAX_LIST = 500;
@@ -74,6 +78,7 @@ const pendingToolCallSchema = z.object({
   tool_name: boundedString(500),
   server_id: boundedString(500).optional(),
   input_arguments: record,
+  tool_call_id: boundedString(500).optional(),
 });
 
 export type PendingToolCall = z.infer<typeof pendingToolCallSchema>;
@@ -112,6 +117,8 @@ export function readExtraState(toolMsg: ToolMessage): ExtraState {
     traceparent: valueOf(r.traceparent, boundedString(200)),
     turn_usage: r.turn_usage as ExtraState["turn_usage"],
     timezone: valueOf(r.timezone, boundedString(100)),
+    transcript_id: valueOf(r.transcript_id, boundedString(100)),
+    tool_call_id: valueOf(r.tool_call_id, boundedString(500)),
   };
   return Object.fromEntries(Object.entries(state).filter(([, value]) => value !== undefined)) as ExtraState;
 }
