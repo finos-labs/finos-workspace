@@ -82,10 +82,13 @@ export interface AgentToolConfig {
 export interface McpTool {
   id: string;
   name: string;
+  title?: string;
   description?: string;
   enabled: boolean;
   inputSchema?: McpInputSchema;
   annotations?: ToolAnnotations;
+  /** Raw `_meta` from tools/list. MCP Apps keeps `ui.resourceUri` and `ui.visibility` here. */
+  _meta?: Record<string, unknown>;
   lastExecuted?: number;
   executionCount?: number;
   lastError?: string;
@@ -110,10 +113,18 @@ export interface McpServer {
   declaredName?: string;
   authType?: "oauth" | "token";
   isDefault?: boolean;
+  granted?: boolean;
+  declaredBy?: McpServerDeclaration[];
 }
+
+export type McpServerDeclaration = { sourceId: string; name: string };
+
+export type SharedMcpDeclarations = Record<string, { name: string; url: string }[]>;
 
 export interface McpConnection {
   callTool: UseMcpResult["callTool"] | undefined;
+  readResource?: UseMcpResult["readResource"];
+  resources?: UseMcpResult["resources"];
   error: UseMcpResult["error"];
   state: UseMcpResult["state"] | "disconnected";
   tools: UseMcpResult["tools"];
@@ -150,6 +161,45 @@ interface McpToolsState {
   updateServers: (servers: McpServer[]) => void;
   removeSourceServer: (sourceId: string) => void;
   clearAllStorage: () => void;
+  sharedDeclarations: SharedMcpDeclarations;
+  setSharedDeclarations: (declarations: SharedMcpDeclarations) => void;
+}
+
+function withDeclarations(
+  servers: McpServer[],
+  declarations: SharedMcpDeclarations,
+): McpServer[] {
+  return servers.map((server) => {
+    if (server.iframeWidgetId) return server;
+    const declaredBy = Object.entries(declarations).flatMap(([sourceId, entries]) =>
+      entries
+        .filter((entry) => sameMcpServerUrl(entry.url, server.url))
+        .map((entry) => ({ sourceId, name: entry.name })),
+    );
+    if (isEqual(declaredBy, server.declaredBy ?? [])) return server;
+    if (declaredBy.length > 0) return { ...server, declaredBy };
+    const { declaredBy: _, ...rest } = server;
+    return rest;
+  });
+}
+
+/**
+ * MCP Apps: who may call a tool, from its `_meta.ui.visibility`. A tool with no
+ * visibility is for both the model and the app; otherwise only an audience the
+ * list names may call it.
+ */
+export function toolVisibleTo(
+  tool: Pick<McpTool, "_meta">,
+  audience: "model" | "app",
+): boolean {
+  const visibility = (tool._meta?.ui as { visibility?: unknown } | undefined)
+    ?.visibility;
+  return !Array.isArray(visibility) || visibility.includes(audience);
+}
+
+/** The spec says the host must not offer the model a tool for the app only. */
+export function modelMayCallTool(tool: Pick<McpTool, "_meta">): boolean {
+  return toolVisibleTo(tool, "model");
 }
 
 let serversSaved: Promise<void> = Promise.resolve();
@@ -259,10 +309,15 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
         }
       }
 
-      set({ servers: nextServers, mcpConnectionRegistry });
+      set({
+        servers: withDeclarations(nextServers, get().sharedDeclarations),
+        mcpConnectionRegistry,
+      });
     },
     saveMCPServers: () => {
-      const sent = get().servers.filter((server) => !server.iframeWidgetId);
+      const sent = get()
+        .servers.filter((server) => !(server.iframeWidgetId || server.granted))
+        .map(({ declaredBy: _, ...server }) => server);
       const save = async () => {
         const { status } = await postMCPServers(sent);
         if (status >= 400) throw new Error(`status ${status}`);
@@ -304,10 +359,13 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
     addServer: (server) => {
       set((state) => ({
-        servers: upsertServer(state.servers, {
-          ...server,
-          toolsEnabled: server.iframeWidgetId ? true : undefined,
-        }),
+        servers: withDeclarations(
+          upsertServer(state.servers, {
+            ...server,
+            toolsEnabled: server.iframeWidgetId ? true : undefined,
+          }),
+          state.sharedDeclarations,
+        ),
       }));
       if (server.iframeWidgetId) return;
       if (server.customHeaders) get().saveMCPServers();
@@ -515,7 +573,12 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
 
         if (!(isConnected && server.toolsEnabled)) return count;
         for (const tool of server.tools) {
-          if (tool.enabled && isMcpToolAllowed(access, server.url, tool.id)) count += 1;
+          if (
+            tool.enabled &&
+            modelMayCallTool(tool) &&
+            isMcpToolAllowed(access, server.url, tool.id)
+          )
+            count += 1;
         }
         return count;
       }, 0);
@@ -586,7 +649,7 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
             }
 
             for (const tool of server.tools) {
-              if (!tool.enabled) continue;
+              if (!tool.enabled || !modelMayCallTool(tool)) continue;
               let schema = tool.inputSchema;
               if (agreedParams.length > 0 && schema?.properties) {
                 const properties = structuredClone(schema.properties);
@@ -611,11 +674,12 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
           continue;
         }
 
-        if (!(server.enabled && server.toolsEnabled && connection?.state === "ready"))
-          continue;
+        if (!(server.enabled && server.toolsEnabled)) continue;
+        if (connection?.state === "failed") connection.retry?.();
+        if (connection?.state !== "ready") continue;
 
         for (const tool of server.tools) {
-          if (tool.enabled) {
+          if (tool.enabled && modelMayCallTool(tool)) {
             pushEnabledTool({
               server_id: server.id,
               name: `${server.name}_${tool.id}`,
@@ -637,6 +701,14 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
     removeSourceServer: (sourceId) => {
       removeServersBy(get, set, (s) => s.sourceId === sourceId);
+    },
+    sharedDeclarations: {},
+    setSharedDeclarations: (declarations) => {
+      if (isEqual(declarations, get().sharedDeclarations)) return;
+      set((state) => ({
+        sharedDeclarations: declarations,
+        servers: withDeclarations(state.servers, declarations),
+      }));
     },
   })),
 );

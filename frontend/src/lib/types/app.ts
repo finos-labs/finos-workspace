@@ -4,6 +4,7 @@ import { PLUGIN_ID_PATTERN } from "~/plugins/types";
 import {
   EditorLanguages,
   HTTP_METHODS,
+  McpToolContract,
   PARAM_LOCATIONS,
   VIZ_TYPE_PATTERN,
 } from "./widgetsContract";
@@ -284,6 +285,7 @@ export const WidgetVizTypes = [
   "html",
   "iframe",
   "markdown",
+  "mcp_app",
   "newsfeed",
   "pdf",
 ] as const;
@@ -597,6 +599,7 @@ export const WidgetSchemaBase = z.object({
   runButton: z.boolean().optional(),
   raw: z.boolean().optional(),
   requires_auth: z.boolean().optional(),
+  mcp_tool: McpToolContract.optional(),
   exportable: z.boolean().default(true).optional(),
 });
 

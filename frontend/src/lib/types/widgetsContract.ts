@@ -525,6 +525,7 @@ const STREAM_DATA_PROPERTIES = {
 export interface BuiltInTypeContract {
   summary: string;
   returns: string;
+  required?: readonly (keyof WidgetBaseContractT)[];
   properties: Record<string, z.ZodType>;
   dataProperties: Record<string, z.ZodType>;
   methods: readonly HttpMethod[];
@@ -550,6 +551,16 @@ export const BUILT_IN_TYPES = {
     methods: HTTP_METHODS,
     locations: PARAM_LOCATIONS,
     reservedQueryNames: ["theme", "raw"],
+  },
+  mcp_app: {
+    summary: "An interactive MCP App from a tool of the same backend",
+    returns: "An MCP App UI resource and the result of its linked tool",
+    required: ["name", "description", "mcp_tool"],
+    properties: {},
+    dataProperties: {},
+    methods: HTTP_METHODS,
+    locations: PARAM_LOCATIONS,
+    reservedQueryNames: [],
   },
   newsfeed: {
     summary: "Articles and updates, each with a title, an excerpt and a full text",

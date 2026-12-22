@@ -124,7 +124,8 @@ def register(server: FastMCP, run: CommandRunner) -> None:
             "is_shared, and created_by.",
             "For read, requires app_name (or template_id); resolves across all app "
             "sources and returns the full app definition including tabs with layouts "
-            "(or widgets for saved apps), parameter groups, and suggested prompts.",
+            "(or widgets for saved apps), parameter groups, suggested prompts, and the "
+            "MCP servers that a backend app declares (mcp_servers, with name and url).",
             "For instantiate, requires app_name (or template_id); creates a fresh dashboard "
             "from the app template and returns its dashboard_id. Pass that dashboard_id to "
             "subsequent dashboard-targeting tools.",

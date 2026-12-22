@@ -22,6 +22,7 @@ The types FINOS Workspace renders itself:
 |---|---|---|---|---|
 | `markdown` | Prose, generated commentary, formatted text | A markdown string, as text or as JSON with the string at `data.dataKey` | GET or POST | query, header, body, or the path |
 | `html` | A report, page or visualization the backend renders itself | An HTML document as text | GET or POST | query, header, body, or the path |
+| `mcp_app` | An interactive MCP App from a tool of the same backend | An MCP App UI resource and the result of its linked tool | GET or POST | query, header, body, or the path |
 | `newsfeed` | Articles and updates, each with a title, an excerpt and a full text | A JSON array of articles, or JSON with the array at `data.dataKey` | GET or POST | query, header, body, or the path |
 | `pdf` | A document the user reads page by page | The PDF (`application/pdf`), or JSON with its `data_format` and a base64 `content` or a `url` | GET or POST | query, header, body, or the path |
 | `iframe` | An existing web page | Nothing: the endpoint is the page's URL, which the browser opens | GET | query, or the path |

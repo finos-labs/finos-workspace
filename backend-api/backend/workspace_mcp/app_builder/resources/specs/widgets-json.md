@@ -34,7 +34,7 @@ Each value is an object with these keys and no others:
 <!-- generated:widget-fields -->
 | Field | Required | Value | Notes |
 |---|---|---|---|
-| `type` | Yes | `markdown`, `html`, `newsfeed`, `pdf`, `iframe`, or a plugin type enabled for the organization | What renders the widget |
+| `type` | Yes | `markdown`, `html`, `mcp_app`, `newsfeed`, `pdf`, `iframe`, or a plugin type enabled for the organization | What renders the widget |
 | `name` | Yes | text, at most 200 characters | The title the widget shows |
 | `description` | Yes | text, at most 4,000 characters | What the widget shows; the catalog shows it, and the AI Agent finds widgets by it |
 | `endpoint` | Yes | text, at most 2,048 characters | A path or an absolute URL with no `?` and no `#` (a static query value is a param with show: false) |

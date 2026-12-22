@@ -394,10 +394,16 @@ const MCPServerCard = memo((props: McpServerCardProps) => {
         title={server.name}
         count={toolCount}
         description={
-          server.isDefault && (
+          server.isDefault ? (
             <Tooltip message="Set up by your deployment for every user">
               <Tag color="grey">Default</Tag>
             </Tooltip>
+          ) : (
+            server.granted && (
+              <Tooltip message="Shared with you by an administrator">
+                <Tag color="grey">Shared</Tag>
+              </Tooltip>
+            )
           )
         }
         open={isExpanded && !userClosed}
@@ -411,7 +417,7 @@ const MCPServerCard = memo((props: McpServerCardProps) => {
         disabled={!canExpand}
         rightSection={
           <div className="flex items-center gap-3">
-            {!server.isDefault && (
+            {!(server.isDefault || server.granted) && (
               <div className="group-hover:opacity-100 opacity-0 flex items-center gap-1 transition-opacity duration-200">
                 <Tooltip message="Edit">
                   <button
