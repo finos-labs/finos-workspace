@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Work out the version, the changelog and the notes
+      - name: Work out the version and the notes, and check the changelog
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -79,6 +79,11 @@ jobs:
             echo "::error::$tag exists already. Take the label release:$version off the pull request" >&2
             exit 1
           fi
+          top=$(grep -m1 '^## ' frontend/CHANGELOG.md || true)
+          if [[ $top != "## Version $version - "* ]]; then
+            echo "::error::The first entry of frontend/CHANGELOG.md is '$top'. Add the entry '## Version $version - <date>' with this release's changes at the top" >&2
+            exit 1
+          fi
 
           args=(-f "tag_name=$tag" -f "target_commitish=$HEAD_SHA")
           [ -z "$previous" ] || args+=(-f "previous_tag_name=$previous")
@@ -92,20 +97,6 @@ jobs:
 
           mkdir "$RUNNER_TEMP/release"
           printf '%s\n' "$changes" > "$RUNNER_TEMP/release/notes.md"
-          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-            | jq -sr --arg version "$version" --arg body "$changes" '
-              def pretty:
-                fromdateiso8601 as $t
-                | ($t | strftime("%-d") | tonumber) as $d
-                | ($t | strftime("%B ")) + ($d | tostring)
-                  + (if $d >= 11 and $d <= 13 then "th" elif $d % 10 == 1 then "st" elif $d % 10 == 2 then "nd" elif $d % 10 == 3 then "rd" else "th" end)
-                  + ($t | strftime(", %Y"));
-              [{version: $version, date: (now | todate), body: $body}]
-              + [add[] | select((.draft | not) and (.tag_name | test("^v[0-9]"))) | {version: (.tag_name | ltrimstr("v")), date: .published_at, body: ((.body // "No notes.") | gsub("\r"; ""))}]
-              | .[]
-              | "## Version \(.version) - \(.date | pretty)\n\n### Changes\n\n\(.body)\n"' \
-            > "$RUNNER_TEMP/entries.md"
-          cat "$RUNNER_TEMP/entries.md" frontend/CHANGELOG.md > "$RUNNER_TEMP/release/changelog.md"
 
           echo "release=true" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -115,7 +106,7 @@ jobs:
             cat "$RUNNER_TEMP/release/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the changelog and the notes for the other jobs
+      - name: Keep the notes for the release job
         if: steps.plan.outputs.release == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
