@@ -2,20 +2,25 @@
 
 FROM chimeralinux/chimera@sha256:29102d7e12a1f464707d7aba19ce53e652d277861838ed4129178d0655444b1a AS node-build
 
-ARG NODE_VERSION=26.12.1
-ARG NODE_SHA256=053e3b296859b6d8d93f99ef97fa9cec1c4ee171c72968100c649978c1dbd38c
+ARG NODE_VERSION=26.15.1
+ARG NODE_SHA256=d8c56403ffefb6540335541eb03261a3bb107ada6f4f5798b39890f35556e1f7
 
 ENV CC=clang CXX=clang++
 
 RUN apk upgrade --no-cache --available \
     && apk add --no-cache clang musl-devel linux-headers pkgconf python ninja gmake rust cargo curl bsdtar \
-      llvm-binutils openssl3-devel icu-devel tzdb
+      llvm-binutils openssl4-devel icu-devel tzdb
 
 RUN set -e; \
     curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}.tar.xz"; \
     echo "$NODE_SHA256  node-v${NODE_VERSION}.tar.xz" | sha256sum -c -; \
     bsdtar -xf "node-v${NODE_VERSION}.tar.xz"; \
     cd "node-v${NODE_VERSION}"; \
+    for header in map set unordered_set; do \
+      file="deps/LIEF/third-party/frozen/include/frozen/$header.h"; \
+      { echo '#include <functional>'; cat "$file"; } > "$file.new"; \
+      mv "$file.new" "$file"; \
+    done; \
     CFLAGS="-fstack-protector-strong -fstack-clash-protection" \
     CXXFLAGS="-fstack-protector-strong -fstack-clash-protection" \
     LDFLAGS="-pie -Wl,-z,relro,-z,now,-z,noexecstack" \
@@ -108,7 +113,7 @@ def chimera(path):
     licence = re.search(rf"^{re.escape(pkgver)} \S+ \{{\S+\}} \((.*)\) \[installed\]$", run("apk", "list", "-I", name), re.M).group(1)
     return name, version, licence
 
-cpes = {"musl": "musl-libc:musl", "openssl3-libs": "openssl:openssl", "icu-libs": "unicode:international_components_for_unicode"}
+cpes = {"musl": "musl-libc:musl", "openssl4-libs": "openssl:openssl", "icu-libs": "unicode:international_components_for_unicode"}
 packages = sorted({chimera(path) for path in [pathlib.Path("/usr/lib") / name for name in copied] + modules})
 components = [component(name, version, licence, f"pkg:apk/chimera/{name}@{version}?arch={platform.machine()}", cpes.get(name))
               for name, version, licence in packages]

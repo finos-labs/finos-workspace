@@ -22,7 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apk upgrade --no-cache --available \
     && apk add --no-cache clang musl-devel linux-headers pkgconf rust cargo git curl bsdtar llvm-binutils \
-      openssl3-devel libffi8-devel libcxx-devel tzdb
+      openssl4-devel libffi8-devel libcxx-devel tzdb
 
 RUN arch="$(uname -m)" \
     && case "$arch" in \
@@ -112,7 +112,7 @@ def link(queue):
 
 link([name for p in elfs for name in needed(p)])
 modules = []
-if "libcrypto.so.3" in copied:
+if "libcrypto.so.4" in copied:
     (lib / "ossl-modules").mkdir()
     for module in sorted(pathlib.Path("/usr/lib/ossl-modules").glob("*.so")):
         shutil.copy2(module, lib / "ossl-modules" / module.name)
@@ -144,7 +144,7 @@ def chimera(path):
     licence = re.search(rf"^{re.escape(pkgver)} \S+ \{{\S+\}} \((.*)\) \[installed\]$", run("apk", "list", "-I", name), re.M).group(1)
     return name, version, licence
 
-cpes = {"musl": "musl-libc:musl", "openssl3-libs": "openssl:openssl"}
+cpes = {"musl": "musl-libc:musl", "openssl4-libs": "openssl:openssl"}
 packages = sorted({chimera(path) for path in [pathlib.Path("/usr/lib") / name for name in copied] + modules})
 components = [component(name, version, licence, f"pkg:apk/chimera/{name}@{version}?arch={platform.machine()}", cpes.get(name))
               for name, version, licence in packages]
@@ -177,6 +177,7 @@ FROM scratch AS production-stage
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONIOENCODING=utf-8 \
+    CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1 \
     VENV_PATH="/opt/.venv" \
     TZ="America/New_York" \
     PATH="/opt/.venv/bin:/opt/python/bin:/usr/local/bin:/usr/bin:/bin"
