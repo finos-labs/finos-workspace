@@ -6,14 +6,15 @@ interface Call {
   model?: string;
   maxTokens?: number;
   personalOpenAiKey?: string;
+  call?: unknown;
 }
 const calls: Call[] = [];
 mock.module("../../../src/lib/llm.ts", { exports: {
   singleShotLlm: async (
     prompt: string,
-    opts?: { model?: string; personalOpenAiKey?: string; maxTokens?: number; onUsage?: (u: { inputTokens: number; outputTokens: number; totalTokens: number }) => void },
+    opts?: { model?: string; personalOpenAiKey?: string; maxTokens?: number; call?: unknown; onUsage?: (u: { inputTokens: number; outputTokens: number; totalTokens: number }) => void },
   ) => {
-    calls.push({ prompt, model: opts?.model, maxTokens: opts?.maxTokens, personalOpenAiKey: opts?.personalOpenAiKey });
+    calls.push({ prompt, model: opts?.model, maxTokens: opts?.maxTokens, personalOpenAiKey: opts?.personalOpenAiKey, call: opts?.call });
     if (!(opts?.model || process.env.DEFAULT_MODEL)) throw new Error("No model configured: set DEFAULT_MODEL.");
     opts?.onUsage?.({ inputTokens: 1, outputTokens: 1, totalTokens: 2 });
     return "A title";
@@ -34,6 +35,7 @@ const { loadConfig } = await import("../../../src/lib/config.ts");
 const { createLimits } = await import("../../../src/auth/limits.ts");
 const { createLocalStore } = await import("../../../src/lib/store.ts");
 import type { Authorization, Result, WorkspaceClient } from "../../../src/auth/workspace-client.ts";
+import { QWEN3_SHOW, startFakeOllama } from "../../helpers/fake-ollama.ts";
 
 const ENV = {
   WORKSPACE_API_URL: "http://api:8000",
@@ -164,6 +166,54 @@ describe("the model of a helper", () => {
       expect(res.status).toBe(200);
       expect(modelsUsed()).toEqual(["test-provider:test-model"]);
     }
+  });
+});
+
+describe("the chat's model settings on its title", () => {
+  const QWEN3 = "ollama:qwen3:0.6b";
+  const settingsBody = (model: string, model_settings: Record<string, number | string>) => ({ ...titleBody(model), model_settings });
+
+  async function withOllama(run: (t: ReturnType<typeof setup>) => Promise<void>) {
+    const ollama = await startFakeOllama({ "qwen3:0.6b": QWEN3_SHOW });
+    const saved = process.env.OLLAMA_BASE_URL;
+    process.env.OLLAMA_BASE_URL = ollama.baseUrl;
+    try {
+      await run(setup({ AGENT_MODELS: QWEN3 }));
+    } finally {
+      if (saved === undefined) delete process.env.OLLAMA_BASE_URL;
+      else process.env.OLLAMA_BASE_URL = saved;
+      await ollama.close();
+    }
+  }
+
+  it("reach the model when the helper uses the model that the request names", async () => {
+    await withOllama(async (t) => {
+      const res = await post(t.app, TITLE, settingsBody(QWEN3, { num_ctx: 16384, thinking: "off" }));
+      expect(await res.json()).toBe("A title");
+      expect(calls.at(-1)).toMatchObject({ model: QWEN3, call: { extraBody: { options: { num_ctx: 16384 }, think: false } } });
+    });
+  });
+
+  it("are left out when the helper falls back to the default model", async () => {
+    await withOllama(async (t) => {
+      await post(t.app, TITLE, settingsBody("ollama:not-offered", { num_ctx: 16384 }));
+      expect(calls.at(-1)).toMatchObject({ model: ENV.DEFAULT_MODEL, call: undefined });
+    });
+  });
+
+  it("are left out when the model does not take them, and the chat still gets its title", async () => {
+    await withOllama(async (t) => {
+      const res = await post(t.app, TITLE, settingsBody(QWEN3, { num_ctx: 65536 }));
+      expect(await res.json()).toBe("A title");
+      expect(calls.at(-1)).toMatchObject({ model: QWEN3, call: undefined });
+    });
+  });
+
+  it("are refused when they are not parameter values", async () => {
+    const t = setup();
+    const res = await post(t.app, TITLE, { ...titleBody(), model_settings: { temperature: { nested: true } } });
+    expect(res.status).toBe(400);
+    expect(calls).toHaveLength(0);
   });
 });
 

@@ -96,6 +96,8 @@ const EXTRA_STATE_REFERENCE: Record<(typeof EXTRA_STATE_KEYS)[number], string> =
   traceparent: "The trace context of the turn's first request, so that all requests of a turn share one trace.",
   turn_usage: "The tokens that the turn has used, so that the usage the agent reports to the Workspace API covers the whole turn.",
   timezone: "The time zone of the turn.",
+  transcript_id: "The model exchange of the turn so far, which the agent keeps for an hour, so that the next request gives the model its own calls and their results.",
+  tool_call_id: "The model's own id of the call that the browser runs, so that the agent answers that call with the result.",
 };
 
 export function collectProtocol(): ProtocolReference {

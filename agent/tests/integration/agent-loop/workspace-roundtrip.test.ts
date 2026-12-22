@@ -91,6 +91,8 @@ describe("workspace bridge — generic dispatch", () => {
     expect(data.input_arguments).toEqual(args);
     expect(data.extra_state).toEqual({
       copilot_function_call_arguments: args,
+      tool_call_id: "c1",
+      transcript_id: expect.any(String),
       turn_usage: {
         inputTokens: 1,
         cachedInputTokens: 0,
@@ -270,6 +272,7 @@ describe("workspace bridge — generic dispatch", () => {
       {
         tool_name: "manage_navigation_bar",
         input_arguments: { operation: "add_tabs", tabs: [{ name: "Options" }] },
+        tool_call_id: "c2",
       },
     ]);
   });
