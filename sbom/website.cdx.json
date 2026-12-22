@@ -29754,10 +29754,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/cross-spawn@7.0.6?package-id=043761526fd95886",
+      "bom-ref": "pkg:npm/cross-spawn@7.1.2?package-id=7c0d679190eefd84",
       "type": "library",
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "licenses": [
         {
           "license": {
@@ -29765,8 +29765,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:cross-spawn:cross-spawn:7.0.6:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/cross-spawn@7.0.6",
+      "cpe": "cpe:2.3:a:cross-spawn:cross-spawn:7.1.2:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/cross-spawn@7.1.2",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -29786,23 +29786,23 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross-spawn:cross_spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross-spawn:cross_spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross_spawn:cross-spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross_spawn:cross-spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross_spawn:cross_spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross_spawn:cross_spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross:cross-spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross:cross-spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross:cross_spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross:cross_spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -30566,10 +30566,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/css-what@6.2.2?package-id=df38ca29c02c01c7",
+      "bom-ref": "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
       "type": "library",
       "name": "css-what",
-      "version": "6.2.2",
+      "version": "8.1.0",
       "licenses": [
         {
           "license": {
@@ -30577,8 +30577,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:css-what_project:css-what:6.2.2:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/css-what@6.2.2",
+      "cpe": "cpe:2.3:a:css-what_project:css-what:8.1.0:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/css-what@8.1.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -33338,10 +33338,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
+      "bom-ref": "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
       "type": "library",
       "name": "entities",
-      "version": "6.0.1",
+      "version": "7.0.1",
       "licenses": [
         {
           "license": {
@@ -33349,8 +33349,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:entities:entities:6.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/entities@6.0.1",
+      "cpe": "cpe:2.3:a:entities:entities:7.0.1:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/entities@7.0.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -33375,10 +33375,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+      "bom-ref": "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a",
       "type": "library",
       "name": "entities",
-      "version": "7.0.1",
+      "version": "9.0.0",
       "licenses": [
         {
           "license": {
@@ -33386,8 +33386,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:entities:entities:7.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/entities@7.0.1",
+      "cpe": "cpe:2.3:a:entities:entities:9.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/entities@9.0.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -35988,7 +35988,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/finos-workspace-docs@1.0.0?package-id=6f3677ffdfb826c7",
+      "bom-ref": "pkg:npm/finos-workspace-docs@1.0.0?package-id=e47009df819e3516",
       "type": "library",
       "name": "finos-workspace-docs",
       "version": "1.0.0",
@@ -39395,10 +39395,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/http-proxy-middleware@2.0.11?package-id=556e3fe22dfea840",
+      "bom-ref": "pkg:npm/http-proxy-middleware@2.0.12?package-id=ee8e199c13451df3",
       "type": "library",
       "name": "http-proxy-middleware",
-      "version": "2.0.11",
+      "version": "2.0.12",
       "licenses": [
         {
           "license": {
@@ -39406,8 +39406,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:chimurai:http-proxy-middleware:2.0.11:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/http-proxy-middleware@2.0.11",
+      "cpe": "cpe:2.3:a:chimurai:http-proxy-middleware:2.0.12:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/http-proxy-middleware@2.0.12",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -52918,10 +52918,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234",
+      "bom-ref": "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
       "type": "library",
       "name": "parse5",
-      "version": "7.3.0",
+      "version": "8.1.1",
       "licenses": [
         {
           "license": {
@@ -52929,8 +52929,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:parse5:parse5:7.3.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/parse5@7.3.0",
+      "cpe": "cpe:2.3:a:parse5:parse5:8.1.1:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/parse5@8.1.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -63088,10 +63088,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
+      "bom-ref": "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
       "type": "library",
       "name": "semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "licenses": [
         {
           "license": {
@@ -63099,8 +63099,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:npmjs:semver:6.3.1:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/semver@6.3.1",
+      "cpe": "cpe:2.3:a:npmjs:semver:6.3.2:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/semver@6.3.2",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -63125,10 +63125,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6",
+      "bom-ref": "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b",
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "licenses": [
         {
           "license": {
@@ -63136,8 +63136,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:npmjs:semver:7.8.5:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/semver@7.8.5",
+      "cpe": "cpe:2.3:a:npmjs:semver:7.8.6:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/semver@7.8.6",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -66290,10 +66290,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/terser@5.51.2?package-id=248d2179795836ec",
+      "bom-ref": "pkg:npm/terser@5.51.4?package-id=4ff2d2083e07a46a",
       "type": "library",
       "name": "terser",
-      "version": "5.51.2",
+      "version": "5.51.4",
       "licenses": [
         {
           "license": {
@@ -66301,8 +66301,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:terser:terser:5.51.2:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/terser@5.51.2",
+      "cpe": "cpe:2.3:a:terser:terser:5.51.4:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/terser@5.51.4",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -69821,10 +69821,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/websocket-driver@0.7.5?package-id=74e817c57676bd1e",
+      "bom-ref": "pkg:npm/websocket-driver@0.8.3?package-id=1d035b6f798c85a4",
       "type": "library",
       "name": "websocket-driver",
-      "version": "0.7.5",
+      "version": "0.8.3",
       "licenses": [
         {
           "license": {
@@ -69832,8 +69832,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:websocket-driver:websocket-driver:0.7.5:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/websocket-driver@0.7.5",
+      "cpe": "cpe:2.3:a:websocket-driver:websocket-driver:0.8.3:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/websocket-driver@0.8.3",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -69853,23 +69853,23 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:websocket-driver:websocket_driver:0.7.5:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:websocket-driver:websocket_driver:0.8.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:websocket_driver:websocket-driver:0.7.5:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:websocket_driver:websocket-driver:0.8.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:websocket_driver:websocket_driver:0.7.5:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:websocket_driver:websocket_driver:0.8.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:websocket:websocket-driver:0.7.5:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:websocket:websocket-driver:0.8.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:websocket:websocket_driver:0.7.5:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:websocket:websocket_driver:0.8.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -69878,10 +69878,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/websocket-extensions@0.1.4?package-id=6844e064384011a8",
+      "bom-ref": "pkg:npm/websocket-extensions@0.3.0?package-id=5c8893673dea22bc",
       "type": "library",
       "name": "websocket-extensions",
-      "version": "0.1.4",
+      "version": "0.3.0",
       "licenses": [
         {
           "license": {
@@ -69889,8 +69889,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:websocket-extensions_project:websocket-extensions:0.1.4:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/websocket-extensions@0.1.4",
+      "cpe": "cpe:2.3:a:websocket-extensions_project:websocket-extensions:0.3.0:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/websocket-extensions@0.3.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -70233,10 +70233,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/ws@7.5.13?package-id=03194a21b729cd39",
+      "bom-ref": "pkg:npm/ws@7.5.14?package-id=6fbe5525d14fe3a5",
       "type": "library",
       "name": "ws",
-      "version": "7.5.13",
+      "version": "7.5.14",
       "licenses": [
         {
           "license": {
@@ -70244,8 +70244,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:ws_project:ws:7.5.13:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/ws@7.5.13",
+      "cpe": "cpe:2.3:a:ws_project:ws:7.5.14:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/ws@7.5.14",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -70270,10 +70270,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/ws@8.22.0?package-id=0fa80707082dd9e3",
+      "bom-ref": "pkg:npm/ws@8.23.1?package-id=1ceb905dff05e71d",
       "type": "library",
       "name": "ws",
-      "version": "8.22.0",
+      "version": "8.23.1",
       "licenses": [
         {
           "license": {
@@ -70281,8 +70281,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:ws_project:ws:8.22.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/ws@8.22.0",
+      "cpe": "cpe:2.3:a:ws_project:ws:8.23.1:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/ws@8.23.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -70645,8 +70645,8 @@
         "pkg:npm/debug@4.4.3?package-id=96b0606cb5228062",
         "pkg:npm/gensync@1.0.0-beta.2?package-id=6cbb42d9e870961f",
         "pkg:npm/json5@2.2.3?package-id=1d43f712aa42066e",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -70672,8 +70672,8 @@
         "pkg:npm/%40babel/helper-validator-option@7.29.7?package-id=e25b679d63a83583",
         "pkg:npm/browserslist@4.29.4?package-id=4aa791a315123b8c",
         "pkg:npm/lru-cache@5.1.1?package-id=590b2b53bf770522",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -70685,8 +70685,8 @@
         "pkg:npm/%40babel/helper-replace-supers@7.29.7?package-id=46c19d62a480ea8d",
         "pkg:npm/%40babel/helper-skip-transparent-expression-wrappers@7.29.7?package-id=e001601cf5916ba5",
         "pkg:npm/%40babel/traverse@7.29.10?package-id=e4ed8ebad83a8fb4",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -70694,8 +70694,8 @@
       "dependsOn": [
         "pkg:npm/%40babel/helper-annotate-as-pure@7.29.7?package-id=fd131aec53eed622",
         "pkg:npm/regexpu-core@6.5.3?package-id=e4fae580d4bc9f4d",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -71185,8 +71185,8 @@
         "pkg:npm/babel-plugin-polyfill-corejs3@0.13.0?package-id=ece358b1d9309bf7",
         "pkg:npm/babel-plugin-polyfill-corejs3@0.14.2?package-id=bf3ca65ae2e5405d",
         "pkg:npm/babel-plugin-polyfill-regenerator@0.6.8?package-id=b7a78c1b52ee1320",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -71331,8 +71331,8 @@
         "pkg:npm/babel-plugin-polyfill-corejs3@0.14.2?package-id=bf3ca65ae2e5405d",
         "pkg:npm/babel-plugin-polyfill-regenerator@0.6.8?package-id=b7a78c1b52ee1320",
         "pkg:npm/core-js-compat@3.51.0?package-id=dba2d049162ab328",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -71775,8 +71775,8 @@
         "pkg:npm/react-router-config@5.1.1?package-id=b5343f6f6babc773",
         "pkg:npm/react-router-dom@5.3.4?package-id=ff60157ae8ae2bf2",
         "pkg:npm/react-router@5.3.4?package-id=eb73db577064120c",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6",
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b",
         "pkg:npm/serve-handler@6.1.7?package-id=e1e4a1b64ad4ccec",
         "pkg:npm/tinypool@2.2.0?package-id=d0840ea9aff9188f",
         "pkg:npm/tslib@1.14.1?package-id=d85d41bdc424d450",
@@ -72916,8 +72916,8 @@
       "dependsOn": [
         "pkg:npm/%40babel/compat-data@7.29.7?package-id=3b3ca7e2019204aa",
         "pkg:npm/%40babel/helper-define-polyfill-provider@0.6.8?package-id=91a8f524f347cff3",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -73099,7 +73099,7 @@
         "pkg:npm/boolbase@1.0.0?package-id=432b7a32d4fa8fe0",
         "pkg:npm/css-select@4.3.0?package-id=2ee0661b163abe76",
         "pkg:npm/css-select@5.2.2?package-id=79b0021e3c94792a",
-        "pkg:npm/css-what@6.2.2?package-id=df38ca29c02c01c7",
+        "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
         "pkg:npm/domelementtype@2.3.0?package-id=5df6e95fb09fce0c",
         "pkg:npm/domhandler@4.3.1?package-id=b9d8c2aef4a3b11c",
         "pkg:npm/domhandler@5.0.3?package-id=952037d890bc80f6",
@@ -73121,7 +73121,7 @@
         "pkg:npm/htmlparser2@6.1.0?package-id=1083d33793bbfb95",
         "pkg:npm/htmlparser2@8.0.2?package-id=4a5b4c89e570771b",
         "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?package-id=843d59cc65653152",
-        "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234"
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86"
       ]
     },
     {
@@ -73140,7 +73140,7 @@
         "pkg:npm/htmlparser2@8.0.2?package-id=4a5b4c89e570771b",
         "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?package-id=843d59cc65653152",
         "pkg:npm/parse5-parser-stream@7.1.2?package-id=5f6a038b10acac08",
-        "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234",
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
         "pkg:npm/undici@7.30.1?package-id=428fb2d5e4c9ab83",
         "pkg:npm/whatwg-mimetype@4.0.0?package-id=c11fe70e36ea8c93"
       ]
@@ -73267,7 +73267,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/cross-spawn@7.0.6?package-id=043761526fd95886",
+      "ref": "pkg:npm/cross-spawn@7.1.2?package-id=7c0d679190eefd84",
       "dependsOn": [
         "pkg:npm/path-key@3.1.1?package-id=f9cf628256388076",
         "pkg:npm/shebang-command@2.0.0?package-id=14d8b5cbe6162ddd",
@@ -73307,8 +73307,8 @@
         "pkg:npm/postcss-modules-values@4.0.0?package-id=f6113cc74b47f8bd",
         "pkg:npm/postcss-value-parser@4.2.0?package-id=d70570520f43a33c",
         "pkg:npm/postcss@8.5.31?package-id=f170114f0b1a6d3f",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -73328,7 +73328,7 @@
       "ref": "pkg:npm/css-select@4.3.0?package-id=2ee0661b163abe76",
       "dependsOn": [
         "pkg:npm/boolbase@1.0.0?package-id=432b7a32d4fa8fe0",
-        "pkg:npm/css-what@6.2.2?package-id=df38ca29c02c01c7",
+        "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
         "pkg:npm/domhandler@4.3.1?package-id=b9d8c2aef4a3b11c",
         "pkg:npm/domhandler@5.0.3?package-id=952037d890bc80f6",
         "pkg:npm/domutils@2.8.0?package-id=635d38455771c0b8",
@@ -73340,7 +73340,7 @@
       "ref": "pkg:npm/css-select@5.2.2?package-id=79b0021e3c94792a",
       "dependsOn": [
         "pkg:npm/boolbase@1.0.0?package-id=432b7a32d4fa8fe0",
-        "pkg:npm/css-what@6.2.2?package-id=df38ca29c02c01c7",
+        "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
         "pkg:npm/domhandler@4.3.1?package-id=b9d8c2aef4a3b11c",
         "pkg:npm/domhandler@5.0.3?package-id=952037d890bc80f6",
         "pkg:npm/domutils@2.8.0?package-id=635d38455771c0b8",
@@ -73513,8 +73513,8 @@
         "pkg:npm/domhandler@5.0.3?package-id=952037d890bc80f6",
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
-        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c"
+        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -73525,8 +73525,8 @@
         "pkg:npm/domhandler@5.0.3?package-id=952037d890bc80f6",
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
-        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c"
+        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -73689,7 +73689,7 @@
     {
       "ref": "pkg:npm/execa@5.1.1?package-id=2a7b8bb5fdf8a8c2",
       "dependsOn": [
-        "pkg:npm/cross-spawn@7.0.6?package-id=043761526fd95886",
+        "pkg:npm/cross-spawn@7.1.2?package-id=7c0d679190eefd84",
         "pkg:npm/get-stream@6.0.1?package-id=a61700b88815ca0e",
         "pkg:npm/human-signals@2.1.0?package-id=bc979d103f0fd34a",
         "pkg:npm/is-stream@2.0.1?package-id=0d47a7f43264d12f",
@@ -73778,7 +73778,7 @@
     {
       "ref": "pkg:npm/faye-websocket@0.11.4?package-id=5a9d4671ef023c43",
       "dependsOn": [
-        "pkg:npm/websocket-driver@0.7.5?package-id=74e817c57676bd1e"
+        "pkg:npm/websocket-driver@0.8.3?package-id=1d035b6f798c85a4"
       ]
     },
     {
@@ -73830,14 +73830,14 @@
       ]
     },
     {
-      "ref": "pkg:npm/finos-workspace-docs@1.0.0?package-id=6f3677ffdfb826c7",
+      "ref": "pkg:npm/finos-workspace-docs@1.0.0?package-id=e47009df819e3516",
       "dependsOn": [
         "pkg:npm/%40docusaurus/core@3.10.2?package-id=6e54bdb3fa4c2202",
         "pkg:npm/%40docusaurus/plugin-content-docs@3.10.2?package-id=6215d40d6abfb9d8",
         "pkg:npm/%40docusaurus/theme-classic@3.10.2?package-id=c307b74f9e91f6a0",
         "pkg:npm/%40docusaurus/theme-common@3.10.2?package-id=c5ee916ebd7f017a",
         "pkg:npm/%40easyops-cn/docusaurus-search-local@0.55.3?package-id=fb297285c397d9d6",
-        "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234",
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
         "pkg:npm/react-dom@19.3.1?package-id=968b9255993be456",
         "pkg:npm/react@19.3.1?package-id=97b15e6332b2fe2a"
       ]
@@ -73990,7 +73990,7 @@
         "pkg:npm/hast-util-to-parse5@8.0.1?package-id=35bec7a4361f47bb",
         "pkg:npm/html-void-elements@3.0.0?package-id=16026850c503b02f",
         "pkg:npm/mdast-util-to-hast@13.2.1?package-id=1d05339ab4a7a10e",
-        "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234",
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
         "pkg:npm/unist-util-position@5.0.0?package-id=7251b10b38805247",
         "pkg:npm/unist-util-visit@5.2.0?package-id=9f3d485670716db5",
         "pkg:npm/vfile@6.0.3?package-id=e692a90c7933ec1c",
@@ -74108,7 +74108,7 @@
         "pkg:npm/he@1.2.0?package-id=1895aad6b0755857",
         "pkg:npm/param-case@3.0.4?package-id=7aa211dfc13792f5",
         "pkg:npm/relateurl@0.2.7?package-id=626154a5e34186d0",
-        "pkg:npm/terser@5.51.2?package-id=248d2179795836ec"
+        "pkg:npm/terser@5.51.4?package-id=4ff2d2083e07a46a"
       ]
     },
     {
@@ -74123,11 +74123,11 @@
         "pkg:npm/commander@8.3.0?package-id=5071fdeff09d67f5",
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
         "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a",
         "pkg:npm/param-case@3.0.4?package-id=7aa211dfc13792f5",
         "pkg:npm/relateurl@0.2.7?package-id=626154a5e34186d0",
-        "pkg:npm/terser@5.51.2?package-id=248d2179795836ec"
+        "pkg:npm/terser@5.51.4?package-id=4ff2d2083e07a46a"
       ]
     },
     {
@@ -74151,8 +74151,8 @@
         "pkg:npm/domutils@3.2.2?package-id=1b9db533b6297450",
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
-        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c"
+        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -74165,8 +74165,8 @@
         "pkg:npm/domutils@3.2.2?package-id=1b9db533b6297450",
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
-        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c"
+        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -74179,8 +74179,8 @@
         "pkg:npm/domutils@3.2.2?package-id=1b9db533b6297450",
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
-        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c"
+        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -74208,7 +74208,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/http-proxy-middleware@2.0.11?package-id=556e3fe22dfea840",
+      "ref": "pkg:npm/http-proxy-middleware@2.0.12?package-id=ee8e199c13451df3",
       "dependsOn": [
         "pkg:npm/%40types/http-proxy@1.17.17?package-id=69e40fded9b7eabb",
         "pkg:npm/http-proxy@1.18.1?package-id=d5929ff9684b9007",
@@ -75169,7 +75169,7 @@
         "pkg:npm/jest-worker@29.7.0?package-id=6eb3ea64be923768",
         "pkg:npm/schema-utils@3.3.0?package-id=db29f5df638ac1da",
         "pkg:npm/schema-utils@4.8.1?package-id=cb7855ecee181d0d",
-        "pkg:npm/terser@5.51.2?package-id=248d2179795836ec"
+        "pkg:npm/terser@5.51.4?package-id=4ff2d2083e07a46a"
       ]
     },
     {
@@ -75306,8 +75306,8 @@
         "pkg:npm/got@12.6.1?package-id=f2eef3739a136a9f",
         "pkg:npm/registry-auth-token@5.1.1?package-id=c8c75d76d50de7a0",
         "pkg:npm/registry-url@6.0.1?package-id=ead103f979ce5580",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -75351,22 +75351,22 @@
       "dependsOn": [
         "pkg:npm/domhandler@4.3.1?package-id=b9d8c2aef4a3b11c",
         "pkg:npm/domhandler@5.0.3?package-id=952037d890bc80f6",
-        "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234"
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86"
       ]
     },
     {
       "ref": "pkg:npm/parse5-parser-stream@7.1.2?package-id=5f6a038b10acac08",
       "dependsOn": [
-        "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234"
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86"
       ]
     },
     {
-      "ref": "pkg:npm/parse5@7.3.0?package-id=805ce30b80468234",
+      "ref": "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
       "dependsOn": [
         "pkg:npm/entities@2.2.0?package-id=78a9f09be117f281",
         "pkg:npm/entities@4.5.0?package-id=3c365deec0186b44",
-        "pkg:npm/entities@6.0.1?package-id=084e0b2bc5837c83",
-        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c"
+        "pkg:npm/entities@7.0.1?package-id=9ea7280afa37957c",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -75550,8 +75550,8 @@
       "dependsOn": [
         "pkg:npm/cosmiconfig@8.3.6?package-id=d7b5e701e5002918",
         "pkg:npm/jiti@1.21.7?package-id=a3b57ee8874ce4dc",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -76262,8 +76262,8 @@
     {
       "ref": "pkg:npm/semver-diff@4.0.0?package-id=8de99d43a4c05aef",
       "dependsOn": [
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6"
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b"
       ]
     },
     {
@@ -76414,7 +76414,7 @@
       "dependsOn": [
         "pkg:npm/faye-websocket@0.11.4?package-id=5a9d4671ef023c43",
         "pkg:npm/uuid@14.0.3?package-id=6bef59c18783c2af",
-        "pkg:npm/websocket-driver@0.7.5?package-id=74e817c57676bd1e"
+        "pkg:npm/websocket-driver@0.8.3?package-id=1d035b6f798c85a4"
       ]
     },
     {
@@ -76557,7 +76557,7 @@
         "pkg:npm/css-select@5.2.2?package-id=79b0021e3c94792a",
         "pkg:npm/css-tree@2.2.1?package-id=d6efe85024e37fa9",
         "pkg:npm/css-tree@2.3.1?package-id=5f2d1583b91859e6",
-        "pkg:npm/css-what@6.2.2?package-id=df38ca29c02c01c7",
+        "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
         "pkg:npm/csso@5.0.5?package-id=10a9275310624246",
         "pkg:npm/picocolors@1.1.1?package-id=9b208867cdc8b323",
         "pkg:npm/sax@1.6.1?package-id=a563e411f96b76ef"
@@ -76571,11 +76571,11 @@
         "pkg:npm/jest-worker@29.7.0?package-id=6eb3ea64be923768",
         "pkg:npm/schema-utils@3.3.0?package-id=db29f5df638ac1da",
         "pkg:npm/schema-utils@4.8.1?package-id=cb7855ecee181d0d",
-        "pkg:npm/terser@5.51.2?package-id=248d2179795836ec"
+        "pkg:npm/terser@5.51.4?package-id=4ff2d2083e07a46a"
       ]
     },
     {
-      "ref": "pkg:npm/terser@5.51.2?package-id=248d2179795836ec",
+      "ref": "pkg:npm/terser@5.51.4?package-id=4ff2d2083e07a46a",
       "dependsOn": [
         "pkg:npm/%40jridgewell/source-map@0.3.11?package-id=995bb7e1c9192b91",
         "pkg:npm/acorn@8.19.0?package-id=253a1b24de28d570",
@@ -76711,8 +76711,8 @@
         "pkg:npm/latest-version@7.0.0?package-id=dacf7ecf2edd4883",
         "pkg:npm/pupa@3.3.0?package-id=abc9ab237f49cc7e",
         "pkg:npm/semver-diff@4.0.0?package-id=8de99d43a4c05aef",
-        "pkg:npm/semver@6.3.1?package-id=4523e043ad87017c",
-        "pkg:npm/semver@7.8.5?package-id=5608119288d9a2b6",
+        "pkg:npm/semver@6.3.2?package-id=c864228e3d39a318",
+        "pkg:npm/semver@7.8.6?package-id=0be4804fb6e23f3b",
         "pkg:npm/xdg-basedir@5.1.0?package-id=56846da94b2e3d0e"
       ]
     },
@@ -76789,8 +76789,8 @@
         "pkg:npm/opener@1.5.2?package-id=951b9da79dcefd30",
         "pkg:npm/picocolors@1.1.1?package-id=9b208867cdc8b323",
         "pkg:npm/sirv@2.0.4?package-id=719e1595b97dad66",
-        "pkg:npm/ws@7.5.13?package-id=03194a21b729cd39",
-        "pkg:npm/ws@8.22.0?package-id=0fa80707082dd9e3"
+        "pkg:npm/ws@7.5.14?package-id=6fbe5525d14fe3a5",
+        "pkg:npm/ws@8.23.1?package-id=1ceb905dff05e71d"
       ]
     },
     {
@@ -76829,7 +76829,7 @@
         "pkg:npm/express@4.22.3?package-id=c5d5d729f1865a7b",
         "pkg:npm/graceful-fs@4.2.10?package-id=5d24529ff850d25b",
         "pkg:npm/graceful-fs@4.2.11?package-id=45319b4c36cfb339",
-        "pkg:npm/http-proxy-middleware@2.0.11?package-id=556e3fe22dfea840",
+        "pkg:npm/http-proxy-middleware@2.0.12?package-id=ee8e199c13451df3",
         "pkg:npm/ipaddr.js@1.9.1?package-id=c7a7f0ed243b0857",
         "pkg:npm/ipaddr.js@2.5.0?package-id=6272abdeba0cdb5b",
         "pkg:npm/launch-editor@2.14.2?package-id=858c504a7103d6b3",
@@ -76843,8 +76843,8 @@
         "pkg:npm/sockjs@0.3.24?package-id=dee2daefb206f6b0",
         "pkg:npm/spdy@4.0.2?package-id=920ccd2dda5e2ad8",
         "pkg:npm/webpack-dev-middleware@7.4.6?package-id=26e9897154f569d1",
-        "pkg:npm/ws@7.5.13?package-id=03194a21b729cd39",
-        "pkg:npm/ws@8.22.0?package-id=0fa80707082dd9e3"
+        "pkg:npm/ws@7.5.14?package-id=6fbe5525d14fe3a5",
+        "pkg:npm/ws@8.23.1?package-id=1ceb905dff05e71d"
       ]
     },
     {
@@ -76899,12 +76899,12 @@
       ]
     },
     {
-      "ref": "pkg:npm/websocket-driver@0.7.5?package-id=74e817c57676bd1e",
+      "ref": "pkg:npm/websocket-driver@0.8.3?package-id=1d035b6f798c85a4",
       "dependsOn": [
         "pkg:npm/http-parser-js@0.5.10?package-id=b85e63dfe0c1efe8",
         "pkg:npm/safe-buffer@5.1.2?package-id=36d9a8484ed180a6",
         "pkg:npm/safe-buffer@5.2.1?package-id=28135efb01cb74b9",
-        "pkg:npm/websocket-extensions@0.1.4?package-id=6844e064384011a8"
+        "pkg:npm/websocket-extensions@0.3.0?package-id=5c8893673dea22bc"
       ]
     },
     {
