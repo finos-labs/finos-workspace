@@ -29,12 +29,12 @@ description: 'Covers changing FINOS Workspace and opening a pull request into de
 
 | Tool | Version | Set in |
 |---|---|---|
-| Node | 26.12.1 | `node-version` of every workflow; `engines` of `frontend/package.json` and `website/package.json`. Ignore the v22.13.1 in `frontend/.nvmrc` |
+| Node | 26.15.1 | `node-version` of every workflow; `engines` of `frontend/package.json` and `website/package.json`. Ignore the v22.13.1 in `frontend/.nvmrc` |
 | Python | 3.13; 3.14 for `docs/examples/` | `backend-checks.yml`, `docs.yml`, `python = "~3.13"` in `backend-api/backend/pyproject.toml`; `examples.yml` |
 | Poetry | 2.3.2 | `backend-checks.yml`, `docs.yml` |
 | Ruff | 0.15.22 | `backend-checks.yml`, `backend-api/backend/poetry.lock` |
 | Biome | 2.4.8 | `frontend/package-lock.json` |
-| finos-node image | 26.12.1-3 | `agent-node.yml`; CI runs `tsc` and Vitest of `frontend/`, `node --test` of `agent/` and the Docs build in it |
+| finos-node image | 26.15.1-1 | `agent-node.yml`; CI runs `tsc` and Vitest of `frontend/`, `node --test` of `agent/` and the Docs build in it |
 
 - Backend tests need a running Docker. Testcontainers start `mysql:8.0` and `valkey/valkey:9.1.2-alpine`; `tests/test_migration_dialects.py` adds `mysql:8.4` and `postgres:16`, and `tests/test_gcp_storage.py` adds `fsouza/fake-gcs-server`.
 - `backend-api/backend/envs/.env` and `backend-api/backend/user_create.json` change the settings that tests see. Move both out for a full run and back afterwards:

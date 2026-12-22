@@ -46,7 +46,7 @@ Task playbooks live in `.agents/skills/<name>/SKILL.md`. Load the one that match
 | Docs site | `website` | `npm run typecheck && npm test && npm run build` |
 | Example plugin | `docs/examples/<name>` | `npm ci --ignore-scripts && npm run build && npm test` |
 
-- Node 26.12.1 for `frontend/`, `agent/` and `website/` (`engines` and CI `node-version`). Python 3.13 for the backend (`python = "~3.13"`).
+- Node 26.15.1 for `frontend/`, `agent/` and `website/` (`engines` and CI `node-version`). Python 3.13 for the backend (`python = "~3.13"`).
 - Install with `npm ci` in `agent/` and `npm ci --ignore-scripts` in `frontend/`, `website/` and the Node examples (`plotly-charts`, `ag-grid`, `sql-explorer`) in `docs/examples/`.
 - CI pins Ruff 0.15.22 and Poetry 2.3.2 (`.github/workflows/backend-checks.yml`).
 - Backend tests start MySQL and Valkey containers (testcontainers); Docker must run.
