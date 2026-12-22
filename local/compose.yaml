@@ -90,7 +90,7 @@ services:
         condition: service_completed_successfully
 
   frontend:
-    image: node:26.12.1
+    image: node:26.15.1
     working_dir: /app
     command:
       [

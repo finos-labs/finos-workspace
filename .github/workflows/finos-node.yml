@@ -155,8 +155,8 @@ jobs:
           | Node.js | {version["node"]} | MIT |
           | V8 and {len(compiled) - 1} more libraries compiled into Node (below) | - | {", ".join(sorted({licence(c) for c in compiled}))} |
           | musl, with mimalloc | {version["musl"]} | MIT |
-          | LLVM libc++, libc++abi and libunwind | {version["libcxx"]} | Apache-2.0 WITH LLVM-exception AND NCSA |
-          | OpenSSL | {version["openssl3-libs"]} | Apache-2.0 |
+          | LLVM libc++, libc++abi and libunwind | {version["llvm23-runtimes"]} | Apache-2.0 WITH LLVM-exception AND NCSA |
+          | OpenSSL | {version["openssl4-libs"]} | Apache-2.0 |
           | ICU, with its data | {version["icu-libs"]} | ICU |
           | Time zones (tzdb) | {version["tzdb"]} | Public domain |
 
