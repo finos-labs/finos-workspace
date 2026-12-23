@@ -35988,10 +35988,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/finos-workspace-docs@1.0.0?package-id=e47009df819e3516",
+      "bom-ref": "pkg:npm/finos-workspace-docs@0.1.0?package-id=8ca6124dbd695303",
       "type": "library",
       "name": "finos-workspace-docs",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "licenses": [
         {
           "license": {
@@ -35999,8 +35999,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:finos-workspace-docs:finos-workspace-docs:1.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/finos-workspace-docs@1.0.0",
+      "cpe": "cpe:2.3:a:finos-workspace-docs:finos-workspace-docs:0.1.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/finos-workspace-docs@0.1.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -36020,39 +36020,39 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos-workspace-docs:finos_workspace_docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos-workspace-docs:finos_workspace_docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos_workspace_docs:finos-workspace-docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos_workspace_docs:finos-workspace-docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos_workspace_docs:finos_workspace_docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos_workspace_docs:finos_workspace_docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos-workspace:finos-workspace-docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos-workspace:finos-workspace-docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos-workspace:finos_workspace_docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos-workspace:finos_workspace_docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos_workspace:finos-workspace-docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos_workspace:finos-workspace-docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos_workspace:finos_workspace_docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos_workspace:finos_workspace_docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos:finos-workspace-docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos:finos-workspace-docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos:finos_workspace_docs:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos:finos_workspace_docs:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -73830,7 +73830,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/finos-workspace-docs@1.0.0?package-id=e47009df819e3516",
+      "ref": "pkg:npm/finos-workspace-docs@0.1.0?package-id=8ca6124dbd695303",
       "dependsOn": [
         "pkg:npm/%40docusaurus/core@3.10.2?package-id=6e54bdb3fa4c2202",
         "pkg:npm/%40docusaurus/plugin-content-docs@3.10.2?package-id=6215d40d6abfb9d8",
