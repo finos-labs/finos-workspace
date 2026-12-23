@@ -336,7 +336,7 @@ function toolNames(features: McpFeatures): Record<"backend" | "workspace", strin
 export async function buildMcpServer(features: McpFeatures): Promise<McpServer> {
   const mcp = new McpServer({
     name: "agent-tools",
-    version: "1.0.0",
+    version: "0.1.0",
   });
 
   for (const entry of TOOLS) {
@@ -390,7 +390,7 @@ export function createMcpApp(features: McpFeatures, manager: BridgeSessionManage
   app.get("/", (c) =>
     c.json({
       name: "agent-mcp-tools",
-      version: "1.0.0",
+      version: "0.1.0",
       endpoint: "/mcp",
       bridge_endpoints: {
         session_start: "/bridge/session/start",

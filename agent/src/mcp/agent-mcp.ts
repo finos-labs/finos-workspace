@@ -77,7 +77,7 @@ export function connectAgentMcp(url: string, fetch?: FetchLike): AgentMcp {
 
   const client = () => {
     connecting ??= (async () => {
-      const next = new Client({ name: "finos-workspace-agent", version: "1.0.0" }, { versionNegotiation: { mode: "auto" } });
+      const next = new Client({ name: "finos-workspace-agent", version: "0.1.0" }, { versionNegotiation: { mode: "auto" } });
       await next.connect(new StreamableHTTPClientTransport(new URL(url), fetch ? { fetch } : undefined));
       return next;
     })().catch((error: unknown) => {

@@ -41,7 +41,7 @@ export function renderOpenApi(): string {
     ROUTE_DEFINITIONS,
     {
       title: "Agent HTTP API",
-      version: "1.0.0",
+      version: "0.1.0",
       description: "The routes that the agent serves. The definitions sit next to the handlers in agent/src/routes/.",
     },
     ROUTE_TAGS,
