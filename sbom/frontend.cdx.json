@@ -38156,10 +38156,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/finos-workspace@1.0.0?package-id=37bcfaee9b7bcf3e",
+      "bom-ref": "pkg:npm/finos-workspace@0.1.0?package-id=3e5462a2ec703d31",
       "type": "library",
       "name": "finos-workspace",
-      "version": "1.0.0",
+      "version": "0.1.0",
       "licenses": [
         {
           "license": {
@@ -38167,8 +38167,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:finos-workspace:finos-workspace:1.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/finos-workspace@1.0.0",
+      "cpe": "cpe:2.3:a:finos-workspace:finos-workspace:0.1.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/finos-workspace@0.1.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -38188,23 +38188,23 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos-workspace:finos_workspace:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos-workspace:finos_workspace:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos_workspace:finos-workspace:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos_workspace:finos-workspace:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos_workspace:finos_workspace:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos_workspace:finos_workspace:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos:finos-workspace:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos:finos-workspace:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:finos:finos_workspace:1.0.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:finos:finos_workspace:0.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -69656,7 +69656,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/finos-workspace@1.0.0?package-id=37bcfaee9b7bcf3e",
+      "ref": "pkg:npm/finos-workspace@0.1.0?package-id=3e5462a2ec703d31",
       "dependsOn": [
         "pkg:npm/%40fontsource-variable/montserrat@5.3.0?package-id=f37499b46dc9a80f",
         "pkg:npm/%40hookform/resolvers@5.2.2?package-id=5a5d3925216f0b67",
