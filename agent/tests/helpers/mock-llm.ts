@@ -17,7 +17,9 @@ type LlmStep = {
   text?: string;
   textDeltas?: string[];
   toolCalls?: ToolCallSpec[];
-  finishReason?: "stop" | "tool-calls" | "length" | "content-filter" | "error";
+  cutOffToolCall?: { toolCallId?: string; toolName: string; partialInput: string };
+  finishReason?: "stop" | "tool-calls" | "length" | "content-filter" | "error" | "other";
+  rawFinishReason?: string | null;
 };
 
 function stepText(step: LlmStep): string | undefined {
@@ -31,12 +33,9 @@ const DEFAULT_USAGE = {
   totalTokens: 2,
 };
 
-function unifiedFinish(
-  finishReason: LlmStep["finishReason"],
-  hasToolCalls: boolean,
-): LanguageModelV3FinishReason {
-  const u = finishReason ?? (hasToolCalls ? "tool-calls" : "stop");
-  return { unified: u, raw: u };
+function unifiedFinish(step: LlmStep): LanguageModelV3FinishReason {
+  const u = step.finishReason ?? ((step.toolCalls?.length ?? 0) > 0 ? "tool-calls" : "stop");
+  return { unified: u, raw: step.rawFinishReason === null ? undefined : (step.rawFinishReason ?? u) };
 }
 
 function buildResult(step: LlmStep): LanguageModelV3GenerateResult {
@@ -54,7 +53,7 @@ function buildResult(step: LlmStep): LanguageModelV3GenerateResult {
   }
   return {
     content,
-    finishReason: unifiedFinish(step.finishReason, (step.toolCalls?.length ?? 0) > 0),
+    finishReason: unifiedFinish(step),
     usage: DEFAULT_USAGE,
     warnings: [],
   } as unknown as LanguageModelV3GenerateResult;
@@ -79,9 +78,14 @@ function buildStream(step: LlmStep): { stream: ReadableStream<LanguageModelV3Str
       input: typeof tc.input === "string" ? tc.input : JSON.stringify(tc.input),
     });
   }
+  if (step.cutOffToolCall) {
+    const id = step.cutOffToolCall.toolCallId ?? "cut-off";
+    chunks.push({ type: "tool-input-start", id, toolName: step.cutOffToolCall.toolName });
+    chunks.push({ type: "tool-input-delta", id, delta: step.cutOffToolCall.partialInput });
+  }
   chunks.push({
     type: "finish",
-    finishReason: unifiedFinish(step.finishReason, (step.toolCalls?.length ?? 0) > 0),
+    finishReason: unifiedFinish(step),
     usage: DEFAULT_USAGE,
   });
   return { stream: simulateReadableStream({ chunks }) };
@@ -119,13 +123,26 @@ export function makeSequencedMockLlm(steps: LlmStep[]): LanguageModel {
 
 export interface SpyMockLlm {
   model: LanguageModel;
-  calls: Array<{ tools?: Record<string, unknown>; messages?: unknown }>;
+  calls: Array<{
+    tools?: Record<string, unknown>;
+    messages?: unknown;
+    settings?: { temperature?: unknown; topP?: unknown; maxOutputTokens?: unknown; providerOptions?: unknown };
+  }>;
 }
 
 export function makeSpyMockLlm(step: LlmStep): SpyMockLlm {
   const calls: SpyMockLlm["calls"] = [];
   const capture = (opts: Record<string, unknown>) =>
-    calls.push({ tools: opts.tools as Record<string, unknown>, messages: opts.prompt });
+    calls.push({
+      tools: opts.tools as Record<string, unknown>,
+      messages: opts.prompt,
+      settings: {
+        temperature: opts.temperature,
+        topP: opts.topP,
+        maxOutputTokens: opts.maxOutputTokens,
+        providerOptions: opts.providerOptions,
+      },
+    });
   const model = new MockLanguageModelV3({
     doGenerate: async (opts: Record<string, unknown>) => {
       capture(opts);

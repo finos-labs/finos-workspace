@@ -403,13 +403,10 @@ export async function getPreSignedUrl(
   fileUuid: string,
   expiration = 900,
 ): Promise<PresignedUrlReturn> {
-  const { data } = await apiClient
-    .get<PresignedUrlReturn>(`/app/files/${fileUuid}/presigned-url`, {
-      params: { expiration },
-    })
-    .catch((_e: AxiosError) => {
-      return { data: {} as PresignedUrlReturn };
-    });
+  const { data } = await apiClient.get<PresignedUrlReturn>(
+    `/app/files/${fileUuid}/presigned-url`,
+    { params: { expiration } },
+  );
   return data;
 }
 
@@ -582,6 +579,12 @@ export const postUserPrompts = async (prompts: Prompt[]): Promise<SuccessReturn>
 
 export const getUserPrompts = async (): Promise<Prompt[]> => {
   const { data } = await apiClient.get<Prompt[]>("/app/prompts");
+  return data;
+};
+
+export const getUserSkills = async (): Promise<Skill[]> => {
+  const { data } = await apiClient.get<Skill[]>("/app/skills");
+  if (!Array.isArray(data)) throw new Error("The skills response is not a list");
   return data;
 };
 

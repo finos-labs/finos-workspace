@@ -1,0 +1,35 @@
+---
+title: Enable translation and classification
+sidebar_position: 10
+---
+
+# Enable translation and classification
+
+The Agent can translate a text into another language and sort a list of texts into categories that you name, such as support tickets into billing, bug and feature request. It does both with models of their own, which can be smaller and cheaper than the chat model. Each one is off until you name its model, and this guide switches them on and checks them.
+
+## Choose the models
+
+Set these variables in `agent/.env` for Compose, or in the environment of the agent MCP service for another deployment. Each takes a model written `<provider>:<model>`, from any provider of the chat models: OpenAI, OpenRouter, Groq, NVIDIA or Ollama. The provider needs its key, or `OLLAMA_BASE_URL` for Ollama, as [Choose the Agent's model and provider](choose-the-agent-model.mdx) describes.
+
+| Setting | Tool | What the model receives |
+|---|---|---|
+| `AGENT_TRANSLATE_MODEL` | `translate_text` | The text to translate and the language to translate it into, and the language it is in when the question says so. |
+| `AGENT_CLASSIFY_MODEL` | `classify_text` | Each text on its own, with the list of labels and any instructions for choosing among them. |
+
+For example:
+
+```dotenv
+AGENT_TRANSLATE_MODEL=nvidia:nvidia/riva-translate-4b-instruct-v2
+AGENT_CLASSIFY_MODEL=groq:openai/gpt-oss-20b
+```
+
+Recreate the agent MCP service after you change either variable. A tool whose variable is unset is not offered.
+
+## Check it
+
+1. Read the log of the agent MCP service. A model that it cannot use, because its provider is unknown or has no key, gives a warning that ends with "translate_text disabled" or "classify_text disabled".
+2. In the web app, open the chat's MCP tools and check that the server Agent Tools lists `translate_text` and `classify_text`.
+3. Ask the Agent to translate a sentence into French. The answer is the translation.
+4. Give the Agent a few short reviews and ask it to label each one positive or negative. The answer gives one label for each review. A review that the model could not place under one of the labels is marked unclassified.
+
+The [reference of the agent MCP server](../../reference/mcp/agent-mcp.mdx#translation-and-classification) lists the arguments of both tools and their limits.

@@ -177,6 +177,27 @@ describe("TabProvider", () => {
     expect(screen.getByTestId("layouts")).toHaveTextContent("1");
   });
 
+  it("passes on a layout that changed in the store, such as a widget the Copilot resized", () => {
+    const TestComponent = () => {
+      const { layouts } = useTabContext();
+      return <div data-testid="height">{layouts[0]?.h}</div>;
+    };
+    const before = [{ i: "widget-1", x: 0, y: 0, w: 10, h: 5 }];
+    const { rerender } = render(
+      <TabProvider currentTab="tab" tabId="123" layouts={before}>
+        <TestComponent />
+      </TabProvider>,
+    );
+
+    rerender(
+      <TabProvider currentTab="tab" tabId="123" layouts={[{ ...before[0], h: 14 }]}>
+        <TestComponent />
+      </TabProvider>,
+    );
+
+    expect(screen.getByTestId("height")).toHaveTextContent("14");
+  });
+
   it("provides isShared value", () => {
     const TestComponent = () => {
       const { isShared } = useTabContext();

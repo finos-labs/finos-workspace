@@ -12,12 +12,13 @@ Dictation lets people ask the Agent a question by speaking. The browser records 
 
 ## Choose a speech model
 
-Three providers offer speech models that the agent can use: Groq, OpenAI and NVIDIA. Write the model as `<provider>:<model>` and put it in `AGENT_TRANSCRIBE_MODEL`, in the environment of the agent. For example:
+Four providers offer speech models that the agent can use: Groq, OpenAI, OpenRouter and NVIDIA. Write the model as `<provider>:<model>` and put it in `AGENT_TRANSCRIBE_MODEL`, in the environment of the agent. For example:
 
 | Provider | Value | Key the agent also needs |
 |---|---|---|
 | Groq | `groq:whisper-large-v3-turbo` | `GROQ_API_KEY` |
 | OpenAI | `openai:gpt-4o-mini-transcribe` | `OPENAI_API_KEY` |
+| OpenRouter | `openrouter:openai/gpt-4o-transcribe` | `OPENROUTER_API_KEY` |
 | NVIDIA | `nvidia:openai/whisper-large-v3` | `NVIDIA_API_KEY`, for the hosted speech models that build.nvidia.com names |
 
 The provider's key is the same variable that the chat models use, so a deployment that already runs its chat on a provider can use that provider's speech model without a new key. Restart the agent after you change either variable.

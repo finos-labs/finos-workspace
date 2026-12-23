@@ -42,6 +42,9 @@ export const COPILOT_ACCEPTED_MIME_TYPES = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
   "image/png": [".png"],
   "image/jpeg": [".jpg", ".jpeg"],
+  "image/webp": [".webp"],
+  "image/svg+xml": [".svg"],
+  "image/gif": [".gif"],
 } as const;
 
 export const COPILOT_ACCEPTED_EXTENSIONS = Array.from(
@@ -66,8 +69,6 @@ export const AI_FEATURE_DESCRIPTIONS: Record<string, string> = {
     "The web app also sends the rest of the widget catalog in the extra tier of the request, so the agent can find widgets that are not on the dashboard",
   "mcp-tools":
     "The web app sends the tools of the user's MCP servers and of the FINOS Workspace in the tools of the request",
-  "agent-orchestration":
-    "The user can let the agent hand work to other connected agents",
   feedback: "The chat shows thumbs up and down and posts them to the feedback endpoint",
   "speech-to-text": "The chat shows a microphone button",
 };
@@ -120,6 +121,9 @@ export const AI_SUPPORTED_FILE_TYPES = [
   "jpg",
   "jpeg",
   "png",
+  "webp",
+  "svg",
+  "gif",
   "csv",
   "md",
   "txt",
@@ -251,7 +255,6 @@ export function getDefaultCopilot(): Copilot {
         "widget-dashboard-search": true,
         "widget-global-search": true,
         "mcp-tools": true,
-        "agent-orchestration": true,
       },
     } as Copilot;
 

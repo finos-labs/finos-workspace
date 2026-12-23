@@ -10,13 +10,13 @@ import {
   useState,
 } from "react";
 import { useParams } from "react-router-dom";
-import { fetchDefaultAgent } from "~/api/auth.api";
 import useIsMobile from "~/hooks/useIsMobile";
 import {
   type Copilot,
   type CopilotWidget,
   type HierarchicalMention,
   MODEL_SETTING,
+  modelParametersOf,
   modelSettingModels,
   useShallowCopilotStore,
 } from "~/lib/state/copilot";
@@ -42,8 +42,10 @@ import {
 import { Switch } from "../ds/atoms/Switch";
 import Icon from "../Icon";
 import Tooltip from "../Tooltip";
+import { useBuiltinAgentDescriptor } from "./hooks/useBuiltinAgentDescriptor";
 import { useCopilotContextSuggestions } from "./hooks/useCopilotAddToContext";
 import { McpToolsButton } from "./McpToolsButton";
+import { ModelParameters } from "./ModelParameters";
 
 export function CopilotContext() {
   const isMobile = useIsMobile();
@@ -65,7 +67,9 @@ export function CopilotContext() {
       selectedCopilot: s.selectedCopilot,
       setSelectedCopilot: s.setSelectedCopilot,
       initializeCustomFeatures: s.initializeCustomFeatures,
-      enableSettings: someTruthy(customEntries),
+      enableSettings:
+        someTruthy(customEntries) ||
+        Object.keys(s.selectedCopilot?.model_settings ?? {}).length > 0,
     };
   });
 
@@ -93,23 +97,12 @@ export function CopilotContext() {
     initializeCustomFeatures?.(selectedCopilot?.features || {});
   }, [selectedCopilot?.features]);
 
+  const builtin = useBuiltinAgentDescriptor(!selectedCopilot?.holderUuid);
   useEffect(() => {
-    const ctrl = new AbortController();
-
-    async function hydrateDefaultAgentFeatures() {
-      try {
-        const ada = await fetchDefaultAgent(ctrl.signal);
-        if (!ada) return;
-        ada.id = "default-copilot";
-
-        setSelectedCopilot?.({ ...selectedCopilot, ...ada });
-      } catch (_) {}
+    if (builtin && !selectedCopilot?.holderUuid) {
+      setSelectedCopilot({ ...selectedCopilot, ...builtin, id: "default-copilot" });
     }
-
-    if (!selectedCopilot?.holderUuid) hydrateDefaultAgentFeatures();
-
-    return () => ctrl.abort();
-  }, [selectedCopilot?.holderUuid]);
+  }, [builtin, selectedCopilot?.holderUuid]);
 
   const handleOnButtonClick = useCallback(
     (e: ReactMouseEvent<HTMLButtonElement>) => {
@@ -164,7 +157,7 @@ export function CopilotContext() {
           side="top"
           align="start"
           id="copilot-settings-dropdown"
-          className="w-80 z-50 overflow-hidden text-xs flex flex-col p-2.5"
+          className="w-80 z-50 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto text-xs flex flex-col p-2.5"
           content={<SettingsContent />}
         >
           <PopoverTrigger asChild={true}>
@@ -460,6 +453,9 @@ function SettingsContent() {
     toggleCustomFeature: state.toggleCustomFeature,
     setCustomFeatureValue: state.setCustomFeatureValue,
     selectedCopilot: state.selectedCopilot,
+    pickedModel:
+      state.selectedCopilot && state.getSelectedModelForAgent(state.selectedCopilot.id),
+    setSelectedModelForAgent: state.setSelectedModelForAgent,
   }));
   const access = useCopilotAccessStore((s) => s.access);
   const settingModels = useMemo(
@@ -473,6 +469,32 @@ function SettingsContent() {
         ([, val]) => typeof val === "object" && val !== null,
       ) as [string, FeatureMeta][],
   );
+
+  const agentId = copilot.selectedCopilot?.id;
+  const pickedSetting = copilot.customFeatureStates?.[MODEL_SETTING];
+  const currentModelId = useMemo(() => {
+    if (!agentId) return undefined;
+    if (settingModels.length)
+      return selectModelId(
+        access,
+        agentId,
+        settingModels,
+        copilot.pickedModel ??
+          (typeof pickedSetting === "string" ? pickedSetting : undefined),
+      );
+    const models = copilot.selectedCopilot?.models;
+    return models?.length
+      ? selectModelId(access, agentId, models, copilot.pickedModel ?? undefined)
+      : undefined;
+  }, [
+    access,
+    agentId,
+    settingModels,
+    copilot.pickedModel,
+    pickedSetting,
+    copilot.selectedCopilot?.models,
+  ]);
+  const modelParameters = modelParametersOf(copilot.selectedCopilot, currentModelId);
 
   const handleToggleCustomFeature = useCallback(
     (key: string, label: string) => {
@@ -492,14 +514,21 @@ function SettingsContent() {
 
   const handleSetCustomFeatureValue = useCallback(
     (key: string, label: string, value: string) => {
-      copilot.setCustomFeatureValue?.(key, value);
+      if (key === MODEL_SETTING && settingModels.length && copilot.selectedCopilot)
+        copilot.setSelectedModelForAgent(copilot.selectedCopilot.id, value);
+      else copilot.setCustomFeatureValue?.(key, value);
       showNotification({
         id: `copilot-feature-set-${key}`,
         message: `${label} updated`,
         toastType: "info",
       });
     },
-    [copilot.setCustomFeatureValue],
+    [
+      copilot.setCustomFeatureValue,
+      copilot.setSelectedModelForAgent,
+      copilot.selectedCopilot,
+      settingModels,
+    ],
   );
 
   return (
@@ -537,7 +566,8 @@ function SettingsContent() {
                   access,
                   agentId,
                   settingModels,
-                  String(copilot.customFeatureStates?.[key] ?? ""),
+                  copilot.pickedModel ??
+                    String(copilot.customFeatureStates?.[key] ?? val.default ?? ""),
                 ) ?? ""
               }
               onChange={handleSetCustomFeatureValue}
@@ -568,6 +598,13 @@ function SettingsContent() {
           />
         );
       })}
+      {agentId && currentModelId && (
+        <ModelParameters
+          agentId={agentId}
+          modelId={currentModelId}
+          parameters={modelParameters}
+        />
+      )}
     </>
   );
 }
@@ -695,7 +732,11 @@ const CustomFeatureSelect = memo((props: CustomFeatureSelectProps) => {
           {label}
         </HintLabel>
         <SelectRoot value={value} onValueChange={handleChange}>
-          <SelectTrigger size="sm" className="text-xs min-w-0 flex-1">
+          <SelectTrigger
+            aria-label={label}
+            size="sm"
+            className="text-xs min-w-0 flex-1"
+          >
             <SelectValue placeholder={meta?.placeholder || "Select..."} />
           </SelectTrigger>
           <SelectContent>

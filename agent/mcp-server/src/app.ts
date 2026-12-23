@@ -1,8 +1,7 @@
-import { StreamableHTTPTransport } from "@hono/mcp";
-import { McpServer, type ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { createMcpHandler, McpServer, type ToolAnnotations, type ToolCallback } from "@modelcontextprotocol/server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { ZodRawShape } from "zod";
+import { z, type ZodRawShape } from "zod";
 import { mountBridgeRoutes } from "./bridge/routes.ts";
 import { bridgeManager } from "./bridge/singleton.ts";
 import type { BridgeSessionManager } from "./bridge/state.ts";
@@ -108,11 +107,6 @@ import {
   getParamsOptionsDescription,
 } from "./tools/workspace/get-params-options.ts";
 import {
-  assignTasksToAgentsSchema,
-  assignTasksToAgentsHandler,
-  assignTasksToAgentsDescription,
-} from "./tools/workspace/assign-tasks-to-agents.ts";
-import {
   getSkillContentSchema,
   getSkillContentHandler,
   getSkillContentDescription,
@@ -127,13 +121,82 @@ import {
   manageAppsHandler,
   manageAppsDescription,
 } from "./tools/workspace/manage-apps.ts";
+import {
+  listMcpServersSchema,
+  listMcpServersHandler,
+  listMcpServersDescription,
+} from "./tools/workspace/list-mcp-servers.ts";
+import {
+  saveMcpServerSchema,
+  saveMcpServerHandler,
+  saveMcpServerDescription,
+} from "./tools/workspace/save-mcp-server.ts";
+import {
+  removeMcpServersSchema,
+  removeMcpServersHandler,
+  removeMcpServersDescription,
+} from "./tools/workspace/remove-mcp-servers.ts";
+import {
+  searchMcpToolsSchema,
+  searchMcpToolsHandler,
+  searchMcpToolsDescription,
+} from "./tools/workspace/search-mcp-tools.ts";
+import {
+  callMcpToolSchema,
+  callMcpToolHandler,
+  callMcpToolDescription,
+} from "./tools/workspace/call-mcp-tool.ts";
+import {
+  listSkillsSchema,
+  listSkillsHandler,
+  listSkillsDescription,
+} from "./tools/workspace/list-skills.ts";
+import {
+  saveSkillSchema,
+  saveSkillHandler,
+  saveSkillDescription,
+} from "./tools/workspace/save-skill.ts";
+import {
+  deleteSkillsSchema,
+  deleteSkillsHandler,
+  deleteSkillsDescription,
+} from "./tools/workspace/delete-skills.ts";
+import {
+  listPromptsSchema,
+  listPromptsHandler,
+  listPromptsDescription,
+} from "./tools/workspace/list-prompts.ts";
+import {
+  savePromptSchema,
+  savePromptHandler,
+  savePromptDescription,
+} from "./tools/workspace/save-prompt.ts";
+import {
+  deletePromptsSchema,
+  deletePromptsHandler,
+  deletePromptsDescription,
+} from "./tools/workspace/delete-prompts.ts";
+
+import {
+  classifyTextDescription,
+  classifyTextHandler,
+  classifyTextSchema,
+} from "./tools/backend/language/classify-text.ts";
+import {
+  translateTextDescription,
+  translateTextHandler,
+  translateTextSchema,
+} from "./tools/backend/language/translate-text.ts";
 
 interface McpFeatures {
   documents: boolean;
   companion: boolean;
+  webSearch: boolean;
+  translate?: boolean;
+  classify?: boolean;
 }
 
-export type ToolGroup = "backend" | "documents" | "workspace";
+export type ToolGroup = "backend" | "search" | "documents" | "language" | "workspace";
 
 interface Tool {
   name: string;
@@ -147,14 +210,37 @@ function tool<Shape extends ZodRawShape>(
   name: string,
   description: string,
   schema: Shape,
-  handler: ToolCallback<Shape>,
+  handler: ToolCallback<z.ZodObject<Shape>>,
   scoped = false,
+  annotations?: ToolAnnotations,
 ): Tool {
-  return { name, group, scoped, register: (mcp) => void mcp.tool(name, description, schema, handler) };
+  return {
+    name,
+    group,
+    scoped,
+    register: (mcp) =>
+      void mcp.registerTool(name, { description, inputSchema: z.object(schema), ...(annotations && { annotations }) }, handler),
+  };
+}
+
+const LANGUAGE: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const READ: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const WRITE: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const DESTRUCTIVE: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
+const OPEN_WORLD: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
+
+function workspaceTool<Shape extends ZodRawShape>(
+  name: string,
+  description: string,
+  schema: Shape,
+  handler: ToolCallback<z.ZodObject<Shape>>,
+  annotations: ToolAnnotations,
+): Tool {
+  return tool("workspace", name, description, schema, handler, false, annotations);
 }
 
 export const TOOLS: readonly Tool[] = [
-  tool("backend", "web_search", webSearchDescription, webSearchSchema, observed("web_search", webSearchHandler)),
+  tool("search", "web_search", webSearchDescription, webSearchSchema, observed("web_search", webSearchHandler)),
   tool("backend", "fetch_webpage", fetchWebpageDescription, fetchWebpageSchema, observed("fetch_webpage", fetchWebpageHandler)),
   tool(
     "backend",
@@ -180,37 +266,68 @@ export const TOOLS: readonly Tool[] = [
     observed("list_documents", requireScope(listDocumentsHandler)),
     true,
   ),
-  tool("workspace", "get_workspace_snapshot", getWorkspaceSnapshotDescription, getWorkspaceSnapshotSchema, getWorkspaceSnapshotHandler),
-  tool("workspace", "list_available_widgets", listAvailableWidgetsDescription, listAvailableWidgetsSchema, listAvailableWidgetsHandler),
-  tool("workspace", "get_widget_schema", getWidgetSchemaDescription, getWidgetSchemaSchema, getWidgetSchemaHandler),
-  tool("workspace", "read_widget", readWidgetDescription, readWidgetSchema, readWidgetHandler),
-  tool("workspace", "delete_widget", deleteWidgetDescription, deleteWidgetSchema, deleteWidgetHandler),
-  tool("workspace", "manage_dashboard", manageDashboardDescription, manageDashboardSchema, manageDashboardHandler),
-  tool("workspace", "navigate_workspace", navigateWorkspaceDescription, navigateWorkspaceSchema, navigateWorkspaceHandler),
-  tool("workspace", "manage_navigation_bar", manageNavigationBarDescription, manageNavigationBarSchema, manageNavigationBarHandler),
-  tool("workspace", "create_widget", createWidgetDescription, createWidgetSchema, createWidgetHandler),
-  tool("workspace", "update_widget", updateWidgetDescription, updateWidgetSchema, updateWidgetHandler),
-  tool("workspace", "update_widget_layout", updateWidgetLayoutDescription, updateWidgetLayoutSchema, updateWidgetLayoutHandler),
-  tool("workspace", "add_generative_widget", addGenerativeWidgetDescription, addGenerativeWidgetSchema, addGenerativeWidgetHandler),
-  tool("workspace", "get_widget_data", getWidgetDataDescription, getWidgetDataSchema, getWidgetDataHandler),
-  tool("workspace", "get_params_options", getParamsOptionsDescription, getParamsOptionsSchema, getParamsOptionsHandler),
-  tool("workspace", "assign_tasks_to_agents", assignTasksToAgentsDescription, assignTasksToAgentsSchema, assignTasksToAgentsHandler),
-  tool("workspace", "get_skill_content", getSkillContentDescription, getSkillContentSchema, getSkillContentHandler),
-  tool("workspace", "manage_backends", manageBackendsDescription, manageBackendsSchema, manageBackendsHandler),
-  tool("workspace", "manage_apps", manageAppsDescription, manageAppsSchema, manageAppsHandler),
+  tool(
+    "language",
+    "translate_text",
+    translateTextDescription,
+    translateTextSchema,
+    observed("translate_text", translateTextHandler),
+    false,
+    LANGUAGE,
+  ),
+  tool(
+    "language",
+    "classify_text",
+    classifyTextDescription,
+    classifyTextSchema,
+    observed("classify_text", classifyTextHandler),
+    false,
+    LANGUAGE,
+  ),
+  workspaceTool("get_workspace_snapshot", getWorkspaceSnapshotDescription, getWorkspaceSnapshotSchema, getWorkspaceSnapshotHandler, READ),
+  workspaceTool("list_available_widgets", listAvailableWidgetsDescription, listAvailableWidgetsSchema, listAvailableWidgetsHandler, READ),
+  workspaceTool("get_widget_schema", getWidgetSchemaDescription, getWidgetSchemaSchema, getWidgetSchemaHandler, READ),
+  workspaceTool("read_widget", readWidgetDescription, readWidgetSchema, readWidgetHandler, READ),
+  workspaceTool("delete_widget", deleteWidgetDescription, deleteWidgetSchema, deleteWidgetHandler, DESTRUCTIVE),
+  workspaceTool("manage_dashboard", manageDashboardDescription, manageDashboardSchema, manageDashboardHandler, WRITE),
+  workspaceTool("navigate_workspace", navigateWorkspaceDescription, navigateWorkspaceSchema, navigateWorkspaceHandler, WRITE),
+  workspaceTool("manage_navigation_bar", manageNavigationBarDescription, manageNavigationBarSchema, manageNavigationBarHandler, DESTRUCTIVE),
+  workspaceTool("create_widget", createWidgetDescription, createWidgetSchema, createWidgetHandler, WRITE),
+  workspaceTool("update_widget", updateWidgetDescription, updateWidgetSchema, updateWidgetHandler, WRITE),
+  workspaceTool("update_widget_layout", updateWidgetLayoutDescription, updateWidgetLayoutSchema, updateWidgetLayoutHandler, WRITE),
+  workspaceTool("add_generative_widget", addGenerativeWidgetDescription, addGenerativeWidgetSchema, addGenerativeWidgetHandler, WRITE),
+  workspaceTool("get_widget_data", getWidgetDataDescription, getWidgetDataSchema, getWidgetDataHandler, READ),
+  workspaceTool("get_params_options", getParamsOptionsDescription, getParamsOptionsSchema, getParamsOptionsHandler, READ),
+  workspaceTool("get_skill_content", getSkillContentDescription, getSkillContentSchema, getSkillContentHandler, READ),
+  workspaceTool("manage_backends", manageBackendsDescription, manageBackendsSchema, manageBackendsHandler, DESTRUCTIVE),
+  workspaceTool("manage_apps", manageAppsDescription, manageAppsSchema, manageAppsHandler, WRITE),
+  workspaceTool("list_mcp_servers", listMcpServersDescription, listMcpServersSchema, listMcpServersHandler, READ),
+  workspaceTool("save_mcp_server", saveMcpServerDescription, saveMcpServerSchema, saveMcpServerHandler, WRITE),
+  workspaceTool("remove_mcp_servers", removeMcpServersDescription, removeMcpServersSchema, removeMcpServersHandler, DESTRUCTIVE),
+  workspaceTool("search_mcp_tools", searchMcpToolsDescription, searchMcpToolsSchema, searchMcpToolsHandler, READ),
+  workspaceTool("call_mcp_tool", callMcpToolDescription, callMcpToolSchema, callMcpToolHandler, OPEN_WORLD),
+  workspaceTool("list_skills", listSkillsDescription, listSkillsSchema, listSkillsHandler, READ),
+  workspaceTool("save_skill", saveSkillDescription, saveSkillSchema, saveSkillHandler, WRITE),
+  workspaceTool("delete_skills", deleteSkillsDescription, deleteSkillsSchema, deleteSkillsHandler, DESTRUCTIVE),
+  workspaceTool("list_prompts", listPromptsDescription, listPromptsSchema, listPromptsHandler, READ),
+  workspaceTool("save_prompt", savePromptDescription, savePromptSchema, savePromptHandler, WRITE),
+  workspaceTool("delete_prompts", deletePromptsDescription, deletePromptsSchema, deletePromptsHandler, DESTRUCTIVE),
 ];
 
 const PROMPT_NAMES = ["workspace_tool_usage", "workspace_session_context"] as const;
 
-function enabled(entry: Tool, features: McpFeatures): boolean {
-  if (entry.group === "documents") return features.documents;
+export function isToolEnabled(entry: Tool, features: McpFeatures): boolean {
+  if (entry.group === "search") return features.webSearch;
+  if (entry.name === "translate_text") return features.translate === true;
+  if (entry.name === "classify_text") return features.classify === true;
+  if (entry.name === "query_documents") return features.documents;
   if (entry.group === "workspace") return features.companion;
   return true;
 }
 
 function toolNames(features: McpFeatures): Record<"backend" | "workspace", string[]> {
   const names = (group: "backend" | "workspace") =>
-    TOOLS.filter((entry) => enabled(entry, features) && (group === "workspace") === (entry.group === "workspace")).map(
+    TOOLS.filter((entry) => isToolEnabled(entry, features) && (group === "workspace") === (entry.group === "workspace")).map(
       (entry) => entry.name,
     );
   return { backend: names("backend"), workspace: names("workspace") };
@@ -219,11 +336,11 @@ function toolNames(features: McpFeatures): Record<"backend" | "workspace", strin
 export async function buildMcpServer(features: McpFeatures): Promise<McpServer> {
   const mcp = new McpServer({
     name: "agent-tools",
-    version: "1.0.0",
+    version: "0.1.0",
   });
 
   for (const entry of TOOLS) {
-    if (enabled(entry, features)) entry.register(mcp);
+    if (isToolEnabled(entry, features)) entry.register(mcp);
   }
 
   if (features.companion) {
@@ -262,12 +379,8 @@ export function createMcpApp(features: McpFeatures, manager: BridgeSessionManage
     }),
   );
 
-  app.post("/mcp", async (c) => {
-    const mcp = await buildMcpServer(features);
-    const transport = new StreamableHTTPTransport();
-    await mcp.connect(transport);
-    return transport.handleRequest(c);
-  });
+  const mcpHandler = createMcpHandler(() => buildMcpServer(features));
+  app.post("/mcp", (c) => mcpHandler.fetch(c.req.raw));
   app.on(["GET", "DELETE"], "/mcp", (c) =>
     c.json({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null }, 405),
   );
@@ -277,7 +390,7 @@ export function createMcpApp(features: McpFeatures, manager: BridgeSessionManage
   app.get("/", (c) =>
     c.json({
       name: "agent-mcp-tools",
-      version: "1.0.0",
+      version: "0.1.0",
       endpoint: "/mcp",
       bridge_endpoints: {
         session_start: "/bridge/session/start",

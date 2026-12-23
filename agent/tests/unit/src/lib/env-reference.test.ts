@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import { expect } from "expect";
 import { EMBEDDING_PROVIDER_NAMES } from "../../../../mcp-server/src/tools/backend/documents/retrieve.ts";
 import { ENV_REFERENCE } from "../../../../src/lib/env-reference.ts";
+import { WEB_FETCH_PROVIDERS } from "../../../../mcp-server/src/lib/page-fetch.ts";
+import { WEB_SEARCH_PROVIDERS } from "../../../../mcp-server/src/tools/backend/web-search.ts";
 import { TRANSCRIBE_PROVIDER_NAMES } from "../../../../src/lib/transcribe.ts";
+import { RERANK_PROVIDER_NAMES } from "../../../../src/lib/rerank.ts";
+import { IMAGE_EMBEDDING_PROVIDER_NAMES } from "../../../../mcp-server/src/tools/backend/documents/image-embeddings.ts";
 
 const AGENT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const SOURCES = ["src", "mcp-server/src"];
@@ -100,7 +104,18 @@ describe("the environment reference", () => {
     );
     expect(providers("DEFAULT_MODEL")).toEqual(registered);
     expect(providers("AGENT_MODELS")).toEqual(registered);
+    expect(providers("AGENT_VISION_MODEL")).toEqual(registered);
     expect(providers("AGENT_TRANSCRIBE_MODEL")).toEqual(TRANSCRIBE_PROVIDER_NAMES);
     expect(providers("AGENT_EMBED_MODEL")).toEqual(EMBEDDING_PROVIDER_NAMES);
+    expect(providers("AGENT_RERANK_MODEL")).toEqual(RERANK_PROVIDER_NAMES);
+    expect(providers("AGENT_IMAGE_EMBED_MODEL")).toEqual(IMAGE_EMBEDDING_PROVIDER_NAMES);
+    expect(providers("AGENT_TRANSLATE_MODEL")).toEqual(registered);
+    expect(providers("AGENT_CLASSIFY_MODEL")).toEqual(registered);
+  });
+
+  it("lists the web search and page fetch services that the code has", () => {
+    const choices = (name: string) => ENV_REFERENCE.find((entry) => entry.name === name)?.choices;
+    expect(choices("WEB_SEARCH_PROVIDER")).toEqual(Object.keys(WEB_SEARCH_PROVIDERS));
+    expect(choices("WEB_FETCH_PROVIDER")).toEqual(Object.keys(WEB_FETCH_PROVIDERS));
   });
 });

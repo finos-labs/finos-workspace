@@ -9,7 +9,7 @@ This website was created with Docusaurus 3, and it renders the pages in `docs/`.
 
 ## Local run
 
-The site needs Node 26.12.1, the version that the repository's images run, and Docker, which runs the backend's exporter.
+The site needs Node 26.15.1, the version that the repository's images run, and Docker, which runs the backend's exporter.
 
 ```bash
 cd website

@@ -151,6 +151,13 @@ export function checkSettingNames(known: Set<string>, pages: string[]): void {
   if (problems.length > 0) throw new Error(`The hand-written pages name settings that do not exist:\n${[...new Set(problems)].join("\n")}`);
 }
 
+export function checkComposeVariables(composeFile: string, page: string): void {
+  const text = readFileSync(fromRepo(page), "utf8");
+  const read = Array.from(readFileSync(fromRepo(composeFile), "utf8").matchAll(/\$\{([A-Z0-9_]+)/g), (match) => match[1] as string);
+  const missing = [...new Set(read)].filter((name) => !text.includes(`\`${name}\``));
+  if (missing.length > 0) throw new Error(`${page} does not describe ${missing.join(", ")}, which ${composeFile} reads`);
+}
+
 const LISTINGS = [
   {
     page: "docs/tutorials/agents/let-your-agent-read-the-dashboard.mdx",

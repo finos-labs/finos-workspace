@@ -1,3 +1,5 @@
+import type { UploadedDocumentFormat } from "./document-formats.ts";
+
 export interface WidgetParam {
   name: string;
   type: string;
@@ -73,6 +75,8 @@ export interface AgentTool {
   input_schema?: {
     properties?: Record<string, Record<string, unknown>>;
     required?: string[];
+    $defs?: Record<string, Record<string, unknown>>;
+    definitions?: Record<string, Record<string, unknown>>;
   };
 }
 
@@ -102,7 +106,7 @@ export interface WorkspaceState {
   action_history?: string[];
 }
 
-export type UploadedDocumentFormat = "pdf" | "docx" | "txt" | "md" | "html";
+export type { UploadedDocumentFormat } from "./document-formats.ts";
 
 export interface UploadedDocument {
   id: string;
@@ -133,6 +137,7 @@ export interface QueryRequest {
   timezone?: string;
   workspace_state?: unknown;
   workspace_options?: Record<string, boolean | string>;
+  model_settings?: Record<string, number | string>;
   skills_catalog?: SkillCatalogEntry[];
   plugin_artifacts?: PluginArtifactEntry[];
   selected_skills?: SkillPayload[];
@@ -212,6 +217,7 @@ export interface PluginArtifact {
   plugin: { id: string; widget: string };
   data: Record<string, unknown>;
   config?: Record<string, unknown>;
+  add_to_dashboard?: boolean;
 }
 
 export type CopilotArtifact = HtmlArtifact | AppArtifact | PluginArtifact;

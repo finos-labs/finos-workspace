@@ -5520,10 +5520,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:pypi/filelock@4.2.10?package-id=ca7c398805b67d45",
+      "bom-ref": "pkg:pypi/filelock@4.3.3?package-id=982e5918f50c3a93",
       "type": "library",
       "name": "filelock",
-      "version": "4.2.10",
+      "version": "4.3.3",
       "licenses": [
         {
           "license": {
@@ -5531,8 +5531,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:python-filelock:python-filelock:4.2.10:*:*:*:*:*:*:*",
-      "purl": "pkg:pypi/filelock@4.2.10",
+      "cpe": "cpe:2.3:a:python-filelock:python-filelock:4.3.3:*:*:*:*:*:*:*",
+      "purl": "pkg:pypi/filelock@4.3.3",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -5552,47 +5552,47 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python-filelock:python_filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python-filelock:python_filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python_filelock:python-filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python_filelock:python-filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python_filelock:python_filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python_filelock:python_filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:filelock:python-filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:filelock:python-filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:filelock:python_filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:filelock:python_filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python-filelock:filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python-filelock:filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python_filelock:filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python_filelock:filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python:python-filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python:python-filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python:python_filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python:python_filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:filelock:filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:filelock:filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:python:filelock:4.2.10:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:python:filelock:4.3.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",

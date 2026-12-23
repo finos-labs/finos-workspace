@@ -39,7 +39,7 @@ ruff check backend
 
 ## The web app
 
-The web app needs Node 26.12.1, the version in `engines` of `frontend/package.json`. Run the commands in `frontend`:
+The web app needs Node 26.15.1, the version in `engines` of `frontend/package.json`. Run the commands in `frontend`:
 
 ```bash
 npm ci --ignore-scripts

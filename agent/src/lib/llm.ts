@@ -1,31 +1,40 @@
-import { generateText } from "ai";
+import { generateText, type LanguageModel } from "ai";
+import { type ModelCallSettings, mergeProviderOptions } from "./model-settings.ts";
 import { PROVIDER_OPTIONS, resolveModel } from "./providers.ts";
 import { aiTelemetry } from "./telemetry.ts";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 
+export interface SingleShotModel {
+  model?: string;
+  resolvedModel?: LanguageModel;
+  personalOpenAiKey?: string;
+  call?: ModelCallSettings;
+  onUsage?: (usage: { inputTokens: number; outputTokens: number; totalTokens: number }) => void;
+}
+
 export async function singleShotLlm(
   prompt: string,
-  opts?: {
-    model?: string;
+  opts?: SingleShotModel & {
     maxTokens?: number;
     temperature?: number;
     timeoutMs?: number;
     functionId?: string;
-    onUsage?: (usage: { inputTokens: number; outputTokens: number; totalTokens: number }) => void;
   },
 ): Promise<string> {
   const modelId = opts?.model || process.env.DEFAULT_MODEL;
   if (!modelId) {
     throw new Error("No model configured: set DEFAULT_MODEL.");
   }
-  const model = resolveModel(modelId);
+  const call = opts?.call;
+  const model = opts?.resolvedModel ?? resolveModel(modelId, opts?.personalOpenAiKey, call?.extraBody);
   const result = await generateText({
     model,
     messages: [{ role: "user", content: prompt }],
-    temperature: opts?.temperature ?? 0.1,
-    maxOutputTokens: opts?.maxTokens ?? 1024,
-    providerOptions: PROVIDER_OPTIONS,
+    temperature: call?.temperature ?? opts?.temperature ?? 0.1,
+    topP: call?.topP,
+    maxOutputTokens: call?.maxOutputTokens ?? opts?.maxTokens ?? 1024,
+    providerOptions: call ? mergeProviderOptions(PROVIDER_OPTIONS, call.providerOptions) : PROVIDER_OPTIONS,
     abortSignal: AbortSignal.timeout(opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS),
     experimental_telemetry: aiTelemetry(opts?.functionId ?? "single-shot", {
       model: modelId,

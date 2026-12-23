@@ -7,6 +7,7 @@ services:
       - ./frontend/tests/e2e/tls/certs:/etc/nginx/certs:ro
     ports:
       - "3000:3000"
+      - "3001:3001"
       - "8000:8000"
       - "7777:7777"
     depends_on:
@@ -22,6 +23,8 @@ services:
       BACKEND_URL: ${API_URL:-https://localhost:8000}
       AI_API_URL: ${AI_API_URL:-https://localhost:7777}
       CSP_EXTRA_SOURCES: connect-src http://localhost:${E2E_REACH_PORT:-7793}
+      MCP_APPS_SANDBOX_URL: https://*.sandbox.localhost:3001
+      MCP_APPS_HOST_ORIGINS: ${WEB_URL:-https://localhost:3000}
 
   api:
     ports: !reset []
@@ -33,6 +36,10 @@ services:
 
   agent-mcp:
     environment:
+      AGENT_EMBED_MODEL: ""
+      AGENT_IMAGE_EMBED_MODEL: ""
+      AGENT_RERANK_MODEL: ""
+      AGENT_VISION_MODEL: ""
       WORKSPACE_ORIGIN: ${WEB_URL:-https://localhost:3000}
       WORKSPACE_PUBLIC_URL: ${API_URL:-https://localhost:8000}
 
@@ -55,9 +62,11 @@ services:
       WORKSPACE_ORIGIN: ${WEB_URL:-https://localhost:3000}
       WORKSPACE_PUBLIC_URL: ${API_URL:-https://localhost:8000}
       AGENT_CORS_ORIGINS: ${WEB_URL:-https://localhost:3000}
-      DEFAULT_MODEL: ollama:stub
+      DEFAULT_MODEL: ${E2E_DEFAULT_MODEL:-ollama:stub}
       OLLAMA_BASE_URL: http://stub-model:11434/api
       AGENT_EMBED_MODEL: ""
+      AGENT_IMAGE_EMBED_MODEL: ""
+      AGENT_RERANK_MODEL: ""
     depends_on:
       stub-model:
         condition: service_healthy

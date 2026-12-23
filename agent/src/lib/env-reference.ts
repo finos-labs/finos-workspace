@@ -3,6 +3,8 @@ export const LOG_LEVELS = ["trace", "debug", "info", "warning", "error", "fatal"
 export const LOG_FORMATS = ["json", "pretty"] as const;
 const INLINE_TOOL_CALL_MODES = ["on", "off"] as const;
 const DEBUG_TRACE_LEVELS = ["0", "1", "2"] as const;
+export const WEB_SEARCH_PROVIDER_NAMES = ["tinyfish", "brave", "tavily", "exa", "serper", "searxng"] as const;
+export const WEB_FETCH_PROVIDER_NAMES = ["tinyfish", "tavily", "exa", "firecrawl"] as const;
 
 type EnvType = "string" | "secret" | "url" | "origin" | "integer" | "boolean" | "list" | "model" | "model-list" | "enum";
 type EnvProcess = "agent" | "mcp-server";
@@ -57,22 +59,36 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
         "More models that users may choose, comma-separated and written like DEFAULT_MODEL. The agent offers DEFAULT_MODEL and these models and refuses any other, so a user cannot spend the provider keys on a model that the operator did not choose. The roles in the Workspace (Admin, Roles) choose among them.",
     },
     {
+      name: "AGENT_MODEL_PARAMETERS",
+      readBy: AGENT,
+      type: "string",
+      description:
+        "The parameters that the settings menu offers for some models, as JSON: an object of model ids to lists of parameter names, such as {\"ollama:qwen3:0.6b\":[\"temperature\",\"num_ctx\",\"thinking\"]}. The names are temperature, top_p, max_output_tokens, reasoning_effort, thinking and thinking_budget, and for Ollama models also top_k, min_p, num_ctx, repeat_penalty, repeat_last_n, presence_penalty, frequency_penalty and seed. A model that is not listed offers every parameter that its provider takes; an Ollama model offers Thinking only when Ollama reports that the model thinks, with the levels the model accepts, and a context length up to the model's own. A parameter the user leaves alone keeps the model's own default.",
+    },
+    {
       name: "OPENAI_API_KEY",
       readBy: BOTH,
       type: "secret",
       description:
-        "API key of OpenAI. With it, models written openai:<model> work, and so do OpenAI transcription models (agent) and embedding models (MCP server). Without a key, the models of that provider are not available.",
+        "API key of OpenAI. With it, models written openai:<model> work, and so do OpenAI transcription models (agent) and embedding models. Without a key, the models of that provider are not available.",
+    },
+    {
+      name: "OPENAI_BASE_URL",
+      readBy: BOTH,
+      type: "url",
+      default: "https://api.openai.com/v1",
+      description: "Base URL of the OpenAI API for models using the server's OpenAI key, including vision and embedding models. Personal OpenAI keys use the public OpenAI API.",
     },
     {
       name: "OPENROUTER_API_KEY",
       readBy: BOTH,
       type: "secret",
       description:
-        "API key of OpenRouter, which offers Claude, Gemini, DeepSeek and many other models. With it, models written openrouter:<model> work, and so do OpenRouter embedding models (MCP server).",
+        "API key of OpenRouter, which offers Claude, Gemini, DeepSeek and many other models. With it, models written openrouter:<model> work, and so do OpenRouter embedding models.",
     },
     {
       name: "GROQ_API_KEY",
-      readBy: AGENT,
+      readBy: BOTH,
       type: "secret",
       description: "API key of Groq. With it, models written groq:<model> work, and so do Groq transcription models.",
     },
@@ -81,7 +97,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       readBy: BOTH,
       type: "secret",
       description:
-        "API key of NVIDIA NIM at integrate.api.nvidia.com. With it, models written nvidia:<model> work, and so do NVIDIA speech models (agent) and embedding models (MCP server).",
+        "API key of NVIDIA NIM at integrate.api.nvidia.com. With it, models written nvidia:<model> work, and so do NVIDIA speech models (agent) and embedding models.",
     },
     {
       name: "OLLAMA_BASE_URL",
@@ -89,23 +105,62 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       type: "url",
       default: "http://localhost:11434/api",
       description:
-        "Address of the Ollama API, for models written ollama:<model> (agent) and Ollama embedding models (MCP server). In Docker, use host.docker.internal instead of localhost: inside a container, localhost is the container itself and cannot reach an Ollama on the host.",
+        "Address of the Ollama API, for models written ollama:<model> (agent) and Ollama embedding models. In Docker, use host.docker.internal instead of localhost: inside a container, localhost is the container itself and cannot reach an Ollama on the host.",
     },
     {
       name: "AGENT_TRANSCRIBE_MODEL",
       readBy: AGENT,
       type: "model",
-      providers: ["groq", "openai", "nvidia"],
+      providers: ["groq", "openai", "openrouter", "nvidia"],
       description:
-        "The model that turns a dictated recording into the text of a question, written <provider>:<model>, for example groq:whisper-large-v3-turbo, openai:gpt-4o-mini-transcribe or nvidia:openai/whisper-large-v3. The provider needs its API key. Unset, the chat has no microphone.",
+        "The model that turns a dictated recording into the text of a question, written <provider>:<model>, for example groq:whisper-large-v3-turbo, openai:gpt-4o-mini-transcribe, openrouter:openai/gpt-4o-transcribe or nvidia:openai/whisper-large-v3. The provider needs its API key. Ollama has no transcription API. Unset, the chat has no microphone.",
     },
     {
       name: "AGENT_EMBED_MODEL",
-      readBy: MCP,
+      readBy: BOTH,
       type: "model",
       providers: ["openai", "openrouter", "nvidia", "ollama"],
       description:
-        "The embedding model of document search, written <provider>:<model>. The provider needs its API key or, for Ollama, its address. There is no default: unset, the tools query_documents and list_documents are turned off.",
+        "Text encoder for file passages, widget discovery, conversation recall, web results and held-page searches. Use <provider>:<model> with the provider’s credentials or Ollama address. When unset, AGENT_IMAGE_EMBED_MODEL also encodes text if configured.",
+    },
+    {
+      name: "AGENT_VISION_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
+      description:
+        "Image-capable model for transcribing and interpreting uploaded images, rendered PDF pages and embedded figures with their surrounding text. Use <provider>:<model> and configure its credentials or Ollama address. Search can use the transcriptions independently of a text or image encoder.",
+    },
+    {
+      name: "AGENT_RERANK_MODEL",
+      readBy: BOTH,
+      type: "model",
+      providers: ["nvidia", "openrouter"],
+      description: "Reranking model that scores candidate file passages, visual transcriptions, widgets, earlier chat entries and web results against the search query, written nvidia:<model> or openrouter:<model> (for example openrouter:cohere/rerank-v3.5). The provider needs its API key; the other providers have no reranking API. Changing it applies to the next search and preserves existing vectors.",
+    },
+    {
+      name: "AGENT_IMAGE_EMBED_MODEL",
+      readBy: BOTH,
+      type: "model",
+      providers: ["nvidia", "openrouter"],
+      description:
+        "Multimodal encoder for uploaded images, rendered PDF pages and embedded figures, written nvidia:<model> or openrouter:<model> with a model that embeds images. Questions used for image search are encoded with the same model. Also supplies text embeddings when AGENT_EMBED_MODEL is unset. The provider needs its API key; the other providers have no image embedding API.",
+    },
+    {
+      name: "AGENT_TRANSLATE_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
+      description:
+        "The model behind translate_text, which translates text into another language, written <provider>:<model>, for example nvidia:nvidia/riva-translate-4b-instruct-v2 or any chat model. The provider needs its API key or Ollama address. Unset, the agent has no translate_text tool.",
+    },
+    {
+      name: "AGENT_CLASSIFY_MODEL",
+      readBy: MCP,
+      type: "model",
+      providers: ["openai", "openrouter", "groq", "nvidia", "ollama"],
+      description:
+        "The model behind classify_text, which labels each of a list of texts with one of the given labels, written <provider>:<model>. Any chat model works; a small, fast one keeps long lists quick. The provider needs its API key or Ollama address. Unset, the agent has no classify_text tool.",
     },
     {
       name: "AGENT_INLINE_TOOL_CALLS",
@@ -182,12 +237,80 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       description: "How long, in seconds, a signed-in user is remembered before the Workspace API is asked about them again. The least is 0.",
     },
     {
+      name: "AGENT_MCP_URL",
+      readBy: AGENT,
+      type: "url",
+      description:
+        "Address of the agent's own MCP server, for example http://agent-mcp:8787/mcp. It must be the same address as that server's entry in the API's DEFAULT_MCP_SERVERS. With AGENT_AUTH=workspace, the agent then calls that server's tools itself, after the API has allowed them for the user, instead of asking the web app to call them. Unset, the web app calls them through the API.",
+    },
+    {
       name: "AGENT_FETCH_ANY_URL",
       readBy: MCP,
       type: "boolean",
       default: "false",
       description:
         "The tool fetch_webpage fetches only an address that was in the conversation, given by the user or listed by a search, a page or a widget, so that text in a page cannot make the agent fetch an address with the user's data in it. With true, it fetches any address.",
+    },
+  ]),
+  ...group("Web search and page fetch", [
+    {
+      name: "WEB_SEARCH_PROVIDER",
+      readBy: MCP,
+      type: "enum",
+      choices: WEB_SEARCH_PROVIDER_NAMES,
+      description:
+        "The service the tool web_search asks. Each service needs its own setting: TINYFISH_API_KEY, BRAVE_SEARCH_API_KEY, TAVILY_API_KEY, EXA_API_KEY, SERPER_API_KEY or SEARXNG_URL. Unset, or with that setting missing, the MCP server offers no web_search and logs why.",
+    },
+    {
+      name: "WEB_FETCH_PROVIDER",
+      readBy: MCP,
+      type: "enum",
+      choices: WEB_FETCH_PROVIDER_NAMES,
+      description:
+        "The service the tool fetch_webpage sends a page's address to, so that the service fetches the page and the MCP server never connects to it. Each service needs its key: TINYFISH_API_KEY, TAVILY_API_KEY, EXA_API_KEY or FIRECRAWL_API_KEY. Unset, the MCP server fetches the page itself.",
+    },
+    {
+      name: "TINYFISH_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of TinyFish, for web_search with WEB_SEARCH_PROVIDER=tinyfish and fetch_webpage with WEB_FETCH_PROVIDER=tinyfish.",
+    },
+    {
+      name: "BRAVE_SEARCH_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of the Brave Search API, for web_search with WEB_SEARCH_PROVIDER=brave.",
+    },
+    {
+      name: "TAVILY_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Tavily, for web_search with WEB_SEARCH_PROVIDER=tavily and fetch_webpage with WEB_FETCH_PROVIDER=tavily.",
+    },
+    {
+      name: "EXA_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Exa, for web_search with WEB_SEARCH_PROVIDER=exa and fetch_webpage with WEB_FETCH_PROVIDER=exa.",
+    },
+    {
+      name: "SERPER_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Serper, for web_search with WEB_SEARCH_PROVIDER=serper.",
+    },
+    {
+      name: "SEARXNG_URL",
+      readBy: MCP,
+      type: "url",
+      description:
+        "Address of a SearXNG instance, for web_search with WEB_SEARCH_PROVIDER=searxng, for example http://searxng:8080. The instance must allow the json format (search.formats in its settings.yml).",
+    },
+    {
+      name: "FIRECRAWL_API_KEY",
+      readBy: MCP,
+      type: "secret",
+      description: "API key of Firecrawl, for fetch_webpage with WEB_FETCH_PROVIDER=firecrawl.",
     },
   ]),
   ...group("Limits", [
@@ -262,7 +385,7 @@ export const ENV_REFERENCE: readonly EnvVariable[] = [
       readBy: MCP,
       type: "integer",
       default: "20000",
-      description: "How many chunks of documents one chat may add to document search in an hour. A value that is not a positive number leaves the default.",
+      description: "How many passages one user may embed and how many images they may send for visual extraction in an hour. Each passage or image uses one unit of the shared allowance. A value that is not a positive number leaves the default.",
     },
     {
       name: "AGENT_SHUTDOWN_GRACE_SECONDS",

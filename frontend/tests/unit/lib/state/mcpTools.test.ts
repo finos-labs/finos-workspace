@@ -1,10 +1,11 @@
 import { act } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchCopilotAccess, postMCPServers } from "~/api/auth.api";
 import { useCopilotAccessStore } from "~/lib/state/copilotAccess";
 import {
   type AgentToolConfig,
   dedupeIframeServersByUrl,
+  MCP_TOOLS_WAIT_MS,
   type McpConnection,
   type McpServer,
   mcpServersSaved,
@@ -70,7 +71,64 @@ describe("useMcpToolsStore", () => {
       useMcpToolsStore.setState({
         servers: [],
         mcpConnectionRegistry: {},
+        sharedDeclarations: {},
       });
+    });
+  });
+
+  describe("servers that backends shared with the user declare", () => {
+    const ORDERS = "https://orders.example.com/mcp";
+    const declared = { "backend-a": [{ name: "Orders", url: `${ORDERS}/` }] };
+
+    it("links each server to the backends that declare its address", () => {
+      const shared = createMockServer({ id: "granted-1", url: ORDERS, granted: true });
+      const other = createMockServer({ id: "own-1" });
+      act(() => useMcpToolsStore.setState({ servers: [shared, other] }));
+
+      act(() => useMcpToolsStore.getState().setSharedDeclarations(declared));
+
+      const [linked, unlinked] = useMcpToolsStore.getState().servers;
+      expect(linked.declaredBy).toEqual([{ sourceId: "backend-a", name: "Orders" }]);
+      expect(unlinked).toBe(other);
+
+      act(() => useMcpToolsStore.getState().setSharedDeclarations({}));
+      expect(useMcpToolsStore.getState().servers[0]).not.toHaveProperty("declaredBy");
+    });
+
+    it("keeps the links when the list is loaded again or a server is added", () => {
+      act(() => useMcpToolsStore.getState().setSharedDeclarations(declared));
+
+      act(() =>
+        useMcpToolsStore
+          .getState()
+          .updateServers([
+            createMockServer({ id: "granted-1", url: ORDERS, granted: true }),
+          ]),
+      );
+      expect(useMcpToolsStore.getState().servers[0].declaredBy).toEqual([
+        { sourceId: "backend-a", name: "Orders" },
+      ]);
+
+      act(() => useMcpToolsStore.setState({ servers: [] }));
+      act(() =>
+        useMcpToolsStore
+          .getState()
+          .addServer(createMockServer({ id: "own-1", url: ORDERS })),
+      );
+      expect(useMcpToolsStore.getState().servers[0].declaredBy).toEqual([
+        { sourceId: "backend-a", name: "Orders" },
+      ]);
+    });
+
+    it("never saves a shared server or the links as the user's own", async () => {
+      const own = createMockServer({ id: "own-1", url: ORDERS });
+      const shared = createMockServer({ id: "granted-1", granted: true });
+      act(() => useMcpToolsStore.setState({ servers: [own, shared] }));
+      act(() => useMcpToolsStore.getState().setSharedDeclarations(declared));
+
+      await useMcpToolsStore.getState().saveMCPServers();
+
+      expect(postMCPServers).toHaveBeenCalledWith([own]);
     });
   });
 
@@ -1006,6 +1064,34 @@ describe("useMcpToolsStore", () => {
       expect(useMcpToolsStore.getState().getEnabledToolCount()).toBe(2);
     });
 
+    it("does not count a tool whose visibility is for an MCP App only", () => {
+      const server = createMockServer({
+        id: "server-1",
+        enabled: true,
+        toolsEnabled: true,
+        tools: [
+          { id: "tool-1", name: "Tool 1", enabled: true },
+          {
+            id: "tool-2",
+            name: "Tool 2",
+            enabled: true,
+            _meta: { ui: { visibility: ["app"] } },
+          },
+        ],
+      });
+
+      act(() => {
+        useMcpToolsStore.setState({
+          servers: [server],
+          mcpConnectionRegistry: {
+            "server-1": createMockConnection({ state: "ready" }),
+          },
+        });
+      });
+
+      expect(useMcpToolsStore.getState().getEnabledToolCount()).toBe(1);
+    });
+
     it("should count across multiple enabled and connected servers", () => {
       const servers = [
         createMockServer({
@@ -1180,6 +1266,9 @@ describe("useMcpToolsStore", () => {
       });
 
       const tools = await useMcpToolsStore.getState().getEnabledToolsForAgent();
+      expect(
+        useMcpToolsStore.getState().getMCPConnection("server-1")?.retry,
+      ).not.toHaveBeenCalled();
 
       expect(tools).toEqual([
         {
@@ -1414,6 +1503,131 @@ describe("useMcpToolsStore", () => {
           input_schema: undefined,
         },
       ]);
+    });
+
+    describe("a server that is still connecting", () => {
+      const connectingServer = () =>
+        createMockServer({
+          id: "agent-tools",
+          name: "Agent Tools",
+          enabled: true,
+          toolsEnabled: true,
+          tools: [{ id: "web_search", name: "web_search", enabled: true }],
+        });
+
+      const setConnection = (state: McpConnection["state"]) =>
+        act(() => {
+          useMcpToolsStore.setState({
+            mcpConnectionRegistry: {
+              "agent-tools": createMockConnection({ state }),
+            },
+          });
+        });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("is waited for, and its tools go with the query once it is ready", async () => {
+        act(() => {
+          useMcpToolsStore.setState({ servers: [connectingServer()] });
+        });
+        setConnection("connecting");
+
+        let settled = false;
+        const pending = useMcpToolsStore
+          .getState()
+          .getEnabledToolsForAgent()
+          .then((tools) => {
+            settled = true;
+            return tools;
+          });
+
+        setConnection("loading");
+        await Promise.resolve();
+        expect(settled).toBe(false);
+
+        setConnection("ready");
+        expect((await pending).map((tool) => tool.tool_name)).toEqual(["web_search"]);
+      });
+
+      it("is waited for before its connection has started", async () => {
+        act(() => {
+          useMcpToolsStore.setState({
+            servers: [connectingServer()],
+            mcpConnectionRegistry: {},
+          });
+        });
+
+        const pending = useMcpToolsStore.getState().getEnabledToolsForAgent();
+        setConnection("ready");
+
+        expect((await pending).map((tool) => tool.tool_name)).toEqual(["web_search"]);
+      });
+
+      it("is waited for when it comes from the server list without its tools yet", async () => {
+        act(() => {
+          useMcpToolsStore.setState({
+            servers: [{ ...connectingServer(), toolsEnabled: undefined, tools: [] }],
+          });
+        });
+        setConnection("connecting");
+
+        let settled = false;
+        const pending = useMcpToolsStore
+          .getState()
+          .getEnabledToolsForAgent()
+          .then((tools) => {
+            settled = true;
+            return tools;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(settled).toBe(false);
+
+        act(() => {
+          useMcpToolsStore.setState({
+            mcpConnectionRegistry: {
+              "agent-tools": createMockConnection({ state: "ready" }),
+            },
+          });
+          useMcpToolsStore
+            .getState()
+            .addToolsToServer("agent-tools", [
+              { id: "web_search", name: "web_search", enabled: true },
+            ]);
+        });
+
+        expect((await pending).map((tool) => tool.tool_name)).toEqual(["web_search"]);
+      });
+
+      it(`is left out after ${MCP_TOOLS_WAIT_MS} ms`, async () => {
+        vi.useFakeTimers();
+        act(() => {
+          useMcpToolsStore.setState({ servers: [connectingServer()] });
+        });
+        setConnection("connecting");
+
+        const pending = useMcpToolsStore.getState().getEnabledToolsForAgent();
+        await vi.advanceTimersByTimeAsync(MCP_TOOLS_WAIT_MS);
+
+        await expect(pending).resolves.toEqual([]);
+      });
+
+      it.each([
+        "failed",
+        "authenticating",
+      ] as const)("is not waited for when its connection is %s", async (state) => {
+        vi.useFakeTimers();
+        act(() => {
+          useMcpToolsStore.setState({ servers: [connectingServer()] });
+        });
+        setConnection(state);
+
+        await expect(
+          useMcpToolsStore.getState().getEnabledToolsForAgent(),
+        ).resolves.toEqual([]);
+        expect(vi.getTimerCount()).toBe(0);
+      });
     });
   });
 

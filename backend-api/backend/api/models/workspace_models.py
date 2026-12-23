@@ -186,7 +186,7 @@ class ChatMessages(Base, UUIDMixin):
     )
     content: Mapped[dict | None] = mapped_column(GzipJsonType)
     searchable_content: Mapped[str | None] = mapped_column(Text)
-    role: Mapped[base.ChatMessageRole] = mapped_column(Enum(base.ChatMessageRole))
+    role: Mapped[base.ChatMessageRole] = mapped_column(Enum(base.ChatMessageRole, name="message_role"))
 
     created_date: Mapped[datetime | None] = mapped_column(
         DATETIME(fsp=3), default=base.get_now
@@ -404,6 +404,7 @@ class MCPServers(Base, UUIDMixin, DateMixin):
     headers: Mapped[dict[str, dict[str, str]] | None] = mapped_column(
         EncryptedType("mcp_servers.headers")
     )
+    disabled_workspace_tools: Mapped[list[str] | None] = mapped_column(JSONType)
 
 
 class MCPOAuthGrant(Base, UUIDMixin, DateMixin):

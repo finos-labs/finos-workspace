@@ -4,6 +4,12 @@ import { Hono } from "hono";
 import { agentsRouter } from "../../../src/routes/agents.ts";
 import { createStatusRouter } from "../../../src/routes/status.ts";
 import { createLocalStore, type Store } from "../../../src/lib/store.ts";
+import { createApp } from "../../../src/app.ts";
+import { createLimits } from "../../../src/auth/limits.ts";
+import type { WorkspaceClient } from "../../../src/auth/workspace-client.ts";
+import { loadConfig } from "../../../src/lib/config.ts";
+import { agentSkillContent } from "../../../src/skills/index.ts";
+import { GEMMA3_SHOW, QWEN3_SHOW, startFakeOllama } from "../../helpers/fake-ollama.ts";
 
 function app(store: Store = createLocalStore()) {
   const a = new Hono();
@@ -38,6 +44,33 @@ describe("GET /agents.json", () => {
     expect(without.default_agent.features).not.toHaveProperty("model");
   });
 
+  it("lists the parameters of each offered model", async () => {
+    const savedModels = process.env.AGENT_MODELS;
+    process.env.DEFAULT_MODEL = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b";
+    const savedOllama = process.env.OLLAMA_BASE_URL;
+    const ollama = await startFakeOllama({ "qwen3:0.6b": QWEN3_SHOW, "gemma3:270m": GEMMA3_SHOW });
+    process.env.OLLAMA_BASE_URL = ollama.baseUrl;
+    process.env.AGENT_MODELS = "ollama:qwen3:0.6b,ollama:gemma3:270m,test-provider:test-model";
+    try {
+      const body = (await (await app().request("/agents.json")).json()) as {
+        default_agent: { model_settings: Record<string, Record<string, { type: string; min?: number; max?: number }>> };
+      };
+      const settings = body.default_agent.model_settings;
+      expect(Object.keys(settings)).toEqual(["nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b", "ollama:qwen3:0.6b", "ollama:gemma3:270m"]);
+      expect(settings["ollama:qwen3:0.6b"].temperature).toMatchObject({ type: "number", min: 0, max: 2 });
+      expect(settings["ollama:qwen3:0.6b"].num_ctx).toMatchObject({ type: "number", max: 40960 });
+      expect(settings["ollama:qwen3:0.6b"]).toHaveProperty("thinking");
+      expect(settings["ollama:gemma3:270m"]).not.toHaveProperty("thinking");
+      expect(settings["ollama:gemma3:270m"].num_ctx).toMatchObject({ max: 32768 });
+    } finally {
+      await ollama.close();
+      if (savedModels === undefined) delete process.env.AGENT_MODELS;
+      else process.env.AGENT_MODELS = savedModels;
+      if (savedOllama === undefined) delete process.env.OLLAMA_BASE_URL;
+      else process.env.OLLAMA_BASE_URL = savedOllama;
+    }
+  });
+
   it("returns the default_agent descriptor", async () => {
     const res = await app().request("/agents.json");
     expect(res.status).toBe(200);
@@ -57,6 +90,7 @@ describe("GET /agents.json", () => {
     expect(features.streaming).toBe(true);
     expect(features["mcp-tools"]).toBe(true);
     expect(features["prompt-suggestions"]).toHaveProperty("label");
+    expect(features["workspace-web-search"]).toMatchObject({ label: "Web Search", default: true });
     expect(features["model"]).toHaveProperty("type", "select");
   });
 
@@ -66,6 +100,60 @@ describe("GET /agents.json", () => {
     };
     expect(body.default_agent.skills.map((s) => s.slug)).toEqual(["html-report", "html-table", "html-chart"]);
     expect(body.default_agent.skills.every((s) => s.description.length > 0)).toBe(true);
+  });
+});
+
+describe("GET /v1/skills/:slug", () => {
+  it("answers the slug, the description and the body of a skill that the descriptor lists", async () => {
+    const descriptor = (await (await app().request("/agents.json")).json()) as {
+      default_agent: { skills: { slug: string; description: string }[] };
+    };
+    for (const listed of descriptor.default_agent.skills) {
+      const res = await app().request(`/v1/skills/${listed.slug}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        slug: listed.slug,
+        description: listed.description,
+        content: agentSkillContent(listed.slug),
+      });
+    }
+  });
+
+  it("answers 404 with an error for a slug that the agent does not have", async () => {
+    const res = await app().request("/v1/skills/no-such-skill");
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toContain("no skill");
+  });
+
+  it("needs no token, as agents.json needs none, while the other /v1 routes refuse a request without one", async () => {
+    const rejecting: WorkspaceClient = {
+      async getUser() {
+        return { ok: false, reason: "rejected" };
+      },
+      async recordQuery() {
+        return { ok: true, value: undefined };
+      },
+      async recordTokens() {},
+      async authorize() {
+        return { ok: true, value: { allowed: true, deniedModel: null, deniedTools: [], disabledCapabilities: [] } };
+      },
+      async ready() {
+        return true;
+      },
+    };
+    const config = loadConfig({
+      WORKSPACE_API_URL: "http://api:8000",
+      WORKSPACE_ORIGIN: "http://localhost:3000",
+      AGENT_METERING_TOKEN: "metering-token",
+      AGENT_SCOPE_SECRET: "0123456789abcdef0123",
+      AGENT_CORS_ORIGINS: "http://localhost:3000",
+    });
+    const store = createLocalStore();
+    const secured = createApp({ config, workspace: rejecting, store, limits: createLimits({ store, maxConcurrent: 4 }) });
+    expect((await secured.request("/v1/skills/html-report")).status).toBe(200);
+    expect((await secured.request("/v1/skills/no-such-skill")).status).toBe(404);
+    expect((await secured.request("/v1/query", { method: "POST" })).status).toBe(401);
   });
 });
 

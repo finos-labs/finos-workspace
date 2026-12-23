@@ -31,7 +31,7 @@ import {
   type DataUrl,
 } from "../state/copilot";
 
-export const CORE_WIDGET_IDS = ["navigation_bar", "iframe", "html"];
+export const CORE_WIDGET_IDS = ["navigation_bar", "iframe", "html", "mcp_app"];
 
 // biome-ignore format: off
 export type WidgetsIds = Extract<keyof typeof WIDGETS, string> | `${string}-${number | string}`;
@@ -111,9 +111,11 @@ export const WIDGETS_WITHOUT_DISABLED = Object.values(WIDGET_CATALOG).reduce<
   return acc;
 }, []);
 
-export function convertAdvancedBackend(source: Source): WidgetT[] {
+export function convertAdvancedBackend(
+  source: Source,
+  pluginTypes: ReadonlySet<string> = getPluginVizTypes(),
+): WidgetT[] {
   const widgets = source.widgets ?? {};
-  const pluginTypes = getPluginVizTypes();
   return Object.keys(widgets).flatMap((widgetId) => {
     const widget = widgets[widgetId];
     if (!isRenderableVizType(widget.type, pluginTypes)) return [];
@@ -121,10 +123,13 @@ export function convertAdvancedBackend(source: Source): WidgetT[] {
     const newWidget = {
       ...cloneDeep({ ...widget }),
       type: widget.type,
-      endpoint: {
-        url: createURLString(widget.endpoint, source.url),
-        method: widget.method ?? "GET",
-      },
+      endpoint:
+        widget.type === "mcp_app"
+          ? undefined
+          : {
+              url: createURLString(widget.endpoint, source.url),
+              method: widget.method ?? "GET",
+            },
       ...(streamEndpoint ? { data: { ...widget.data, streamEndpoint } } : {}),
       external: true,
       widgetType: "backend",

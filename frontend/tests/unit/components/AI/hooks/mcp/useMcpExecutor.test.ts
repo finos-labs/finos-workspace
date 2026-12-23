@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useMcpServerChanges } from "~/components/Widgets/McpApp/serverChanges";
 import { type CopilotDataT, CopilotErrorType } from "~/lib/state/copilot";
 import type { McpConnection, McpServer } from "~/lib/state/mcpTools";
 import { useMcpToolsStore } from "~/lib/state/mcpTools";
@@ -351,7 +352,95 @@ describe("useMcpExecutor", () => {
     });
   });
 
+  describe("other widgets of the server", () => {
+    it("tells them when a tool that can change data ran", async () => {
+      useMcpServerChanges.setState({ changes: {} });
+      const connection = createMockConnection({
+        callTool: vi
+          .fn()
+          .mockResolvedValue({ content: [{ type: "text", text: "done" }] }),
+      });
+      setupStore(
+        createMockServer({
+          tools: [
+            {
+              id: "read",
+              name: "read",
+              enabled: true,
+              annotations: { readOnlyHint: true },
+            },
+            { id: "write", name: "write", enabled: true },
+          ],
+        }),
+        connection,
+      );
+      const executeAgentTool = await getExecutor();
+
+      await executeAgentTool("server-1", "TestServer_read", {});
+      expect(useMcpServerChanges.getState().changes["server-1"]).toBeUndefined();
+
+      await executeAgentTool("server-1", "TestServer_write", {});
+      expect(useMcpServerChanges.getState().changes["server-1"]).toMatchObject({
+        serial: 1,
+      });
+    });
+  });
+
+  describe("structured content", () => {
+    it("gives the agent the structured content as well as the text", async () => {
+      const rows = { orders: [{ id: 2, side: "sell" }] };
+      const connection = createMockConnection({
+        callTool: vi.fn().mockResolvedValue({
+          content: [{ type: "text", text: "1 sell order" }],
+          structuredContent: rows,
+        }),
+      });
+      setupStore(createMockServer(), connection);
+      const executeAgentTool = await getExecutor();
+
+      const result = await executeAgentTool("server-1", "TestServer_some_tool", {});
+
+      const content = (result[0].items[0] as { content: string }).content;
+      expect(JSON.parse(content)).toEqual(["1 sell order", rows]);
+    });
+
+    it("does not repeat structured content that a text block already holds", async () => {
+      const rows = { orders: [{ id: 2, side: "sell" }] };
+      const connection = createMockConnection({
+        callTool: vi.fn().mockResolvedValue({
+          content: [{ type: "text", text: JSON.stringify(rows) }],
+          structuredContent: rows,
+        }),
+      });
+      setupStore(createMockServer(), connection);
+      const executeAgentTool = await getExecutor();
+
+      const result = await executeAgentTool("server-1", "TestServer_some_tool", {});
+
+      const content = (result[0].items[0] as { content: string }).content;
+      expect(JSON.parse(content)).toEqual([JSON.stringify(rows)]);
+    });
+  });
+
   describe("successful tool execution", () => {
+    it("preserves the canonical tool ID when the server display name contains underscores", async () => {
+      const connection = createMockConnection();
+      setupStore(
+        createMockServer({
+          name: "risk_data",
+          tools: [{ id: "get_quote", name: "Quote", enabled: true }],
+        }),
+        connection,
+      );
+      const execute = await getExecutor();
+      const signal = new AbortController().signal;
+      await execute("server-1", "risk_data_get_quote", {}, signal);
+      await execute("server-1", "get_quote", {}, signal);
+      expect(connection.callTool).toHaveBeenCalledTimes(2);
+      expect(connection.callTool).toHaveBeenNthCalledWith(1, "get_quote", {}, signal);
+      expect(connection.callTool).toHaveBeenNthCalledWith(2, "get_quote", {}, signal);
+    });
+
     it("should return content from callTool response", async () => {
       const connection = createMockConnection({
         callTool: vi.fn().mockResolvedValue({

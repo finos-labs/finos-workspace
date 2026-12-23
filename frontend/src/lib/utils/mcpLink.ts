@@ -10,15 +10,23 @@ export interface ActiveMcpLink {
   args?: McpToolContractT["args"];
 }
 
-function linkedServer(
+export function linkedMcpServer(
   widget: LinkedWidget | undefined,
   servers: McpServer[],
 ): McpServer | undefined {
   const link = widget?.mcp_tool;
   if (!(link && widget?.sourceId)) return undefined;
-  return servers.find(
-    (server) =>
-      server.sourceId === widget.sourceId && server.declaredName === link.mcp_server,
+  return (
+    servers.find(
+      (server) =>
+        server.sourceId === widget.sourceId && server.declaredName === link.mcp_server,
+    ) ??
+    servers.find((server) =>
+      server.declaredBy?.some(
+        (declared) =>
+          declared.sourceId === widget.sourceId && declared.name === link.mcp_server,
+      ),
+    )
   );
 }
 
@@ -27,7 +35,7 @@ export function activeMcpLink(
   tools: AgentToolConfig[],
   servers: McpServer[],
 ): ActiveMcpLink | undefined {
-  const server = linkedServer(widget, servers);
+  const server = linkedMcpServer(widget, servers);
   const link = widget?.mcp_tool;
   if (!(server && link)) return undefined;
   const tool = tools.find(

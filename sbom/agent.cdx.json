@@ -775,43 +775,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/%40hono/mcp@0.2.5?package-id=8938bd6e61baff34",
-      "type": "library",
-      "name": "@hono/mcp",
-      "version": "0.2.5",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:\\@hono\\/mcp:\\@hono\\/mcp:0.2.5:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/%40hono/mcp@0.2.5",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/%40hono/node-server@2.1.8?package-id=4a385e4bf0aefb5a",
       "type": "library",
       "name": "@hono/node-server",
@@ -869,6 +832,43 @@
       ]
     },
     {
+      "bom-ref": "pkg:npm/%40hyzyla/pdfium@3.0.0?package-id=a48006a3029ba041",
+      "type": "library",
+      "name": "@hyzyla/pdfium",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@hyzyla\\/pdfium:\\@hyzyla\\/pdfium:3.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40hyzyla/pdfium@3.0.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
       "bom-ref": "pkg:npm/%40ioredis/commands@1.5.1?package-id=2ebd21211085bc72",
       "type": "library",
       "name": "@ioredis/commands",
@@ -906,10 +906,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.0.3?package-id=8a48602a2c30cdd8",
+      "bom-ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?package-id=a39aab703f09f16b",
       "type": "library",
       "name": "@isaacs/nonrecursive-glob-match",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "licenses": [
         {
           "license": {
@@ -917,8 +917,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob-match:\\@isaacs\\/nonrecursive-glob-match:1.0.3:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.0.3",
+      "cpe": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob-match:\\@isaacs\\/nonrecursive-glob-match:1.1.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -938,39 +938,39 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob-match:\\@isaacs\\/nonrecursive_glob_match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob-match:\\@isaacs\\/nonrecursive_glob_match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob_match:\\@isaacs\\/nonrecursive-glob-match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob_match:\\@isaacs\\/nonrecursive-glob-match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob_match:\\@isaacs\\/nonrecursive_glob_match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob_match:\\@isaacs\\/nonrecursive_glob_match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob:\\@isaacs\\/nonrecursive-glob-match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob:\\@isaacs\\/nonrecursive-glob-match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob:\\@isaacs\\/nonrecursive_glob_match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive-glob:\\@isaacs\\/nonrecursive_glob_match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob:\\@isaacs\\/nonrecursive-glob-match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob:\\@isaacs\\/nonrecursive-glob-match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob:\\@isaacs\\/nonrecursive_glob_match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive_glob:\\@isaacs\\/nonrecursive_glob_match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive:\\@isaacs\\/nonrecursive-glob-match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive:\\@isaacs\\/nonrecursive-glob-match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive:\\@isaacs\\/nonrecursive_glob_match:1.0.3:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:\\@isaacs\\/nonrecursive:\\@isaacs\\/nonrecursive_glob_match:1.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -1465,19 +1465,93 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/%40modelcontextprotocol/sdk@1.32.1?package-id=27bdcf43e38a1334",
+      "bom-ref": "pkg:npm/%40modelcontextprotocol/client@2.4.0?package-id=1bf8576c65e68ce3",
       "type": "library",
-      "name": "@modelcontextprotocol/sdk",
-      "version": "1.32.1",
+      "name": "@modelcontextprotocol/client",
+      "version": "2.4.0",
       "licenses": [
         {
           "license": {
-            "id": "MIT"
+            "id": "Apache-2.0"
           }
         }
       ],
-      "cpe": "cpe:2.3:a:\\@modelcontextprotocol\\/sdk:\\@modelcontextprotocol\\/sdk:1.32.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/%40modelcontextprotocol/sdk@1.32.1",
+      "cpe": "cpe:2.3:a:\\@modelcontextprotocol\\/client:\\@modelcontextprotocol\\/client:2.4.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40modelcontextprotocol/client@2.4.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/%40modelcontextprotocol/core@2.4.0?package-id=ca1e89b59a4ab453",
+      "type": "library",
+      "name": "@modelcontextprotocol/core",
+      "version": "2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@modelcontextprotocol\\/core:\\@modelcontextprotocol\\/core:2.4.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40modelcontextprotocol/core@2.4.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/%40modelcontextprotocol/server@2.4.0?package-id=6a6367fab9447fea",
+      "type": "library",
+      "name": "@modelcontextprotocol/server",
+      "version": "2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@modelcontextprotocol\\/server:\\@modelcontextprotocol\\/server:2.4.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40modelcontextprotocol/server@2.4.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -2910,6 +2984,63 @@
       ]
     },
     {
+      "bom-ref": "pkg:npm/%40resvg/resvg-wasm@2.6.2?package-id=ab2980d93bd6ace2",
+      "type": "library",
+      "name": "@resvg/resvg-wasm",
+      "version": "2.6.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@resvg\\/resvg-wasm:\\@resvg\\/resvg-wasm:2.6.2:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40resvg/resvg-wasm@2.6.2",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@resvg\\/resvg-wasm:\\@resvg\\/resvg_wasm:2.6.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@resvg\\/resvg_wasm:\\@resvg\\/resvg-wasm:2.6.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@resvg\\/resvg_wasm:\\@resvg\\/resvg_wasm:2.6.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@resvg\\/resvg:\\@resvg\\/resvg-wasm:2.6.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@resvg\\/resvg:\\@resvg\\/resvg_wasm:2.6.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
       "bom-ref": "pkg:npm/%40sinclair/typebox@0.34.52?package-id=b9fa1ea33d7a8387",
       "type": "library",
       "name": "@sinclair/typebox",
@@ -2939,6 +3070,63 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/%40stacksjs/ts-webp@0.1.7?package-id=b000054f3600abbc",
+      "type": "library",
+      "name": "@stacksjs/ts-webp",
+      "version": "0.1.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@stacksjs\\/ts-webp:\\@stacksjs\\/ts-webp:0.1.7:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40stacksjs/ts-webp@0.1.7",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@stacksjs\\/ts-webp:\\@stacksjs\\/ts_webp:0.1.7:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@stacksjs\\/ts_webp:\\@stacksjs\\/ts-webp:0.1.7:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@stacksjs\\/ts_webp:\\@stacksjs\\/ts_webp:0.1.7:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@stacksjs\\/ts:\\@stacksjs\\/ts-webp:0.1.7:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:\\@stacksjs\\/ts:\\@stacksjs\\/ts_webp:0.1.7:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -3257,6 +3445,80 @@
       ],
       "cpe": "cpe:2.3:a:\\@types\\/node:\\@types\\/node:26.6.5:*:*:*:*:*:*:*",
       "purl": "pkg:npm/%40types/node@26.6.5",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/%40types/omggif@1.0.5?package-id=deb3943384015f10",
+      "type": "library",
+      "name": "@types/omggif",
+      "version": "1.0.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@types\\/omggif:\\@types\\/omggif:1.0.5:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40types/omggif@1.0.5",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/%40types/pngjs@6.0.5?package-id=a2f5ff7c7ecdffa4",
+      "type": "library",
+      "name": "@types/pngjs",
+      "version": "6.0.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:\\@types\\/pngjs:\\@types\\/pngjs:6.0.5:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/%40types/pngjs@6.0.5",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -5097,44 +5359,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/accepts@2.0.0?package-id=6648bf891c4938b3",
-      "type": "library",
-      "name": "accepts",
-      "version": "2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:accepts:accepts:2.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/accepts@2.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/agent?package-id=a576c6c5820090d8",
+      "bom-ref": "pkg:npm/agent?package-id=bdb3f5185b081201",
       "type": "library",
       "name": "agent",
       "version": "UNKNOWN",
@@ -5200,100 +5425,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/ajv@8.20.0?package-id=f834af5b78b8b4ec",
-      "type": "library",
-      "name": "ajv",
-      "version": "8.20.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:ajv:ajv:8.20.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/ajv@8.20.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/ajv-formats@3.0.1?package-id=a9f9624d21a14fb7",
-      "type": "library",
-      "name": "ajv-formats",
-      "version": "3.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:ajv-formats:ajv-formats:3.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/ajv-formats@3.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ajv-formats:ajv_formats:3.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ajv_formats:ajv-formats:3.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ajv_formats:ajv_formats:3.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ajv:ajv-formats:3.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ajv:ajv_formats:3.0.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -6037,43 +6168,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/body-parser@2.4.0?package-id=67863443431b212f",
-      "type": "library",
-      "name": "body-parser",
-      "version": "2.4.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:openjsf:body-parser:2.4.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/body-parser@2.4.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/boolbase@1.0.0?package-id=37425fa81aac113f",
       "type": "library",
       "name": "boolbase",
@@ -6234,189 +6328,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:buffer:buffer_crc32:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/bytes@3.1.2?package-id=d3e4c2005bffef75",
-      "type": "library",
-      "name": "bytes",
-      "version": "3.1.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:bytes:bytes:3.1.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/bytes@3.1.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/call-bind-apply-helpers@1.0.2?package-id=a6d2137ae75ef13f",
-      "type": "library",
-      "name": "call-bind-apply-helpers",
-      "version": "1.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:call-bind-apply-helpers:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/call-bind-apply-helpers@1.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call-bind-apply-helpers:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bind_apply_helpers:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bind_apply_helpers:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call-bind-apply:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call-bind-apply:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bind_apply:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bind_apply:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call-bind:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call-bind:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bind:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bind:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call:call-bind-apply-helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call:call_bind_apply_helpers:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/call-bound@1.0.4?package-id=bb735dff6ba19fcc",
-      "type": "library",
-      "name": "call-bound",
-      "version": "1.0.4",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:call-bound:call-bound:1.0.4:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/call-bound@1.0.4",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call-bound:call_bound:1.0.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bound:call-bound:1.0.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call_bound:call_bound:1.0.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call:call-bound:1.0.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:call:call_bound:1.0.4:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -6931,251 +6842,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/content-disposition@2.0.1?package-id=1499c391083cd080",
-      "type": "library",
-      "name": "content-disposition",
-      "version": "2.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:content-disposition:content-disposition:2.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/content-disposition@2.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content-disposition:content_disposition:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content_disposition:content-disposition:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content_disposition:content_disposition:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content:content-disposition:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content:content_disposition:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/content-type@1.0.5?package-id=97c124b07ec3e060",
-      "type": "library",
-      "name": "content-type",
-      "version": "1.0.5",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:content-type:content-type:1.0.5:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/content-type@1.0.5",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content-type:content_type:1.0.5:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content_type:content-type:1.0.5:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content_type:content_type:1.0.5:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content:content-type:1.0.5:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content:content_type:1.0.5:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/content-type@2.1.0?package-id=ea56f8cc892e442b",
-      "type": "library",
-      "name": "content-type",
-      "version": "2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:content-type:content-type:2.1.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/content-type@2.1.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content-type:content_type:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content_type:content-type:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content_type:content_type:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content:content-type:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:content:content_type:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/cookie@0.7.2?package-id=b5fd03da186185ee",
-      "type": "library",
-      "name": "cookie",
-      "version": "0.7.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:cookie:cookie:0.7.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/cookie@0.7.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/cookie-signature@1.2.2?package-id=4ddd8fe35012da5f",
-      "type": "library",
-      "name": "cookie-signature",
-      "version": "1.2.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:cookie-signature_project:cookie-signature:1.2.2:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/cookie-signature@1.2.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/core-util-is@1.0.3?package-id=a8513bdbc00301b2",
       "type": "library",
       "name": "core-util-is",
@@ -7241,43 +6907,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:core:core_util_is:1.0.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/cors@2.8.6?package-id=576731102e1ba9c0",
-      "type": "library",
-      "name": "cors",
-      "version": "2.8.6",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:cors:cors:2.8.6:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/cors@2.8.6",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -7400,10 +7029,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/cross-spawn@7.0.6?package-id=dc1af905a5362b9d",
+      "bom-ref": "pkg:npm/cross-spawn@7.1.2?package-id=7c0d679190eefd84",
       "type": "library",
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "licenses": [
         {
           "license": {
@@ -7411,8 +7040,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:cross-spawn:cross-spawn:7.0.6:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/cross-spawn@7.0.6",
+      "cpe": "cpe:2.3:a:cross-spawn:cross-spawn:7.1.2:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/cross-spawn@7.1.2",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -7432,23 +7061,23 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross-spawn:cross_spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross-spawn:cross_spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross_spawn:cross-spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross_spawn:cross-spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross_spawn:cross_spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross_spawn:cross_spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross:cross-spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross:cross-spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:cross:cross_spawn:7.0.6:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:cross:cross_spawn:7.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -7514,10 +7143,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/css-what@6.2.2?package-id=fdbfbcab2c498342",
+      "bom-ref": "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
       "type": "library",
       "name": "css-what",
-      "version": "6.2.2",
+      "version": "8.1.0",
       "licenses": [
         {
           "license": {
@@ -7525,8 +7154,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:css-what_project:css-what:6.2.2:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/css-what@6.2.2",
+      "cpe": "cpe:2.3:a:css-what_project:css-what:8.1.0:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/css-what@8.1.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -7638,43 +7267,6 @@
       ],
       "cpe": "cpe:2.3:a:denque:denque:2.1.0:*:*:*:*:*:*:*",
       "purl": "pkg:npm/denque@2.1.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/depd@2.0.0?package-id=2ee4188e4473f841",
-      "type": "library",
-      "name": "depd",
-      "version": "2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:depd:depd:2.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/depd@2.0.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -7977,63 +7569,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/dunder-proto@1.0.1?package-id=f35e65bca750ab42",
-      "type": "library",
-      "name": "dunder-proto",
-      "version": "1.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:dunder-proto:dunder-proto:1.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/dunder-proto@1.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:dunder-proto:dunder_proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:dunder_proto:dunder-proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:dunder_proto:dunder_proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:dunder:dunder-proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:dunder:dunder_proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/duplexer2@0.1.4?package-id=66f81116bcbd3b14",
       "type": "library",
       "name": "duplexer2",
@@ -8063,63 +7598,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/ee-first@1.1.1?package-id=b6e8af0a898c2ccc",
-      "type": "library",
-      "name": "ee-first",
-      "version": "1.1.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:ee-first:ee-first:1.1.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/ee-first@1.1.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ee-first:ee_first:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ee_first:ee-first:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ee_first:ee_first:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ee:ee-first:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:ee:ee_first:1.1.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -8177,43 +7655,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:emoji:emoji_regex:8.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/encodeurl@2.0.0?package-id=d91348183cd0b215",
-      "type": "library",
-      "name": "encodeurl",
-      "version": "2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:encodeurl:encodeurl:2.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/encodeurl@2.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -8316,43 +7757,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/entities@6.0.1?package-id=7c74374f12042147",
-      "type": "library",
-      "name": "entities",
-      "version": "6.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:entities:entities:6.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/entities@6.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276",
       "type": "library",
       "name": "entities",
@@ -8390,19 +7794,19 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/es-define-property@1.0.1?package-id=ff4ca55380f5d9bd",
+      "bom-ref": "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a",
       "type": "library",
-      "name": "es-define-property",
-      "version": "1.0.1",
+      "name": "entities",
+      "version": "9.0.0",
       "licenses": [
         {
           "license": {
-            "id": "MIT"
+            "id": "BSD-2-Clause"
           }
         }
       ],
-      "cpe": "cpe:2.3:a:es-define-property:es-define-property:1.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/es-define-property@1.0.1",
+      "cpe": "cpe:2.3:a:entities:entities:9.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/entities@9.0.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -8419,172 +7823,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-define-property:es_define_property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_define_property:es-define-property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_define_property:es_define_property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-define:es-define-property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-define:es_define_property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_define:es-define-property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_define:es_define_property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es:es-define-property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es:es_define_property:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-      "type": "library",
-      "name": "es-errors",
-      "version": "1.3.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:es-errors:es-errors:1.3.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/es-errors@1.3.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-errors:es_errors:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_errors:es-errors:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_errors:es_errors:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es:es-errors:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es:es_errors:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/es-object-atoms@1.1.2?package-id=68e90d4c637ccce3",
-      "type": "library",
-      "name": "es-object-atoms",
-      "version": "1.1.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:es-object-atoms:es-object-atoms:1.1.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/es-object-atoms@1.1.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-object-atoms:es_object_atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_object_atoms:es-object-atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_object_atoms:es_object_atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-object:es-object-atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es-object:es_object_atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_object:es-object-atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es_object:es_object_atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es:es-object-atoms:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:es:es_object_atoms:1.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -8622,63 +7860,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/escape-html@1.0.3?package-id=1e02676affb8db23",
-      "type": "library",
-      "name": "escape-html",
-      "version": "1.0.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:escape-html:escape-html:1.0.3:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/escape-html@1.0.3",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:escape-html:escape_html:1.0.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:escape_html:escape-html:1.0.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:escape_html:escape_html:1.0.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:escape:escape-html:1.0.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:escape:escape_html:1.0.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -8752,43 +7933,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:escape:escape_string_regexp:2.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/etag@1.8.1?package-id=9a309b3165fdedc8",
-      "type": "library",
-      "name": "etag",
-      "version": "1.8.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:etag:etag:1.8.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/etag@1.8.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -8964,7 +8108,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/eventsource@3.0.7?package-id=907d1152bee7dd22",
+      "bom-ref": "pkg:npm/eventsource@3.0.7?package-id=5003e2a77b335c2a",
       "type": "library",
       "name": "eventsource",
       "version": "3.0.7",
@@ -9132,80 +8276,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/express@5.3.0?package-id=0e5b177262dd0e4d",
-      "type": "library",
-      "name": "express",
-      "version": "5.3.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:openjsf:express:5.3.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/express@5.3.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/express-rate-limit@8.7.1?package-id=0aabf03adebb1870",
-      "type": "library",
-      "name": "express-rate-limit",
-      "version": "8.7.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:express-rate-limit:express-rate-limit:8.7.1:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/express-rate-limit@8.7.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/fast-csv@4.3.6?package-id=f446c0e98a90033a",
       "type": "library",
       "name": "fast-csv",
@@ -9235,79 +8305,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/fast-deep-equal@3.1.3?package-id=a0346a310beb478a",
-      "type": "library",
-      "name": "fast-deep-equal",
-      "version": "3.1.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:fast-deep-equal:fast-deep-equal:3.1.3:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/fast-deep-equal@3.1.3",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast-deep-equal:fast_deep_equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast_deep_equal:fast-deep-equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast_deep_equal:fast_deep_equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast-deep:fast-deep-equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast-deep:fast_deep_equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast_deep:fast-deep-equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast_deep:fast_deep_equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast:fast-deep-equal:3.1.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:fast:fast_deep_equal:3.1.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -9373,154 +8370,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/fast-uri@3.1.9?package-id=326b4f52c3593150",
-      "type": "library",
-      "name": "fast-uri",
-      "version": "3.1.9",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-3-Clause"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:openjsf:fast-uri:3.1.9:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/fast-uri@3.1.9",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/finalhandler@2.1.1?package-id=8bad8d766b62a9c8",
-      "type": "library",
-      "name": "finalhandler",
-      "version": "2.1.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:finalhandler:finalhandler:2.1.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/finalhandler@2.1.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/forwarded@0.2.0?package-id=c7fee35562c6af2b",
-      "type": "library",
-      "name": "forwarded",
-      "version": "0.2.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:forwarded_project:forwarded:0.2.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/forwarded@0.2.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/fresh@2.0.0?package-id=decdfca8a914c97c",
-      "type": "library",
-      "name": "fresh",
-      "version": "2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:fresh_project:fresh:2.0.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/fresh@2.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/fs-extra@11.3.1?package-id=1b731dbbb90ebd8d",
       "type": "library",
       "name": "fs-extra",
@@ -9570,63 +8419,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:fs:fs_extra:11.3.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/function-bind@1.1.2?package-id=d9036fecd2ca2a81",
-      "type": "library",
-      "name": "function-bind",
-      "version": "1.1.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:function-bind:function-bind:1.1.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/function-bind@1.1.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:function-bind:function_bind:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:function_bind:function-bind:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:function_bind:function_bind:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:function:function-bind:1.1.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:function:function_bind:1.1.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -9700,157 +8492,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:get:get_caller_file:2.0.5:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/get-intrinsic@1.3.0?package-id=7fcea0c31f79db7f",
-      "type": "library",
-      "name": "get-intrinsic",
-      "version": "1.3.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:get-intrinsic:get-intrinsic:1.3.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/get-intrinsic@1.3.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get-intrinsic:get_intrinsic:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get_intrinsic:get-intrinsic:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get_intrinsic:get_intrinsic:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get:get-intrinsic:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get:get_intrinsic:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/get-proto@1.0.1?package-id=7932cd483a83efa3",
-      "type": "library",
-      "name": "get-proto",
-      "version": "1.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:get-proto:get-proto:1.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/get-proto@1.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get-proto:get_proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get_proto:get-proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get_proto:get_proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get:get-proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:get:get_proto:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/gopd@1.2.0?package-id=9c591266f4678ae7",
-      "type": "library",
-      "name": "gopd",
-      "version": "1.2.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:gopd:gopd:1.2.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/gopd@1.2.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -10030,100 +8671,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/has-symbols@1.1.0?package-id=b17288374efd62e0",
-      "type": "library",
-      "name": "has-symbols",
-      "version": "1.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:has-symbols:has-symbols:1.1.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/has-symbols@1.1.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:has-symbols:has_symbols:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:has_symbols:has-symbols:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:has_symbols:has_symbols:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:has:has-symbols:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:has:has_symbols:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/hasown@2.0.4?package-id=412951afa1e49469",
-      "type": "library",
-      "name": "hasown",
-      "version": "2.0.4",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:hasown:hasown:2.0.4:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/hasown@2.0.4",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/hono@4.13.18?package-id=e4010d438740631c",
       "type": "library",
       "name": "hono",
@@ -10161,79 +8708,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/hono-rate-limiter@0.4.2?package-id=bd8bf299ca4550fe",
-      "type": "library",
-      "name": "hono-rate-limiter",
-      "version": "0.4.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:hono-rate-limiter:hono-rate-limiter:0.4.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/hono-rate-limiter@0.4.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono-rate-limiter:hono_rate_limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono_rate_limiter:hono-rate-limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono_rate_limiter:hono_rate_limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono-rate:hono-rate-limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono-rate:hono_rate_limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono_rate:hono-rate-limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono_rate:hono_rate_limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono:hono-rate-limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:hono:hono_rate_limiter:0.4.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/htmlparser2@10.1.0?package-id=28ccacb8c3b40bc2",
       "type": "library",
       "name": "htmlparser2",
@@ -10263,63 +8737,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/http-errors@2.0.1?package-id=bb15fad7335601d5",
-      "type": "library",
-      "name": "http-errors",
-      "version": "2.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:http-errors:http-errors:2.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/http-errors@2.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:http-errors:http_errors:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:http_errors:http-errors:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:http_errors:http_errors:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:http:http-errors:2.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:http:http_errors:2.0.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -10377,63 +8794,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:iconv:iconv_lite:0.6.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/iconv-lite@0.7.3?package-id=3ee96f4850abeb4d",
-      "type": "library",
-      "name": "iconv-lite",
-      "version": "0.7.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:iconv-lite:iconv-lite:0.7.3:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/iconv-lite@0.7.3",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:iconv-lite:iconv_lite:0.7.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:iconv_lite:iconv-lite:0.7.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:iconv_lite:iconv_lite:0.7.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:iconv:iconv-lite:0.7.3:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:iconv:iconv_lite:0.7.3:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -10590,80 +8950,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/ip-address@10.7.5?package-id=3f9b2f807553402f",
-      "type": "library",
-      "name": "ip-address",
-      "version": "10.7.5",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:beaugunderson:ip-address:10.7.5:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/ip-address@10.7.5",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/ipaddr.js@1.9.1?package-id=e1525f8509b6f70a",
-      "type": "library",
-      "name": "ipaddr.js",
-      "version": "1.9.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:ipaddr.js:ipaddr.js:1.9.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/ipaddr.js@1.9.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/is-fullwidth-code-point@3.0.0?package-id=6d7d81c8b4805c02",
       "type": "library",
       "name": "is-fullwidth-code-point",
@@ -10745,63 +9031,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:is:is_fullwidth_code_point:3.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/is-promise@4.0.0?package-id=35ba194d0c1a002d",
-      "type": "library",
-      "name": "is-promise",
-      "version": "4.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:is-promise:is-promise:4.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/is-promise@4.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:is-promise:is_promise:4.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:is_promise:is-promise:4.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:is_promise:is_promise:4.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:is:is-promise:4.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:is:is_promise:4.0.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -10904,7 +9133,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/isexe@2.0.0?package-id=a3ea9c92c591bbbb",
+      "bom-ref": "pkg:npm/isexe@2.0.0?package-id=18556628c2ed871d",
       "type": "library",
       "name": "isexe",
       "version": "2.0.0",
@@ -11331,10 +9560,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/jose@6.2.12?package-id=256109c03500152c",
+      "bom-ref": "pkg:npm/jose@6.2.19?package-id=0d1ebe261d9dfb19",
       "type": "library",
       "name": "jose",
-      "version": "6.2.12",
+      "version": "6.2.19",
       "licenses": [
         {
           "license": {
@@ -11342,8 +9571,45 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:panva:jose:6.2.12:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/jose@6.2.12",
+      "cpe": "cpe:2.3:a:panva:jose:6.2.19:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/jose@6.2.19",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/jpeg-js@0.4.4?package-id=787229bcfc03a598",
+      "type": "library",
+      "name": "jpeg-js",
+      "version": "0.4.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:jpeg-js_project:jpeg-js:0.4.4:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/jpeg-js@0.4.4",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -11472,152 +9738,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:json:json_schema:0.4.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/json-schema-traverse@1.0.0?package-id=4d484ea9c65dff1b",
-      "type": "library",
-      "name": "json-schema-traverse",
-      "version": "1.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:json-schema-traverse:json-schema-traverse:1.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/json-schema-traverse@1.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json-schema-traverse:json_schema_traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema_traverse:json-schema-traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema_traverse:json_schema_traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json-schema:json-schema-traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json-schema:json_schema_traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema:json-schema-traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema:json_schema_traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json:json-schema-traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json:json_schema_traverse:1.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/json-schema-typed@8.0.2?package-id=32e07e826c169d53",
-      "type": "library",
-      "name": "json-schema-typed",
-      "version": "8.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:json-schema-typed:json-schema-typed:8.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/json-schema-typed@8.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json-schema-typed:json_schema_typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema_typed:json-schema-typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema_typed:json_schema_typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json-schema:json-schema-typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json-schema:json_schema_typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema:json-schema-typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json_schema:json_schema_typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json:json-schema-typed:8.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:json:json_schema_typed:8.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -12290,10 +10410,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/math-intrinsics@1.1.0?package-id=5688128652d34925",
+      "bom-ref": "pkg:npm/marked@18.3.0?package-id=3013d997662db662",
       "type": "library",
-      "name": "math-intrinsics",
-      "version": "1.1.0",
+      "name": "marked",
+      "version": "18.3.0",
       "licenses": [
         {
           "license": {
@@ -12301,8 +10421,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:math-intrinsics:math-intrinsics:1.1.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/math-intrinsics@1.1.0",
+      "cpe": "cpe:2.3:a:marked_project:marked:18.3.0:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/marked@18.3.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -12321,264 +10441,16 @@
           "value": "javascript-npm-package-lock-entry"
         },
         {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:math-intrinsics:math_intrinsics:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:math_intrinsics:math-intrinsics:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:math_intrinsics:math_intrinsics:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:math:math-intrinsics:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:math:math_intrinsics:1.1.0:*:*:*:*:*:*:*"
-        },
-        {
           "name": "syft:location:0:path",
           "value": "/package-lock.json"
         }
       ]
     },
     {
-      "bom-ref": "pkg:npm/media-typer@1.1.1?package-id=9f343156ff891bf2",
-      "type": "library",
-      "name": "media-typer",
-      "version": "1.1.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:media-typer:media-typer:1.1.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/media-typer@1.1.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:media-typer:media_typer:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:media_typer:media-typer:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:media_typer:media_typer:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:media:media-typer:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:media:media_typer:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/merge-descriptors@2.0.0?package-id=e02960ae7dc19fdf",
-      "type": "library",
-      "name": "merge-descriptors",
-      "version": "2.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:merge-descriptors:merge-descriptors:2.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/merge-descriptors@2.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:merge-descriptors:merge_descriptors:2.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:merge_descriptors:merge-descriptors:2.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:merge_descriptors:merge_descriptors:2.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:merge:merge-descriptors:2.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:merge:merge_descriptors:2.0.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/mime-db@1.54.0?package-id=ad2e8cc084cccd2a",
-      "type": "library",
-      "name": "mime-db",
-      "version": "1.54.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:mime-db:mime-db:1.54.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/mime-db@1.54.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime-db:mime_db:1.54.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime_db:mime-db:1.54.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime_db:mime_db:1.54.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime:mime-db:1.54.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime:mime_db:1.54.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/mime-types@3.0.2?package-id=4a92946530fb91cb",
-      "type": "library",
-      "name": "mime-types",
-      "version": "3.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:mime-types:mime-types:3.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/mime-types@3.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime-types:mime_types:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime_types:mime-types:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime_types:mime_types:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime:mime-types:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:mime:mime_types:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/minimatch@11.0.3?package-id=1eb1e77dccf4109e",
+      "bom-ref": "pkg:npm/minimatch@11.0.10?package-id=c4c77e3031f5bc28",
       "type": "library",
       "name": "minimatch",
-      "version": "11.0.3",
+      "version": "11.0.10",
       "licenses": [
         {
           "license": {
@@ -12586,8 +10458,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:minimatch_project:minimatch:11.0.3:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/minimatch@11.0.3",
+      "cpe": "cpe:2.3:a:minimatch_project:minimatch:11.0.10:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/minimatch@11.0.10",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -12625,43 +10497,6 @@
       ],
       "cpe": "cpe:2.3:a:vercel:ms:2.1.3:*:*:*:*:node.js:*:*",
       "purl": "pkg:npm/ms@2.1.3",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/negotiator@1.1.0?package-id=887b58aeac9fe36b",
-      "type": "library",
-      "name": "negotiator",
-      "version": "1.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:negotiator:negotiator:1.1.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/negotiator@1.1.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -12857,120 +10692,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/object-assign@4.1.1?package-id=8726e89a62c4ea18",
-      "type": "library",
-      "name": "object-assign",
-      "version": "4.1.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:object-assign:object-assign:4.1.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/object-assign@4.1.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object-assign:object_assign:4.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object_assign:object-assign:4.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object_assign:object_assign:4.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object:object-assign:4.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object:object_assign:4.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/object-inspect@1.13.4?package-id=fda191deb49ff60f",
-      "type": "library",
-      "name": "object-inspect",
-      "version": "1.13.4",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:object-inspect:object-inspect:1.13.4:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/object-inspect@1.13.4",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object-inspect:object_inspect:1.13.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object_inspect:object-inspect:1.13.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object_inspect:object_inspect:1.13.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object:object-inspect:1.13.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:object:object_inspect:1.13.4:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/ollama-ai-provider-v2@3.6.0?package-id=744cb3cee5d045a3",
       "type": "library",
       "name": "ollama-ai-provider-v2",
@@ -13060,10 +10781,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/on-finished@2.4.1?package-id=1d2c84071a9ec341",
+      "bom-ref": "pkg:npm/omggif@1.0.10?package-id=ae0b8af9ffa6935f",
       "type": "library",
-      "name": "on-finished",
-      "version": "2.4.1",
+      "name": "omggif",
+      "version": "1.0.10",
       "licenses": [
         {
           "license": {
@@ -13071,65 +10792,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:on-finished:on-finished:2.4.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/on-finished@2.4.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:on-finished:on_finished:2.4.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:on_finished:on-finished:2.4.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:on_finished:on_finished:2.4.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:on:on-finished:2.4.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:on:on_finished:2.4.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/once@1.4.0?package-id=a1574f5c516d36ab",
-      "type": "library",
-      "name": "once",
-      "version": "1.4.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:once:once:1.4.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/once@1.4.0",
+      "cpe": "cpe:2.3:a:omggif:omggif:1.0.10:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/omggif@1.0.10",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -13226,10 +10890,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/parse5@7.3.0?package-id=75c10baf5898ce1d",
+      "bom-ref": "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
       "type": "library",
       "name": "parse5",
-      "version": "7.3.0",
+      "version": "8.1.1",
       "licenses": [
         {
           "license": {
@@ -13237,8 +10901,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:parse5:parse5:7.3.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/parse5@7.3.0",
+      "cpe": "cpe:2.3:a:parse5:parse5:8.1.1:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/parse5@8.1.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -13425,44 +11089,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/parseurl@1.3.3?package-id=267e225773a54e98",
-      "type": "library",
-      "name": "parseurl",
-      "version": "1.3.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:parseurl:parseurl:1.3.3:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/parseurl@1.3.3",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/path-key@3.1.1?package-id=4a48845bcc4f3108",
+      "bom-ref": "pkg:npm/path-key@3.1.1?package-id=f9cf628256388076",
       "type": "library",
       "name": "path-key",
       "version": "3.1.1",
@@ -13511,43 +11138,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:path:path_key:3.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/path-to-regexp@8.4.2?package-id=6c6e5fd25d0a8900",
-      "type": "library",
-      "name": "path-to-regexp",
-      "version": "8.4.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:pillarjs:path-to-regexp:8.4.2:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/path-to-regexp@8.4.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -13630,10 +11220,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/pkce-challenge@5.0.1?package-id=ea8c63e778177d68",
+      "bom-ref": "pkg:npm/pkce-challenge@5.0.2?package-id=76a7e0b5ddcfb351",
       "type": "library",
       "name": "pkce-challenge",
-      "version": "5.0.1",
+      "version": "5.0.2",
       "licenses": [
         {
           "license": {
@@ -13641,8 +11231,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:pkce-challenge:pkce-challenge:5.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/pkce-challenge@5.0.1",
+      "cpe": "cpe:2.3:a:pkce-challenge:pkce-challenge:5.0.2:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/pkce-challenge@5.0.2",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -13662,23 +11252,60 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:pkce-challenge:pkce_challenge:5.0.1:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:pkce-challenge:pkce_challenge:5.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:pkce_challenge:pkce-challenge:5.0.1:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:pkce_challenge:pkce-challenge:5.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:pkce_challenge:pkce_challenge:5.0.1:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:pkce_challenge:pkce_challenge:5.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:pkce:pkce-challenge:5.0.1:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:pkce:pkce-challenge:5.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:pkce:pkce_challenge:5.0.1:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:pkce:pkce_challenge:5.0.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "syft:location:0:path",
+          "value": "/package-lock.json"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/pngjs@7.0.0?package-id=0fdabe10b625ecf0",
+      "type": "library",
+      "name": "pngjs",
+      "version": "7.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:pngjs:pngjs:7.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/pngjs@7.0.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "javascript-lock-cataloger"
+        },
+        {
+          "name": "syft:package:language",
+          "value": "javascript"
+        },
+        {
+          "name": "syft:package:type",
+          "value": "npm"
+        },
+        {
+          "name": "syft:package:metadataType",
+          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -13883,214 +11510,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/proxy-addr@2.0.8?package-id=16afaaf2cfe8f71e",
-      "type": "library",
-      "name": "proxy-addr",
-      "version": "2.0.8",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:proxy-addr:proxy-addr:2.0.8:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/proxy-addr@2.0.8",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:proxy-addr:proxy_addr:2.0.8:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:proxy_addr:proxy-addr:2.0.8:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:proxy_addr:proxy_addr:2.0.8:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:proxy:proxy-addr:2.0.8:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:proxy:proxy_addr:2.0.8:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/qs@6.17.0?package-id=fcdea98c75c2a8f7",
-      "type": "library",
-      "name": "qs",
-      "version": "6.17.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-3-Clause"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:qs_project:qs:6.17.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/qs@6.17.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/range-parser@1.3.0?package-id=d180d86b9aa2d2d5",
-      "type": "library",
-      "name": "range-parser",
-      "version": "1.3.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:range-parser:range-parser:1.3.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/range-parser@1.3.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:range-parser:range_parser:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:range_parser:range-parser:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:range_parser:range_parser:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:range:range-parser:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:range:range_parser:1.3.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/raw-body@3.0.2?package-id=022e061e7736f675",
-      "type": "library",
-      "name": "raw-body",
-      "version": "3.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:raw-body:raw-body:3.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/raw-body@3.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:raw-body:raw_body:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:raw_body:raw-body:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:raw_body:raw_body:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:raw:raw-body:3.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:raw:raw_body:3.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -14669,116 +12088,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/require-from-string@2.0.2?package-id=4a9cbdc5d92606c7",
-      "type": "library",
-      "name": "require-from-string",
-      "version": "2.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:require-from-string:require-from-string:2.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/require-from-string@2.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require-from-string:require_from_string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require_from_string:require-from-string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require_from_string:require_from_string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require-from:require-from-string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require-from:require_from_string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require_from:require-from-string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require_from:require_from_string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require:require-from-string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:require:require_from_string:2.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/router@2.2.0?package-id=009f9c348be6a554",
-      "type": "library",
-      "name": "router",
-      "version": "2.2.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:router:router:2.2.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/router@2.2.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/rxjs@7.8.2?package-id=c8f0180e84b2f860",
       "type": "library",
       "name": "rxjs",
@@ -15024,100 +12333,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/send@1.2.1?package-id=1cdfb6c7c6c3e4d0",
-      "type": "library",
-      "name": "send",
-      "version": "1.2.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:send_project:send:1.2.1:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/send@1.2.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/serve-static@2.2.1?package-id=62c451dc7c59e32d",
-      "type": "library",
-      "name": "serve-static",
-      "version": "2.2.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:serve-static:serve-static:2.2.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/serve-static@2.2.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:serve-static:serve_static:2.2.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:serve_static:serve-static:2.2.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:serve_static:serve_static:2.2.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:serve:serve-static:2.2.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:serve:serve_static:2.2.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/setimmediate@1.0.5?package-id=7558f6a6133df8a1",
       "type": "library",
       "name": "setimmediate",
@@ -15155,44 +12370,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/setprototypeof@1.2.0?package-id=7901f400199fe9a2",
-      "type": "library",
-      "name": "setprototypeof",
-      "version": "1.2.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:setprototypeof:setprototypeof:1.2.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/setprototypeof@1.2.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/shebang-command@2.0.0?package-id=2f8993d6785e0801",
+      "bom-ref": "pkg:npm/shebang-command@2.0.0?package-id=14d8b5cbe6162ddd",
       "type": "library",
       "name": "shebang-command",
       "version": "2.0.0",
@@ -15249,7 +12427,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/shebang-regex@3.0.0?package-id=42e2e5d4622389b2",
+      "bom-ref": "pkg:npm/shebang-regex@3.0.0?package-id=b86e26fe1fc6c7c9",
       "type": "library",
       "name": "shebang-regex",
       "version": "3.0.0",
@@ -15335,282 +12513,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/side-channel@1.1.1?package-id=c2762c1438059cff",
-      "type": "library",
-      "name": "side-channel",
-      "version": "1.1.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:side-channel:side-channel:1.1.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/side-channel@1.1.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side_channel:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side-channel:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side_channel:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side-channel:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side_channel:1.1.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/side-channel-list@1.0.1?package-id=bde204631a71ec9d",
-      "type": "library",
-      "name": "side-channel-list",
-      "version": "1.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:side-channel-list:side-channel-list:1.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/side-channel-list@1.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel-list:side_channel_list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel_list:side-channel-list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel_list:side_channel_list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side-channel-list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side_channel_list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side-channel-list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side_channel_list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side-channel-list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side_channel_list:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/side-channel-map@1.0.1?package-id=80f77f9e133664ba",
-      "type": "library",
-      "name": "side-channel-map",
-      "version": "1.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:side-channel-map:side-channel-map:1.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/side-channel-map@1.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel-map:side_channel_map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel_map:side-channel-map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel_map:side_channel_map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side-channel-map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side_channel_map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side-channel-map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side_channel_map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side-channel-map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side_channel_map:1.0.1:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/side-channel-weakmap@1.0.2?package-id=38bcfddc6894011e",
-      "type": "library",
-      "name": "side-channel-weakmap",
-      "version": "1.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:side-channel-weakmap:side-channel-weakmap:1.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/side-channel-weakmap@1.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel-weakmap:side_channel_weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel_weakmap:side-channel-weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel_weakmap:side_channel_weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side-channel-weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side-channel:side_channel_weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side-channel-weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side_channel:side_channel_weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side-channel-weakmap:1.0.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:side:side_channel_weakmap:1.0.2:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -15835,43 +12737,6 @@
         {
           "name": "syft:cpe23",
           "value": "cpe:2.3:a:standard:standard_as_callback:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/statuses@2.0.2?package-id=19b95a980e8d7eed",
-      "type": "library",
-      "name": "statuses",
-      "version": "2.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:statuses:statuses:2.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/statuses@2.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
         },
         {
           "name": "syft:location:0:path",
@@ -16504,43 +13369,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/toidentifier@1.0.1?package-id=1d98071ab4e6a148",
-      "type": "library",
-      "name": "toidentifier",
-      "version": "1.0.1",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:toidentifier:toidentifier:1.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/toidentifier@1.0.1",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/tree-kill@1.2.2?package-id=3380393db58d0537",
       "type": "library",
       "name": "tree-kill",
@@ -16644,63 +13472,6 @@
         {
           "name": "syft:package:metadataType",
           "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/type-is@2.1.0?package-id=c01dcd4273ec9e12",
-      "type": "library",
-      "name": "type-is",
-      "version": "2.1.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:type-is:type-is:2.1.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/type-is@2.1.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:type-is:type_is:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:type_is:type-is:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:type_is:type_is:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:type:type-is:2.1.0:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:type:type_is:2.1.0:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -16988,43 +13759,6 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/unpipe@1.0.0?package-id=d4586dc7053e6664",
-      "type": "library",
-      "name": "unpipe",
-      "version": "1.0.0",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:unpipe:unpipe:1.0.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/unpipe@1.0.0",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
       "bom-ref": "pkg:npm/unzipper@0.12.5?package-id=4415422049b87d67",
       "type": "library",
       "name": "unzipper",
@@ -17132,43 +13866,6 @@
       ],
       "cpe": "cpe:2.3:a:uuidjs:uuid:14.0.3:*:*:*:*:node.js:*:*",
       "purl": "pkg:npm/uuid@14.0.3",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/vary@1.1.2?package-id=0f1c13fe86aa75c6",
-      "type": "library",
-      "name": "vary",
-      "version": "1.1.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:vary:vary:1.1.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/vary@1.1.2",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -17307,7 +14004,7 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/which@2.0.2?package-id=d0b4d4df2e958d3a",
+      "bom-ref": "pkg:npm/which@2.0.2?package-id=414763db2a64d1aa",
       "type": "library",
       "name": "which",
       "version": "2.0.2",
@@ -17401,47 +14098,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/wrappy@1.0.2?package-id=bedcbb143c7ee746",
-      "type": "library",
-      "name": "wrappy",
-      "version": "1.0.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:wrappy:wrappy:1.0.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/wrappy@1.0.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
-    },
-    {
-      "bom-ref": "pkg:npm/ws@8.22.0?package-id=d94915b6c2e19e85",
+      "bom-ref": "pkg:npm/ws@8.23.1?package-id=1ceb905dff05e71d",
       "type": "library",
       "name": "ws",
-      "version": "8.22.0",
+      "version": "8.23.1",
       "licenses": [
         {
           "license": {
@@ -17449,8 +14109,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:ws_project:ws:8.22.0:*:*:*:*:node.js:*:*",
-      "purl": "pkg:npm/ws@8.22.0",
+      "cpe": "cpe:2.3:a:ws_project:ws:8.23.1:*:*:*:*:node.js:*:*",
+      "purl": "pkg:npm/ws@8.23.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -17752,95 +14412,6 @@
           "value": "/package-lock.json"
         }
       ]
-    },
-    {
-      "bom-ref": "pkg:npm/zod-to-json-schema@3.25.2?package-id=61cdfb2234c5af79",
-      "type": "library",
-      "name": "zod-to-json-schema",
-      "version": "3.25.2",
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "cpe": "cpe:2.3:a:zod-to-json-schema:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/zod-to-json-schema@3.25.2",
-      "properties": [
-        {
-          "name": "syft:package:foundBy",
-          "value": "javascript-lock-cataloger"
-        },
-        {
-          "name": "syft:package:language",
-          "value": "javascript"
-        },
-        {
-          "name": "syft:package:type",
-          "value": "npm"
-        },
-        {
-          "name": "syft:package:metadataType",
-          "value": "javascript-npm-package-lock-entry"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod-to-json-schema:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod_to_json_schema:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod_to_json_schema:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod-to-json:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod-to-json:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod_to_json:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod_to_json:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod-to:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod-to:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod_to:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod_to:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod:zod-to-json-schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:cpe23",
-          "value": "cpe:2.3:a:zod:zod_to_json_schema:3.25.2:*:*:*:*:*:*:*"
-        },
-        {
-          "name": "syft:location:0:path",
-          "value": "/package-lock.json"
-        }
-      ]
     }
   ],
   "dependencies": [
@@ -17952,12 +14523,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40hono/mcp@0.2.5?package-id=8938bd6e61baff34",
-      "dependsOn": [
-        "pkg:npm/pkce-challenge@5.0.1?package-id=ea8c63e778177d68"
-      ]
-    },
-    {
       "ref": "pkg:npm/%40jest/expect-utils@30.5.2?package-id=cab8772ec5391643",
       "dependsOn": [
         "pkg:npm/%40jest/get-type@30.5.0?package-id=18af0ecee7dd7af5"
@@ -17991,25 +14556,27 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40modelcontextprotocol/sdk@1.32.1?package-id=27bdcf43e38a1334",
+      "ref": "pkg:npm/%40modelcontextprotocol/client@2.4.0?package-id=1bf8576c65e68ce3",
       "dependsOn": [
-        "pkg:npm/%40hono/node-server@2.1.8?package-id=4a385e4bf0aefb5a",
-        "pkg:npm/ajv-formats@3.0.1?package-id=a9f9624d21a14fb7",
-        "pkg:npm/ajv@8.20.0?package-id=f834af5b78b8b4ec",
-        "pkg:npm/content-type@1.0.5?package-id=97c124b07ec3e060",
-        "pkg:npm/content-type@2.1.0?package-id=ea56f8cc892e442b",
-        "pkg:npm/cors@2.8.6?package-id=576731102e1ba9c0",
-        "pkg:npm/cross-spawn@7.0.6?package-id=dc1af905a5362b9d",
+        "pkg:npm/%40modelcontextprotocol/core@2.4.0?package-id=ca1e89b59a4ab453",
+        "pkg:npm/cross-spawn@7.1.2?package-id=7c0d679190eefd84",
         "pkg:npm/eventsource-parser@3.1.1?package-id=0311cf4ed99a3c1b",
-        "pkg:npm/eventsource@3.0.7?package-id=907d1152bee7dd22",
-        "pkg:npm/express-rate-limit@8.7.1?package-id=0aabf03adebb1870",
-        "pkg:npm/express@5.3.0?package-id=0e5b177262dd0e4d",
-        "pkg:npm/hono@4.13.18?package-id=e4010d438740631c",
-        "pkg:npm/jose@6.2.12?package-id=256109c03500152c",
-        "pkg:npm/json-schema-typed@8.0.2?package-id=32e07e826c169d53",
-        "pkg:npm/pkce-challenge@5.0.1?package-id=ea8c63e778177d68",
-        "pkg:npm/raw-body@3.0.2?package-id=022e061e7736f675",
-        "pkg:npm/zod-to-json-schema@3.25.2?package-id=61cdfb2234c5af79",
+        "pkg:npm/eventsource@3.0.7?package-id=5003e2a77b335c2a",
+        "pkg:npm/jose@6.2.19?package-id=0d1ebe261d9dfb19",
+        "pkg:npm/pkce-challenge@5.0.2?package-id=76a7e0b5ddcfb351",
+        "pkg:npm/zod@4.6.7?package-id=4ee4a886887dd62f"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40modelcontextprotocol/core@2.4.0?package-id=ca1e89b59a4ab453",
+      "dependsOn": [
+        "pkg:npm/zod@4.6.7?package-id=4ee4a886887dd62f"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40modelcontextprotocol/server@2.4.0?package-id=6a6367fab9447fea",
+      "dependsOn": [
+        "pkg:npm/%40modelcontextprotocol/core@2.4.0?package-id=ca1e89b59a4ab453",
         "pkg:npm/zod@4.6.7?package-id=4ee4a886887dd62f"
       ]
     },
@@ -18165,6 +14732,13 @@
       ]
     },
     {
+      "ref": "pkg:npm/%40types/pngjs@6.0.5?package-id=a2f5ff7c7ecdffa4",
+      "dependsOn": [
+        "pkg:npm/%40types/node@14.18.63?package-id=3b8066a8fb57644a",
+        "pkg:npm/%40types/node@26.6.5?package-id=397885147cb89220"
+      ]
+    },
+    {
       "ref": "pkg:npm/%40types/ws@8.18.2?package-id=918a582777552fb3",
       "dependsOn": [
         "pkg:npm/%40types/node@14.18.63?package-id=3b8066a8fb57644a",
@@ -18184,14 +14758,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/accepts@2.0.0?package-id=6648bf891c4938b3",
-      "dependsOn": [
-        "pkg:npm/mime-types@3.0.2?package-id=4a92946530fb91cb",
-        "pkg:npm/negotiator@1.1.0?package-id=887b58aeac9fe36b"
-      ]
-    },
-    {
-      "ref": "pkg:npm/agent?package-id=a576c6c5820090d8",
+      "ref": "pkg:npm/agent?package-id=bdb3f5185b081201",
       "dependsOn": [
         "pkg:npm/%40ai-sdk/groq@3.0.72?package-id=4553ca4ee2661481",
         "pkg:npm/%40ai-sdk/openai@3.0.125?package-id=c919641eab0da204",
@@ -18199,12 +14766,13 @@
         "pkg:npm/%40ai-sdk/provider@3.0.19?package-id=571e0a46588ae498",
         "pkg:npm/%40ai-sdk/provider@3.0.8?package-id=d6dce1d298f1be09",
         "pkg:npm/%40grpc/grpc-js@1.14.6?package-id=b8f9a49c190a07b8",
-        "pkg:npm/%40hono/mcp@0.2.5?package-id=8938bd6e61baff34",
         "pkg:npm/%40hono/node-server@2.1.8?package-id=4a385e4bf0aefb5a",
+        "pkg:npm/%40hyzyla/pdfium@3.0.0?package-id=a48006a3029ba041",
         "pkg:npm/%40logtape/hono@2.4.0?package-id=f7e7b792580f83fc",
         "pkg:npm/%40logtape/logtape@2.4.0?package-id=eee45118cc2233c6",
         "pkg:npm/%40mixmark-io/domino@2.2.0?package-id=cf4b4ebfdc624213",
-        "pkg:npm/%40modelcontextprotocol/sdk@1.32.1?package-id=27bdcf43e38a1334",
+        "pkg:npm/%40modelcontextprotocol/client@2.4.0?package-id=1bf8576c65e68ce3",
+        "pkg:npm/%40modelcontextprotocol/server@2.4.0?package-id=6a6367fab9447fea",
         "pkg:npm/%40openrouter/ai-sdk-provider@2.10.0?package-id=471f276d90502f41",
         "pkg:npm/%40opentelemetry/api@1.9.0?package-id=25dbed0dbf9af7c7",
         "pkg:npm/%40opentelemetry/api@1.9.1?package-id=d862bc5c97489c57",
@@ -18213,17 +14781,26 @@
         "pkg:npm/%40opentelemetry/resources@2.12.0?package-id=37ac53b227e457c5",
         "pkg:npm/%40opentelemetry/sdk-trace-node@2.12.0?package-id=30cbba6faef701df",
         "pkg:npm/%40opentelemetry/semantic-conventions@1.43.0?package-id=3ea6681c6222a2ab",
+        "pkg:npm/%40resvg/resvg-wasm@2.6.2?package-id=ab2980d93bd6ace2",
+        "pkg:npm/%40stacksjs/ts-webp@0.1.7?package-id=b000054f3600abbc",
         "pkg:npm/ai@6.0.142?package-id=e5d7f2ed013da104",
         "pkg:npm/cheerio@1.2.0?package-id=24f9e4c7ba0d25d9",
         "pkg:npm/exceljs@4.4.0?package-id=abe7a740762c8239",
         "pkg:npm/gpt-tokenizer@3.4.0?package-id=f33846e9fb3fa829",
         "pkg:npm/hono@4.13.18?package-id=e4010d438740631c",
         "pkg:npm/ioredis@5.10.1?package-id=bcd36b93cdd7e0a3",
+        "pkg:npm/jpeg-js@0.4.4?package-id=787229bcfc03a598",
+        "pkg:npm/jszip@3.10.2?package-id=1e1051bc5df9e1e5",
         "pkg:npm/mammoth@1.13.0?package-id=c1dc392c0cdd09ad",
+        "pkg:npm/marked@18.3.0?package-id=3013d997662db662",
         "pkg:npm/ollama-ai-provider-v2@3.6.0?package-id=744cb3cee5d045a3",
+        "pkg:npm/omggif@1.0.10?package-id=ae0b8af9ffa6935f",
+        "pkg:npm/pngjs@7.0.0?package-id=0fdabe10b625ecf0",
         "pkg:npm/turndown@7.2.4?package-id=de150d06a7caabb1",
+        "pkg:npm/undici@6.29.1?package-id=588e995bec8ac172",
+        "pkg:npm/undici@7.30.1?package-id=428fb2d5e4c9ab83",
         "pkg:npm/unpdf@1.8.1?package-id=884da1b02cba754b",
-        "pkg:npm/ws@8.22.0?package-id=d94915b6c2e19e85",
+        "pkg:npm/ws@8.23.1?package-id=1ceb905dff05e71d",
         "pkg:npm/zod@4.6.7?package-id=4ee4a886887dd62f"
       ]
     },
@@ -18237,21 +14814,6 @@
         "pkg:npm/%40ai-sdk/provider@3.0.8?package-id=d6dce1d298f1be09",
         "pkg:npm/%40opentelemetry/api@1.9.0?package-id=25dbed0dbf9af7c7",
         "pkg:npm/%40opentelemetry/api@1.9.1?package-id=d862bc5c97489c57"
-      ]
-    },
-    {
-      "ref": "pkg:npm/ajv-formats@3.0.1?package-id=a9f9624d21a14fb7",
-      "dependsOn": [
-        "pkg:npm/ajv@8.20.0?package-id=f834af5b78b8b4ec"
-      ]
-    },
-    {
-      "ref": "pkg:npm/ajv@8.20.0?package-id=f834af5b78b8b4ec",
-      "dependsOn": [
-        "pkg:npm/fast-deep-equal@3.1.3?package-id=a0346a310beb478a",
-        "pkg:npm/fast-uri@3.1.9?package-id=326b4f52c3593150",
-        "pkg:npm/json-schema-traverse@1.0.0?package-id=4d484ea9c65dff1b",
-        "pkg:npm/require-from-string@2.0.2?package-id=4a9cbdc5d92606c7"
       ]
     },
     {
@@ -18308,22 +14870,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/body-parser@2.4.0?package-id=67863443431b212f",
-      "dependsOn": [
-        "pkg:npm/bytes@3.1.2?package-id=d3e4c2005bffef75",
-        "pkg:npm/content-type@1.0.5?package-id=97c124b07ec3e060",
-        "pkg:npm/content-type@2.1.0?package-id=ea56f8cc892e442b",
-        "pkg:npm/debug@4.4.3?package-id=09d7405dbcbcac49",
-        "pkg:npm/http-errors@2.0.1?package-id=bb15fad7335601d5",
-        "pkg:npm/iconv-lite@0.6.3?package-id=6e387c2d4ffa6cad",
-        "pkg:npm/iconv-lite@0.7.3?package-id=3ee96f4850abeb4d",
-        "pkg:npm/on-finished@2.4.1?package-id=1d2c84071a9ec341",
-        "pkg:npm/qs@6.17.0?package-id=fcdea98c75c2a8f7",
-        "pkg:npm/raw-body@3.0.2?package-id=022e061e7736f675",
-        "pkg:npm/type-is@2.1.0?package-id=c01dcd4273ec9e12"
-      ]
-    },
-    {
       "ref": "pkg:npm/brace-expansion@5.0.12?package-id=6f581d903fa6a43a",
       "dependsOn": [
         "pkg:npm/balanced-match@4.0.4?package-id=702d5c544613a42c"
@@ -18334,20 +14880,6 @@
       "dependsOn": [
         "pkg:npm/base64-js@1.5.1?package-id=83be9a6e428baa70",
         "pkg:npm/ieee754@1.2.1?package-id=1dc54701f6827996"
-      ]
-    },
-    {
-      "ref": "pkg:npm/call-bind-apply-helpers@1.0.2?package-id=a6d2137ae75ef13f",
-      "dependsOn": [
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/function-bind@1.1.2?package-id=d9036fecd2ca2a81"
-      ]
-    },
-    {
-      "ref": "pkg:npm/call-bound@1.0.4?package-id=bb735dff6ba19fcc",
-      "dependsOn": [
-        "pkg:npm/call-bind-apply-helpers@1.0.2?package-id=a6d2137ae75ef13f",
-        "pkg:npm/get-intrinsic@1.3.0?package-id=7fcea0c31f79db7f"
       ]
     },
     {
@@ -18364,7 +14896,7 @@
       "dependsOn": [
         "pkg:npm/boolbase@1.0.0?package-id=37425fa81aac113f",
         "pkg:npm/css-select@5.2.2?package-id=d4f0987b15d146e4",
-        "pkg:npm/css-what@6.2.2?package-id=fdbfbcab2c498342",
+        "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
         "pkg:npm/domelementtype@2.3.0?package-id=323e4149efd5b728",
         "pkg:npm/domhandler@5.0.3?package-id=58bc83b7def0ec2d",
         "pkg:npm/domutils@3.2.2?package-id=8060042103a2e04b"
@@ -18381,7 +14913,7 @@
         "pkg:npm/htmlparser2@10.1.0?package-id=28ccacb8c3b40bc2",
         "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?package-id=b12223f76afb89fc",
         "pkg:npm/parse5-parser-stream@7.1.2?package-id=fa9bf3448701decd",
-        "pkg:npm/parse5@7.3.0?package-id=75c10baf5898ce1d",
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
         "pkg:npm/undici@6.29.1?package-id=588e995bec8ac172",
         "pkg:npm/undici@7.30.1?package-id=428fb2d5e4c9ab83",
         "pkg:npm/whatwg-mimetype@4.0.0?package-id=73c268780370fc25"
@@ -18427,13 +14959,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/cors@2.8.6?package-id=576731102e1ba9c0",
-      "dependsOn": [
-        "pkg:npm/object-assign@4.1.1?package-id=8726e89a62c4ea18",
-        "pkg:npm/vary@1.1.2?package-id=0f1c13fe86aa75c6"
-      ]
-    },
-    {
       "ref": "pkg:npm/crc32-stream@7.0.1?package-id=d7a283f49a1e8818",
       "dependsOn": [
         "pkg:npm/crc-32@1.2.2?package-id=4db98e5727dad5d7",
@@ -18444,18 +14969,18 @@
       ]
     },
     {
-      "ref": "pkg:npm/cross-spawn@7.0.6?package-id=dc1af905a5362b9d",
+      "ref": "pkg:npm/cross-spawn@7.1.2?package-id=7c0d679190eefd84",
       "dependsOn": [
-        "pkg:npm/path-key@3.1.1?package-id=4a48845bcc4f3108",
-        "pkg:npm/shebang-command@2.0.0?package-id=2f8993d6785e0801",
-        "pkg:npm/which@2.0.2?package-id=d0b4d4df2e958d3a"
+        "pkg:npm/path-key@3.1.1?package-id=f9cf628256388076",
+        "pkg:npm/shebang-command@2.0.0?package-id=14d8b5cbe6162ddd",
+        "pkg:npm/which@2.0.2?package-id=414763db2a64d1aa"
       ]
     },
     {
       "ref": "pkg:npm/css-select@5.2.2?package-id=d4f0987b15d146e4",
       "dependsOn": [
         "pkg:npm/boolbase@1.0.0?package-id=37425fa81aac113f",
-        "pkg:npm/css-what@6.2.2?package-id=fdbfbcab2c498342",
+        "pkg:npm/css-what@8.1.0?package-id=70be80958cd81b10",
         "pkg:npm/domhandler@5.0.3?package-id=58bc83b7def0ec2d",
         "pkg:npm/domutils@3.2.2?package-id=8060042103a2e04b",
         "pkg:npm/nth-check@2.1.1?package-id=26e4ceaf1ef752fd"
@@ -18473,8 +14998,8 @@
         "pkg:npm/domelementtype@2.3.0?package-id=323e4149efd5b728",
         "pkg:npm/domhandler@5.0.3?package-id=58bc83b7def0ec2d",
         "pkg:npm/entities@4.5.0?package-id=c671918f8db79663",
-        "pkg:npm/entities@6.0.1?package-id=7c74374f12042147",
-        "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276"
+        "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -18498,14 +15023,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/dunder-proto@1.0.1?package-id=f35e65bca750ab42",
-      "dependsOn": [
-        "pkg:npm/call-bind-apply-helpers@1.0.2?package-id=a6d2137ae75ef13f",
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/gopd@1.2.0?package-id=9c591266f4678ae7"
-      ]
-    },
-    {
       "ref": "pkg:npm/duplexer2@0.1.4?package-id=66f81116bcbd3b14",
       "dependsOn": [
         "pkg:npm/readable-stream@2.3.8?package-id=45088418abc5a560",
@@ -18518,14 +15035,7 @@
       "ref": "pkg:npm/encoding-sniffer@0.2.1?package-id=ac8ba7e0dc1cdf1f",
       "dependsOn": [
         "pkg:npm/iconv-lite@0.6.3?package-id=6e387c2d4ffa6cad",
-        "pkg:npm/iconv-lite@0.7.3?package-id=3ee96f4850abeb4d",
         "pkg:npm/whatwg-encoding@3.1.1?package-id=6285494f141c4974"
-      ]
-    },
-    {
-      "ref": "pkg:npm/es-object-atoms@1.1.2?package-id=68e90d4c637ccce3",
-      "dependsOn": [
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74"
       ]
     },
     {
@@ -18535,7 +15045,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/eventsource@3.0.7?package-id=907d1152bee7dd22",
+      "ref": "pkg:npm/eventsource@3.0.7?package-id=5003e2a77b335c2a",
       "dependsOn": [
         "pkg:npm/eventsource-parser@3.1.1?package-id=0311cf4ed99a3c1b"
       ]
@@ -18569,62 +15079,10 @@
       ]
     },
     {
-      "ref": "pkg:npm/express-rate-limit@8.7.1?package-id=0aabf03adebb1870",
-      "dependsOn": [
-        "pkg:npm/debug@4.4.3?package-id=09d7405dbcbcac49",
-        "pkg:npm/ip-address@10.7.5?package-id=3f9b2f807553402f"
-      ]
-    },
-    {
-      "ref": "pkg:npm/express@5.3.0?package-id=0e5b177262dd0e4d",
-      "dependsOn": [
-        "pkg:npm/accepts@2.0.0?package-id=6648bf891c4938b3",
-        "pkg:npm/body-parser@2.4.0?package-id=67863443431b212f",
-        "pkg:npm/content-disposition@2.0.1?package-id=1499c391083cd080",
-        "pkg:npm/content-type@1.0.5?package-id=97c124b07ec3e060",
-        "pkg:npm/content-type@2.1.0?package-id=ea56f8cc892e442b",
-        "pkg:npm/cookie-signature@1.2.2?package-id=4ddd8fe35012da5f",
-        "pkg:npm/cookie@0.7.2?package-id=b5fd03da186185ee",
-        "pkg:npm/debug@4.4.3?package-id=09d7405dbcbcac49",
-        "pkg:npm/depd@2.0.0?package-id=2ee4188e4473f841",
-        "pkg:npm/encodeurl@2.0.0?package-id=d91348183cd0b215",
-        "pkg:npm/escape-html@1.0.3?package-id=1e02676affb8db23",
-        "pkg:npm/etag@1.8.1?package-id=9a309b3165fdedc8",
-        "pkg:npm/finalhandler@2.1.1?package-id=8bad8d766b62a9c8",
-        "pkg:npm/fresh@2.0.0?package-id=decdfca8a914c97c",
-        "pkg:npm/http-errors@2.0.1?package-id=bb15fad7335601d5",
-        "pkg:npm/merge-descriptors@2.0.0?package-id=e02960ae7dc19fdf",
-        "pkg:npm/mime-types@3.0.2?package-id=4a92946530fb91cb",
-        "pkg:npm/on-finished@2.4.1?package-id=1d2c84071a9ec341",
-        "pkg:npm/once@1.4.0?package-id=a1574f5c516d36ab",
-        "pkg:npm/parseurl@1.3.3?package-id=267e225773a54e98",
-        "pkg:npm/proxy-addr@2.0.8?package-id=16afaaf2cfe8f71e",
-        "pkg:npm/qs@6.17.0?package-id=fcdea98c75c2a8f7",
-        "pkg:npm/range-parser@1.3.0?package-id=d180d86b9aa2d2d5",
-        "pkg:npm/router@2.2.0?package-id=009f9c348be6a554",
-        "pkg:npm/send@1.2.1?package-id=1cdfb6c7c6c3e4d0",
-        "pkg:npm/serve-static@2.2.1?package-id=62c451dc7c59e32d",
-        "pkg:npm/statuses@2.0.2?package-id=19b95a980e8d7eed",
-        "pkg:npm/type-is@2.1.0?package-id=c01dcd4273ec9e12",
-        "pkg:npm/vary@1.1.2?package-id=0f1c13fe86aa75c6"
-      ]
-    },
-    {
       "ref": "pkg:npm/fast-csv@4.3.6?package-id=f446c0e98a90033a",
       "dependsOn": [
         "pkg:npm/%40fast-csv/format@4.3.5?package-id=1067a87a6fd7f202",
         "pkg:npm/%40fast-csv/parse@4.3.6?package-id=d2602521a86b0b88"
-      ]
-    },
-    {
-      "ref": "pkg:npm/finalhandler@2.1.1?package-id=8bad8d766b62a9c8",
-      "dependsOn": [
-        "pkg:npm/debug@4.4.3?package-id=09d7405dbcbcac49",
-        "pkg:npm/encodeurl@2.0.0?package-id=d91348183cd0b215",
-        "pkg:npm/escape-html@1.0.3?package-id=1e02676affb8db23",
-        "pkg:npm/on-finished@2.4.1?package-id=1d2c84071a9ec341",
-        "pkg:npm/parseurl@1.3.3?package-id=267e225773a54e98",
-        "pkg:npm/statuses@2.0.2?package-id=19b95a980e8d7eed"
       ]
     },
     {
@@ -18636,62 +15094,18 @@
       ]
     },
     {
-      "ref": "pkg:npm/get-intrinsic@1.3.0?package-id=7fcea0c31f79db7f",
-      "dependsOn": [
-        "pkg:npm/call-bind-apply-helpers@1.0.2?package-id=a6d2137ae75ef13f",
-        "pkg:npm/es-define-property@1.0.1?package-id=ff4ca55380f5d9bd",
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/es-object-atoms@1.1.2?package-id=68e90d4c637ccce3",
-        "pkg:npm/function-bind@1.1.2?package-id=d9036fecd2ca2a81",
-        "pkg:npm/get-proto@1.0.1?package-id=7932cd483a83efa3",
-        "pkg:npm/gopd@1.2.0?package-id=9c591266f4678ae7",
-        "pkg:npm/has-symbols@1.1.0?package-id=b17288374efd62e0",
-        "pkg:npm/hasown@2.0.4?package-id=412951afa1e49469",
-        "pkg:npm/math-intrinsics@1.1.0?package-id=5688128652d34925"
-      ]
-    },
-    {
-      "ref": "pkg:npm/get-proto@1.0.1?package-id=7932cd483a83efa3",
-      "dependsOn": [
-        "pkg:npm/dunder-proto@1.0.1?package-id=f35e65bca750ab42",
-        "pkg:npm/es-object-atoms@1.1.2?package-id=68e90d4c637ccce3"
-      ]
-    },
-    {
-      "ref": "pkg:npm/hasown@2.0.4?package-id=412951afa1e49469",
-      "dependsOn": [
-        "pkg:npm/function-bind@1.1.2?package-id=d9036fecd2ca2a81"
-      ]
-    },
-    {
       "ref": "pkg:npm/htmlparser2@10.1.0?package-id=28ccacb8c3b40bc2",
       "dependsOn": [
         "pkg:npm/domelementtype@2.3.0?package-id=323e4149efd5b728",
         "pkg:npm/domhandler@5.0.3?package-id=58bc83b7def0ec2d",
         "pkg:npm/domutils@3.2.2?package-id=8060042103a2e04b",
         "pkg:npm/entities@4.5.0?package-id=c671918f8db79663",
-        "pkg:npm/entities@6.0.1?package-id=7c74374f12042147",
-        "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276"
-      ]
-    },
-    {
-      "ref": "pkg:npm/http-errors@2.0.1?package-id=bb15fad7335601d5",
-      "dependsOn": [
-        "pkg:npm/depd@2.0.0?package-id=2ee4188e4473f841",
-        "pkg:npm/inherits@2.0.4?package-id=33a80f76fd2d0cc6",
-        "pkg:npm/setprototypeof@1.2.0?package-id=7901f400199fe9a2",
-        "pkg:npm/statuses@2.0.2?package-id=19b95a980e8d7eed",
-        "pkg:npm/toidentifier@1.0.1?package-id=1d98071ab4e6a148"
+        "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
       "ref": "pkg:npm/iconv-lite@0.6.3?package-id=6e387c2d4ffa6cad",
-      "dependsOn": [
-        "pkg:npm/safer-buffer@2.1.2?package-id=ada4571adde331f9"
-      ]
-    },
-    {
-      "ref": "pkg:npm/iconv-lite@0.7.3?package-id=3ee96f4850abeb4d",
       "dependsOn": [
         "pkg:npm/safer-buffer@2.1.2?package-id=ada4571adde331f9"
       ]
@@ -18820,23 +15234,10 @@
       ]
     },
     {
-      "ref": "pkg:npm/mime-types@3.0.2?package-id=4a92946530fb91cb",
+      "ref": "pkg:npm/minimatch@11.0.10?package-id=c4c77e3031f5bc28",
       "dependsOn": [
-        "pkg:npm/mime-db@1.54.0?package-id=ad2e8cc084cccd2a"
-      ]
-    },
-    {
-      "ref": "pkg:npm/minimatch@11.0.3?package-id=1eb1e77dccf4109e",
-      "dependsOn": [
-        "pkg:npm/%40isaacs/nonrecursive-glob-match@1.0.3?package-id=8a48602a2c30cdd8",
+        "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?package-id=a39aab703f09f16b",
         "pkg:npm/brace-expansion@5.0.12?package-id=6f581d903fa6a43a"
-      ]
-    },
-    {
-      "ref": "pkg:npm/negotiator@1.1.0?package-id=887b58aeac9fe36b",
-      "dependsOn": [
-        "pkg:npm/content-type@1.0.5?package-id=97c124b07ec3e060",
-        "pkg:npm/content-type@2.1.0?package-id=ea56f8cc892e442b"
       ]
     },
     {
@@ -18855,36 +15256,24 @@
       ]
     },
     {
-      "ref": "pkg:npm/on-finished@2.4.1?package-id=1d2c84071a9ec341",
-      "dependsOn": [
-        "pkg:npm/ee-first@1.1.1?package-id=b6e8af0a898c2ccc"
-      ]
-    },
-    {
-      "ref": "pkg:npm/once@1.4.0?package-id=a1574f5c516d36ab",
-      "dependsOn": [
-        "pkg:npm/wrappy@1.0.2?package-id=bedcbb143c7ee746"
-      ]
-    },
-    {
       "ref": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?package-id=b12223f76afb89fc",
       "dependsOn": [
         "pkg:npm/domhandler@5.0.3?package-id=58bc83b7def0ec2d",
-        "pkg:npm/parse5@7.3.0?package-id=75c10baf5898ce1d"
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86"
       ]
     },
     {
       "ref": "pkg:npm/parse5-parser-stream@7.1.2?package-id=fa9bf3448701decd",
       "dependsOn": [
-        "pkg:npm/parse5@7.3.0?package-id=75c10baf5898ce1d"
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86"
       ]
     },
     {
-      "ref": "pkg:npm/parse5@7.3.0?package-id=75c10baf5898ce1d",
+      "ref": "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
       "dependsOn": [
         "pkg:npm/entities@4.5.0?package-id=c671918f8db79663",
-        "pkg:npm/entities@6.0.1?package-id=7c74374f12042147",
-        "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276"
+        "pkg:npm/entities@7.0.1?package-id=5ccc268f1d08b276",
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -18910,30 +15299,6 @@
         "pkg:npm/%40types/node@14.18.63?package-id=3b8066a8fb57644a",
         "pkg:npm/%40types/node@26.6.5?package-id=397885147cb89220",
         "pkg:npm/long@5.3.2?package-id=0554eaf3a0df9394"
-      ]
-    },
-    {
-      "ref": "pkg:npm/proxy-addr@2.0.8?package-id=16afaaf2cfe8f71e",
-      "dependsOn": [
-        "pkg:npm/forwarded@0.2.0?package-id=c7fee35562c6af2b",
-        "pkg:npm/ipaddr.js@1.9.1?package-id=e1525f8509b6f70a"
-      ]
-    },
-    {
-      "ref": "pkg:npm/qs@6.17.0?package-id=fcdea98c75c2a8f7",
-      "dependsOn": [
-        "pkg:npm/es-define-property@1.0.1?package-id=ff4ca55380f5d9bd",
-        "pkg:npm/side-channel@1.1.1?package-id=c2762c1438059cff"
-      ]
-    },
-    {
-      "ref": "pkg:npm/raw-body@3.0.2?package-id=022e061e7736f675",
-      "dependsOn": [
-        "pkg:npm/bytes@3.1.2?package-id=d3e4c2005bffef75",
-        "pkg:npm/http-errors@2.0.1?package-id=bb15fad7335601d5",
-        "pkg:npm/iconv-lite@0.6.3?package-id=6e387c2d4ffa6cad",
-        "pkg:npm/iconv-lite@0.7.3?package-id=3ee96f4850abeb4d",
-        "pkg:npm/unpipe@1.0.0?package-id=d4586dc7053e6664"
       ]
     },
     {
@@ -18991,23 +15356,13 @@
     {
       "ref": "pkg:npm/readdir-glob@3.0.0?package-id=beb115facc7b1371",
       "dependsOn": [
-        "pkg:npm/minimatch@11.0.3?package-id=1eb1e77dccf4109e"
+        "pkg:npm/minimatch@11.0.10?package-id=c4c77e3031f5bc28"
       ]
     },
     {
       "ref": "pkg:npm/redis-parser@3.0.0?package-id=188e5dba55921216",
       "dependsOn": [
         "pkg:npm/redis-errors@1.2.0?package-id=ab101e383839d894"
-      ]
-    },
-    {
-      "ref": "pkg:npm/router@2.2.0?package-id=009f9c348be6a554",
-      "dependsOn": [
-        "pkg:npm/debug@4.4.3?package-id=09d7405dbcbcac49",
-        "pkg:npm/depd@2.0.0?package-id=2ee4188e4473f841",
-        "pkg:npm/is-promise@4.0.0?package-id=35ba194d0c1a002d",
-        "pkg:npm/parseurl@1.3.3?package-id=267e225773a54e98",
-        "pkg:npm/path-to-regexp@8.4.2?package-id=6c6e5fd25d0a8900"
       ]
     },
     {
@@ -19023,70 +15378,9 @@
       ]
     },
     {
-      "ref": "pkg:npm/send@1.2.1?package-id=1cdfb6c7c6c3e4d0",
+      "ref": "pkg:npm/shebang-command@2.0.0?package-id=14d8b5cbe6162ddd",
       "dependsOn": [
-        "pkg:npm/debug@4.4.3?package-id=09d7405dbcbcac49",
-        "pkg:npm/encodeurl@2.0.0?package-id=d91348183cd0b215",
-        "pkg:npm/escape-html@1.0.3?package-id=1e02676affb8db23",
-        "pkg:npm/etag@1.8.1?package-id=9a309b3165fdedc8",
-        "pkg:npm/fresh@2.0.0?package-id=decdfca8a914c97c",
-        "pkg:npm/http-errors@2.0.1?package-id=bb15fad7335601d5",
-        "pkg:npm/mime-types@3.0.2?package-id=4a92946530fb91cb",
-        "pkg:npm/ms@2.1.3?package-id=4398d1c1a9f982b5",
-        "pkg:npm/on-finished@2.4.1?package-id=1d2c84071a9ec341",
-        "pkg:npm/range-parser@1.3.0?package-id=d180d86b9aa2d2d5",
-        "pkg:npm/statuses@2.0.2?package-id=19b95a980e8d7eed"
-      ]
-    },
-    {
-      "ref": "pkg:npm/serve-static@2.2.1?package-id=62c451dc7c59e32d",
-      "dependsOn": [
-        "pkg:npm/encodeurl@2.0.0?package-id=d91348183cd0b215",
-        "pkg:npm/escape-html@1.0.3?package-id=1e02676affb8db23",
-        "pkg:npm/parseurl@1.3.3?package-id=267e225773a54e98",
-        "pkg:npm/send@1.2.1?package-id=1cdfb6c7c6c3e4d0"
-      ]
-    },
-    {
-      "ref": "pkg:npm/shebang-command@2.0.0?package-id=2f8993d6785e0801",
-      "dependsOn": [
-        "pkg:npm/shebang-regex@3.0.0?package-id=42e2e5d4622389b2"
-      ]
-    },
-    {
-      "ref": "pkg:npm/side-channel-list@1.0.1?package-id=bde204631a71ec9d",
-      "dependsOn": [
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/object-inspect@1.13.4?package-id=fda191deb49ff60f"
-      ]
-    },
-    {
-      "ref": "pkg:npm/side-channel-map@1.0.1?package-id=80f77f9e133664ba",
-      "dependsOn": [
-        "pkg:npm/call-bound@1.0.4?package-id=bb735dff6ba19fcc",
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/get-intrinsic@1.3.0?package-id=7fcea0c31f79db7f",
-        "pkg:npm/object-inspect@1.13.4?package-id=fda191deb49ff60f"
-      ]
-    },
-    {
-      "ref": "pkg:npm/side-channel-weakmap@1.0.2?package-id=38bcfddc6894011e",
-      "dependsOn": [
-        "pkg:npm/call-bound@1.0.4?package-id=bb735dff6ba19fcc",
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/get-intrinsic@1.3.0?package-id=7fcea0c31f79db7f",
-        "pkg:npm/object-inspect@1.13.4?package-id=fda191deb49ff60f",
-        "pkg:npm/side-channel-map@1.0.1?package-id=80f77f9e133664ba"
-      ]
-    },
-    {
-      "ref": "pkg:npm/side-channel@1.1.1?package-id=c2762c1438059cff",
-      "dependsOn": [
-        "pkg:npm/es-errors@1.3.0?package-id=c843d7d8a902ed74",
-        "pkg:npm/object-inspect@1.13.4?package-id=fda191deb49ff60f",
-        "pkg:npm/side-channel-list@1.0.1?package-id=bde204631a71ec9d",
-        "pkg:npm/side-channel-map@1.0.1?package-id=80f77f9e133664ba",
-        "pkg:npm/side-channel-weakmap@1.0.2?package-id=38bcfddc6894011e"
+        "pkg:npm/shebang-regex@3.0.0?package-id=b86e26fe1fc6c7c9"
       ]
     },
     {
@@ -19178,15 +15472,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/type-is@2.1.0?package-id=c01dcd4273ec9e12",
-      "dependsOn": [
-        "pkg:npm/content-type@1.0.5?package-id=97c124b07ec3e060",
-        "pkg:npm/content-type@2.1.0?package-id=ea56f8cc892e442b",
-        "pkg:npm/media-typer@1.1.1?package-id=9f343156ff891bf2",
-        "pkg:npm/mime-types@3.0.2?package-id=4a92946530fb91cb"
-      ]
-    },
-    {
       "ref": "pkg:npm/unzipper@0.12.5?package-id=4415422049b87d67",
       "dependsOn": [
         "pkg:npm/bluebird@3.7.2?package-id=b5babd1c459e1561",
@@ -19199,14 +15484,13 @@
     {
       "ref": "pkg:npm/whatwg-encoding@3.1.1?package-id=6285494f141c4974",
       "dependsOn": [
-        "pkg:npm/iconv-lite@0.6.3?package-id=6e387c2d4ffa6cad",
-        "pkg:npm/iconv-lite@0.7.3?package-id=3ee96f4850abeb4d"
+        "pkg:npm/iconv-lite@0.6.3?package-id=6e387c2d4ffa6cad"
       ]
     },
     {
-      "ref": "pkg:npm/which@2.0.2?package-id=d0b4d4df2e958d3a",
+      "ref": "pkg:npm/which@2.0.2?package-id=414763db2a64d1aa",
       "dependsOn": [
-        "pkg:npm/isexe@2.0.0?package-id=a3ea9c92c591bbbb"
+        "pkg:npm/isexe@2.0.0?package-id=18556628c2ed871d"
       ]
     },
     {

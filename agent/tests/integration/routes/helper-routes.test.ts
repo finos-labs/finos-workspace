@@ -5,14 +5,16 @@ interface Call {
   prompt: string;
   model?: string;
   maxTokens?: number;
+  personalOpenAiKey?: string;
+  call?: unknown;
 }
 const calls: Call[] = [];
 mock.module("../../../src/lib/llm.ts", { exports: {
   singleShotLlm: async (
     prompt: string,
-    opts?: { model?: string; maxTokens?: number; onUsage?: (u: { inputTokens: number; outputTokens: number; totalTokens: number }) => void },
+    opts?: { model?: string; personalOpenAiKey?: string; maxTokens?: number; call?: unknown; onUsage?: (u: { inputTokens: number; outputTokens: number; totalTokens: number }) => void },
   ) => {
-    calls.push({ prompt, model: opts?.model, maxTokens: opts?.maxTokens });
+    calls.push({ prompt, model: opts?.model, maxTokens: opts?.maxTokens, personalOpenAiKey: opts?.personalOpenAiKey, call: opts?.call });
     if (!(opts?.model || process.env.DEFAULT_MODEL)) throw new Error("No model configured: set DEFAULT_MODEL.");
     opts?.onUsage?.({ inputTokens: 1, outputTokens: 1, totalTokens: 2 });
     return "A title";
@@ -33,6 +35,7 @@ const { loadConfig } = await import("../../../src/lib/config.ts");
 const { createLimits } = await import("../../../src/auth/limits.ts");
 const { createLocalStore } = await import("../../../src/lib/store.ts");
 import type { Authorization, Result, WorkspaceClient } from "../../../src/auth/workspace-client.ts";
+import { QWEN3_SHOW, startFakeOllama } from "../../helpers/fake-ollama.ts";
 
 const ENV = {
   WORKSPACE_API_URL: "http://api:8000",
@@ -79,6 +82,9 @@ function setup(extraEnv: Record<string, string> = {}) {
     app,
     authorized,
     tokens,
+    setPersonalKey: (key: string) => {
+      authorization = () => ({ ok: true, value: { allowed: true, deniedModel: null, deniedTools: [], disabledCapabilities: [], personalOpenAiKey: key } });
+    },
     denyModel: (denied: string) =>
       void (authorization = (model) => ({ ok: true, value: { allowed: model !== denied, deniedModel: model === denied ? denied : null, deniedTools: [], disabledCapabilities: [] } })),
   };
@@ -113,14 +119,14 @@ describe("the model of a helper", () => {
     const res = await post(t.app, TITLE, titleBody());
     expect(res.status).toBe(200);
     expect(modelsUsed()).toEqual(["test-provider:test-model"]);
-    expect(t.authorized).toHaveLength(0);
+    expect(t.authorized).toEqual([{ model: ENV.DEFAULT_MODEL, tools: [] }]);
   });
 
   it("is the default when the client names a model the deployment does not offer", async () => {
     const t = setup();
     await post(t.app, TITLE, titleBody("openai:an-expensive-model"));
     expect(modelsUsed()).toEqual(["test-provider:test-model"]);
-    expect(t.authorized).toHaveLength(0);
+    expect(t.authorized).toEqual([{ model: ENV.DEFAULT_MODEL, tools: [] }]);
   });
 
   it("is the model the client names when the deployment offers it and the user's roles allow it", async () => {
@@ -134,8 +140,16 @@ describe("the model of a helper", () => {
     const t = setup();
     t.denyModel("test-provider:role-denied");
     await post(t.app, TITLE, titleBody("test-provider:role-denied"));
-    expect(t.authorized).toHaveLength(1);
+    expect(t.authorized.map((request) => request.model)).toEqual(["test-provider:role-denied", ENV.DEFAULT_MODEL]);
     expect(modelsUsed()).toEqual(["test-provider:test-model"]);
+  });
+
+  it("uses the non-model fallback when the user's role denies the default", async () => {
+    const t = setup();
+    t.denyModel(ENV.DEFAULT_MODEL);
+    expect(await (await post(t.app, TITLE, titleBody())).json()).toBe("New Chat");
+    expect(calls).toHaveLength(0);
+    expect(t.tokens).toHaveLength(0);
   });
 
   it("holds for every helper route", async () => {
@@ -155,11 +169,67 @@ describe("the model of a helper", () => {
   });
 });
 
+describe("the chat's model settings on its title", () => {
+  const QWEN3 = "ollama:qwen3:0.6b";
+  const settingsBody = (model: string, model_settings: Record<string, number | string>) => ({ ...titleBody(model), model_settings });
+
+  async function withOllama(run: (t: ReturnType<typeof setup>) => Promise<void>) {
+    const ollama = await startFakeOllama({ "qwen3:0.6b": QWEN3_SHOW });
+    const saved = process.env.OLLAMA_BASE_URL;
+    process.env.OLLAMA_BASE_URL = ollama.baseUrl;
+    try {
+      await run(setup({ AGENT_MODELS: QWEN3 }));
+    } finally {
+      if (saved === undefined) delete process.env.OLLAMA_BASE_URL;
+      else process.env.OLLAMA_BASE_URL = saved;
+      await ollama.close();
+    }
+  }
+
+  it("reach the model when the helper uses the model that the request names", async () => {
+    await withOllama(async (t) => {
+      const res = await post(t.app, TITLE, settingsBody(QWEN3, { num_ctx: 16384, thinking: "off" }));
+      expect(await res.json()).toBe("A title");
+      expect(calls.at(-1)).toMatchObject({ model: QWEN3, call: { extraBody: { options: { num_ctx: 16384 }, think: false } } });
+    });
+  });
+
+  it("are left out when the helper falls back to the default model", async () => {
+    await withOllama(async (t) => {
+      await post(t.app, TITLE, settingsBody("ollama:not-offered", { num_ctx: 16384 }));
+      expect(calls.at(-1)).toMatchObject({ model: ENV.DEFAULT_MODEL, call: undefined });
+    });
+  });
+
+  it("are left out when the model does not take them, and the chat still gets its title", async () => {
+    await withOllama(async (t) => {
+      const res = await post(t.app, TITLE, settingsBody(QWEN3, { num_ctx: 65536 }));
+      expect(await res.json()).toBe("A title");
+      expect(calls.at(-1)).toMatchObject({ model: QWEN3, call: undefined });
+    });
+  });
+
+  it("are refused when they are not parameter values", async () => {
+    const t = setup();
+    const res = await post(t.app, TITLE, { ...titleBody(), model_settings: { temperature: { nested: true } } });
+    expect(res.status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("the tokens of a helper", () => {
   it("count against the user who asked", async () => {
     const t = setup();
     await post(t.app, TITLE, titleBody());
     expect(t.tokens).toEqual([["alice-token", 2]]);
+  });
+
+  it("uses the user's authorized OpenAI credential for a personal helper call", async () => {
+    const t = setup({ AGENT_MODELS: "openai:test" });
+    t.setPersonalKey("test-key");
+    await post(t.app, TITLE, titleBody("openai:test"));
+    expect(calls.at(-1)).toMatchObject({ model: "openai:test", personalOpenAiKey: "test-key" });
+    expect(t.tokens).toHaveLength(0);
   });
 
   it("are counted for the file helper too", async () => {
@@ -238,7 +308,7 @@ describe("a helper with no model at all", () => {
     delete process.env.DEFAULT_MODEL;
     const res = await post(t.app, TITLE, titleBody("openai:not-offered"));
     expect(res.status).toBe(200);
-    expect(modelsUsed()).toEqual([undefined]);
+    expect(modelsUsed()).toEqual([]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { get } from "lodash";
 import { useCallback } from "react";
 import { useParams } from "react-router-dom";
@@ -6,6 +7,7 @@ import { getPreSignedUrl } from "~/api/auth.api";
 import * as workspaceApi from "~/api/workspace.api";
 import type { ParamDefT, StoredParamValue, WidgetT } from "~/components/types";
 import type { WidgetId } from "~/components/Widgets";
+import { readMcpAppData } from "~/components/Widgets/McpApp/mcpAppWidgets";
 import { getAiApiUrl } from "~/lib/constants";
 import { getIframeWidget } from "~/lib/iframeWidgetRegistry";
 import { getConfig } from "~/lib/runtimeConfig";
@@ -15,7 +17,6 @@ import { useShallowAuthStore } from "~/lib/state/auth";
 import {
   type ArtifactT,
   type Citation,
-  type Copilot,
   type CopilotCommandResultT,
   CopilotDataSchema,
   type CopilotDataT,
@@ -24,12 +25,13 @@ import {
   type CopilotFunctionCallError,
   type DataUrl,
   useCopilotStore,
-  useShallowCopilotStore,
 } from "~/lib/state/copilot";
+import { getCopilotAccess } from "~/lib/state/copilotAccess";
 import {
   type DashboardWidgetData,
   useShallowCopilotDataStore,
 } from "~/lib/state/copilotData";
+import { useMcpToolsStore } from "~/lib/state/mcpTools";
 import { useSharedAppStore } from "~/lib/state/sharedApp";
 import { useShallowThemeStore } from "~/lib/state/theme";
 import {
@@ -39,8 +41,11 @@ import {
   type ParamOptionQueryResultT,
   type ParamOptionQueryT,
   paramOptionQueryResult,
-  type TaskRequest,
 } from "~/lib/utils";
+import {
+  CHAT_ARTIFACT_WIDGET_PREFIX,
+  findChatArtifactWidget,
+} from "~/lib/utils/chatArtifactWidget";
 import { fetchRequest } from "~/lib/utils/fetch";
 import { rowsOf } from "~/lib/utils/rawRows";
 import { toError } from "~/lib/utils/utils";
@@ -52,7 +57,8 @@ import {
   buildWidgetRequest,
   type RequestProblem,
 } from "~/lib/utils/widgetRequest";
-import { widgetRows } from "~/lib/widgetRowsRegistry";
+import { widgetContext, widgetRows } from "~/lib/widgetRowsRegistry";
+import { fileAnswerOf } from "~/plugins/fileAnswer";
 import { resolveVizHandler } from "~/plugins/registry";
 import { buildHtmlWidget, buildNoteWidget } from "./buildWidget";
 import { useShallowAppWidgetsStore } from "./useGetAppWidgets";
@@ -63,6 +69,8 @@ const aiCopilotAiEnhancementsFF =
   getConfig().copilot.enabled && getConfig().copilot.aiEnhancements;
 
 type DashboardCommandOptions = {
+  chatUuid?: string;
+  signal?: AbortSignal;
   dashboardId?: string | null;
 };
 
@@ -161,6 +169,7 @@ async function parseResponseBody(
   widgetType?: WidgetT["type"],
 ): Promise<unknown> {
   const contentType = response.headers.get("content-type") || "";
+  if (binaryFileFormat(contentType)) return fileAnswerOf(response, response.url);
   const isHtml =
     widgetType === "html" ||
     contentType.includes("text/html") ||
@@ -247,11 +256,6 @@ export function useFunctionCall() {
     [getAppWidget],
   );
 
-  const { externalCopilotHolders, selectedCopilot } = useShallowCopilotStore((s) => ({
-    externalCopilotHolders: s.externalCopilotHolders,
-    selectedCopilot: s.selectedCopilot,
-  }));
-
   const { checkWidgetSignature } = useShallowCopilotDataStore((s) => ({
     checkWidgetSignature: s.checkWidgetSignature,
   }));
@@ -281,9 +285,37 @@ export function useFunctionCall() {
   const getWidgetData = useCallback(
     async (
       dataSources: DataSourceT[],
+      chatUuid = useCopilotStore.getState().getCurrentChat().uuid,
     ): Promise<(CopilotDataT | CopilotFunctionCallError)[]> => {
       const finalResults: (CopilotDataT | CopilotFunctionCallError)[] = [];
       for (const dataSource of dataSources) {
+        if (
+          dataSource.origin === "Workspace" &&
+          dataSource.id.startsWith(CHAT_ARTIFACT_WIDGET_PREFIX)
+        ) {
+          const chat = useCopilotStore.getState().getChat(chatUuid);
+          const artifact = chat && findChatArtifactWidget(chat, dataSource.id);
+          finalResults.push(
+            !artifact
+              ? {
+                  error_type: CopilotErrorType.NOT_FOUND,
+                  content: "Chat artifact not found",
+                }
+              : artifact.type === "plugin"
+                ? pluginArtifactData(artifact)
+                : {
+                    items: [
+                      {
+                        content: artifact.content,
+                        data_format: { data_type: "object", parse_as: artifact.type },
+                      },
+                    ],
+                  },
+          );
+          continue;
+        }
+
+        let liveContext: Promise<unknown> | undefined;
         if (dataSource.origin !== "the backend") {
           const { origin, id, input_args } = dataSource;
           const widgetUuid = dataSource.widget_uuid;
@@ -295,14 +327,18 @@ export function useFunctionCall() {
               args: input_args,
             })
           ) {
+            liveContext = widgetContext(widgetUuid)?.catch(() => undefined);
             const rows = widgetRows(widgetUuid);
             if (rows) {
               finalResults.push(
-                await rows.then(convertToCopilotData, (error) =>
-                  toFunctionCallError(
-                    error,
-                    `Reading the rows of ${describeDataSource(dataSource)} failed.`,
+                await withWidgetContext(
+                  await rows.then(convertToCopilotData, (error) =>
+                    toFunctionCallError(
+                      error,
+                      `Reading the rows of ${describeDataSource(dataSource)} failed.`,
+                    ),
                   ),
+                  liveContext,
                 ),
               );
               continue;
@@ -314,7 +350,12 @@ export function useFunctionCall() {
               );
               const cachedData = widgetData?.data;
               if (widgetData && isTruthy(cachedData)) {
-                finalResults.push(convertToCopilotData(cachedData));
+                finalResults.push(
+                  await withWidgetContext(
+                    convertToCopilotData(cachedData),
+                    liveContext,
+                  ),
+                );
                 continue;
               }
             } catch (error) {
@@ -334,6 +375,25 @@ export function useFunctionCall() {
               CopilotErrorType.NOT_FOUND,
               "Tab widgets cannot be used directly for data fetching. They should be expanded into their constituent widgets.",
             );
+          }
+
+          const appWidget = dataSource.widget_uuid
+            ? (useAppStore.getState().getWidgetById(dataSource.widget_uuid) ??
+              useSharedAppStore.getState().getWidgetById(dataSource.widget_uuid))
+            : undefined;
+          if (appWidget?.type === "mcp_app") {
+            const mcp = useMcpToolsStore.getState();
+            const appData = await readMcpAppData(
+              appWidget,
+              (dataSource.input_args ?? {}) as Record<string, StoredParamValue>,
+              mcp.servers,
+              getCopilotAccess(),
+              mcp.mcpConnectionRegistry,
+            );
+            finalResults.push(
+              await withWidgetContext(convertToCopilotData(appData), liveContext),
+            );
+            continue;
           }
 
           let result: unknown = null;
@@ -356,7 +416,9 @@ export function useFunctionCall() {
               );
               break;
           }
-          finalResults.push(convertToCopilotData(result));
+          finalResults.push(
+            await withWidgetContext(convertToCopilotData(result), liveContext),
+          );
         } catch (error) {
           console.error("Error fetching data", error);
           finalResults.push(
@@ -370,6 +432,7 @@ export function useFunctionCall() {
       return finalResults;
     },
     [
+      currentDashboardId,
       getWidgetFromBackend,
       getDashboardWidgetData,
       checkWidgetSignature,
@@ -554,69 +617,14 @@ export function useFunctionCall() {
     [currentDashboardId],
   );
 
-  const assignTasksToAgents = useCallback(
-    async (
-      tasks: TaskRequest[],
-      forwardMessageToAi: (
-        message: string,
-        fromAgentId: string,
-        targetAgent: Copilot,
-      ) => Promise<void>,
-    ): Promise<CopilotCommandResultT[]> => {
-      const finalResults: CopilotCommandResultT[] = [];
-      const sourceAgentId = selectedCopilot?.id;
-
-      if (!sourceAgentId) {
-        return tasks.map((task) => ({
-          status: "error",
-          message: `Cannot assign task '${task.id}' without an active source agent.`,
-        }));
-      }
-
-      for (const task of tasks) {
-        try {
-          const holder = externalCopilotHolders.find(
-            (holder) =>
-              holder.enabled !== false && holder.url === task.assigned_holder_url,
-          );
-          const agent = holder?.copilots?.find(
-            (copilot) => copilot.id === task.assigned_agent_id,
-          );
-
-          if (!agent) {
-            finalResults.push({
-              status: "error",
-              message: `Agent with id '${task.assigned_agent_id}' not found`,
-            });
-            continue;
-          }
-
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          await forwardMessageToAi(task.description, sourceAgentId, agent);
-
-          finalResults.push({
-            status: "success",
-            message: `Task '${task.id}' finished by agent '${agent.name}' from holder '${task.assigned_holder_url}' and with id '${task.assigned_agent_id}'`,
-          });
-        } catch (error) {
-          console.error("Error finding agent", error);
-          finalResults.push({
-            status: "error",
-            message: `Error processing task with id '${task.id}': ${toError(error).message}`,
-          });
-        }
-      }
-      return finalResults;
-    },
-    [externalCopilotHolders, selectedCopilot],
-  );
-
   const addGenerativeWidget = useCallback(
     async (
       config: AddGenerativeWidgetInputArgumentsT,
       options: DashboardCommandOptions = {},
     ): Promise<CopilotCommandResultT[]> => {
       const { widget_type, data, name, inner_tab } = config;
+      const chatUuid =
+        options.chatUuid ?? useCopilotStore.getState().getCurrentChat().uuid;
       const description = config.description ?? undefined;
       const dashboardId = options.dashboardId || currentDashboardId;
       const dashboard = useAppStore.getState().items?.[dashboardId];
@@ -698,6 +706,7 @@ export function useFunctionCall() {
           const response = await fetchAgent(
             `${getAiApiUrl()}/v1/generate/widget_info`,
             {
+              signal: options.signal,
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -718,9 +727,11 @@ export function useFunctionCall() {
             newWidget = { ...newWidget, description: aiInfo.description };
           }
         } catch (e) {
+          options.signal?.throwIfAborted();
           console.warn("[GenerativeWidget] Failed to fetch AI widget info:", e);
         }
 
+        options.signal?.throwIfAborted();
         const requestedInnerTab =
           inner_tab ||
           (dashboardId === currentDashboardId
@@ -742,8 +753,8 @@ export function useFunctionCall() {
           );
         }
 
-        if (artifact) {
-          useCopilotStore.getState().addArtifactToCurrentChat(artifact);
+        if (artifact && !options.signal?.aborted) {
+          useCopilotStore.getState().addArtifactToCurrentChat(artifact, chatUuid);
         }
 
         return [
@@ -754,6 +765,7 @@ export function useFunctionCall() {
           },
         ];
       } catch (error) {
+        options.signal?.throwIfAborted();
         console.error("[GenerativeWidget] Error creating widget:", error);
         return [
           {
@@ -772,7 +784,6 @@ export function useFunctionCall() {
     getParamOptions,
     addWidgetToDashboard,
     updateWidgetInDashboard,
-    assignTasksToAgents,
     addGenerativeWidget,
   };
 }
@@ -957,11 +968,25 @@ export function parseUrlExpiration(url: string, defaultTtlSeconds: number): numb
 
 async function getFileReference(uuid: string): Promise<DataUrl> {
   const ttl = 3600;
-  const response = await getPreSignedUrl(uuid, ttl);
-  const reference = response.pre_signed_url;
+  const response = await getPreSignedUrl(uuid, ttl).catch((error: unknown) => {
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    throw new CopilotError(
+      CopilotErrorType.GATEWAY_ERROR,
+      status
+        ? `The file service returned HTTP ${status} when creating the attachment's download link.`
+        : "The file service could not be reached to create the attachment's download link.",
+    );
+  });
+  const reference = response?.pre_signed_url;
+  const filename = response?.original_file_name;
+  const extension =
+    typeof filename === "string" && filename.split(".").pop()?.toLowerCase();
+  if (typeof reference !== "string" || !reference || !extension)
+    throw new CopilotError(
+      CopilotErrorType.GATEWAY_ERROR,
+      "The file service returned an incomplete download link or filename for this attachment.",
+    );
   const expiration = parseUrlExpiration(reference, ttl);
-  const extension = response.original_file_name.split(".").pop()?.toLowerCase();
-  if (!(reference && extension)) throw new Error("Failed to get required data");
   return {
     url: reference,
     data_format: {
@@ -1016,7 +1041,92 @@ export async function getWidgetsParamOptions(
   return result.data;
 }
 
+function pluginArtifactData(
+  artifact: Extract<ArtifactT, { type: "plugin" }>,
+): CopilotDataT {
+  const source = convertToCopilotData(artifact.data);
+  if (
+    !isTruthyRecord(artifact.data) ||
+    Array.isArray(artifact.data.rowData) ||
+    source.items.length !== 1
+  )
+    return source;
+  const item = source.items[0];
+  if (!("content" in item) || ("data_format" in item && item.data_format))
+    return source;
+  if (!("file" in artifact.data))
+    return {
+      items: [
+        {
+          content: JSON.stringify({ data: artifact.data, config: artifact.config }),
+          data_format: { data_type: "object", parse_as: "text" },
+        },
+      ],
+    };
+  return source;
+}
+
+function binaryFileFormat(mime: string) {
+  const contentType = mime.split(";")[0].trim().toLowerCase();
+  if (contentType === "image/svg+xml") return "svg";
+  if (contentType === "application/pdf") return "pdf";
+  if (
+    contentType ===
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  )
+    return "docx";
+  if (
+    contentType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  )
+    return "xlsx";
+  return (["png", "jpeg", "gif", "webp"] as const).find(
+    (format) => contentType === `image/${format}`,
+  );
+}
+
+export async function withWidgetContext(
+  result: CopilotDataT | CopilotFunctionCallError,
+  context: Promise<unknown> | undefined,
+): Promise<CopilotDataT | CopilotFunctionCallError> {
+  if (!context || !("items" in result)) return result;
+  const value = await context;
+  if (value === undefined || value === null) return result;
+  return {
+    ...result,
+    items: [
+      ...result.items,
+      {
+        content: JSON.stringify({ widget_context: value }),
+        data_format: { data_type: "object", parse_as: "text" },
+      },
+    ],
+  };
+}
+
 export function convertToCopilotData(data: unknown): CopilotDataT {
+  if (isTruthyRecord(data) && isTruthyRecord(data.file)) {
+    const { name, mime, base64 } = data.file;
+    const format = typeof mime === "string" && binaryFileFormat(mime);
+    if (format && typeof base64 === "string") {
+      return {
+        items: [
+          {
+            content: base64,
+            data_format: {
+              data_type: format,
+              ...(typeof name === "string" && { filename: name }),
+            },
+          },
+        ],
+      };
+    }
+    if (typeof mime === "string" && typeof base64 === "string")
+      return { items: [{ content: `The plugin returned a file of type ${mime}.` }] };
+  }
+  if (isTruthyRecord(data) && Array.isArray(data.items)) {
+    const parsed = CopilotDataSchema.safeParse(data);
+    if (parsed.success) return parsed.data;
+  }
   let items: unknown;
   let extra_citations: unknown = [];
 

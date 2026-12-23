@@ -1,4 +1,4 @@
-import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import type { ToolAnnotations } from "@modelcontextprotocol/client";
 import { type DebouncedFunc, debounce } from "lodash";
 import isEqual from "lodash.isequal";
 import { toast } from "sonner";
@@ -27,6 +27,42 @@ export const PENDING_CONNECTION_STATES = [
   "authenticating",
 ] as const;
 
+export const MCP_TOOLS_WAIT_MS = 15_000;
+
+const CONNECTING_STATES: ReadonlySet<McpConnection["state"]> = new Set([
+  "disconnected",
+  "discovering",
+  "connecting",
+  "loading",
+]);
+
+function serversConnecting({
+  servers,
+  mcpConnectionRegistry,
+}: Pick<McpToolsState, "servers" | "mcpConnectionRegistry">): boolean {
+  return servers.some(
+    (server) =>
+      server.enabled &&
+      server.toolsEnabled !== false &&
+      CONNECTING_STATES.has(mcpConnectionRegistry[server.id]?.state ?? "disconnected"),
+  );
+}
+
+export function mcpServersConnected(timeoutMs = MCP_TOOLS_WAIT_MS): Promise<void> {
+  if (!serversConnecting(useMcpToolsStore.getState())) return Promise.resolve();
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    const unsubscribe = useMcpToolsStore.subscribe((state) => {
+      if (!serversConnecting(state)) finish();
+    });
+  });
+}
+
 export type McpInputSchema = {
   type?: string;
   properties?: Record<string, unknown>;
@@ -46,10 +82,13 @@ export interface AgentToolConfig {
 export interface McpTool {
   id: string;
   name: string;
+  title?: string;
   description?: string;
   enabled: boolean;
   inputSchema?: McpInputSchema;
   annotations?: ToolAnnotations;
+  /** Raw `_meta` from tools/list. MCP Apps keeps `ui.resourceUri` and `ui.visibility` here. */
+  _meta?: Record<string, unknown>;
   lastExecuted?: number;
   executionCount?: number;
   lastError?: string;
@@ -73,10 +112,19 @@ export interface McpServer {
   sourceId?: string;
   declaredName?: string;
   authType?: "oauth" | "token";
+  isDefault?: boolean;
+  granted?: boolean;
+  declaredBy?: McpServerDeclaration[];
 }
+
+export type McpServerDeclaration = { sourceId: string; name: string };
+
+export type SharedMcpDeclarations = Record<string, { name: string; url: string }[]>;
 
 export interface McpConnection {
   callTool: UseMcpResult["callTool"] | undefined;
+  readResource?: UseMcpResult["readResource"];
+  resources?: UseMcpResult["resources"];
   error: UseMcpResult["error"];
   state: UseMcpResult["state"] | "disconnected";
   tools: UseMcpResult["tools"];
@@ -113,6 +161,45 @@ interface McpToolsState {
   updateServers: (servers: McpServer[]) => void;
   removeSourceServer: (sourceId: string) => void;
   clearAllStorage: () => void;
+  sharedDeclarations: SharedMcpDeclarations;
+  setSharedDeclarations: (declarations: SharedMcpDeclarations) => void;
+}
+
+function withDeclarations(
+  servers: McpServer[],
+  declarations: SharedMcpDeclarations,
+): McpServer[] {
+  return servers.map((server) => {
+    if (server.iframeWidgetId) return server;
+    const declaredBy = Object.entries(declarations).flatMap(([sourceId, entries]) =>
+      entries
+        .filter((entry) => sameMcpServerUrl(entry.url, server.url))
+        .map((entry) => ({ sourceId, name: entry.name })),
+    );
+    if (isEqual(declaredBy, server.declaredBy ?? [])) return server;
+    if (declaredBy.length > 0) return { ...server, declaredBy };
+    const { declaredBy: _, ...rest } = server;
+    return rest;
+  });
+}
+
+/**
+ * MCP Apps: who may call a tool, from its `_meta.ui.visibility`. A tool with no
+ * visibility is for both the model and the app; otherwise only an audience the
+ * list names may call it.
+ */
+export function toolVisibleTo(
+  tool: Pick<McpTool, "_meta">,
+  audience: "model" | "app",
+): boolean {
+  const visibility = (tool._meta?.ui as { visibility?: unknown } | undefined)
+    ?.visibility;
+  return !Array.isArray(visibility) || visibility.includes(audience);
+}
+
+/** The spec says the host must not offer the model a tool for the app only. */
+export function modelMayCallTool(tool: Pick<McpTool, "_meta">): boolean {
+  return toolVisibleTo(tool, "model");
 }
 
 let serversSaved: Promise<void> = Promise.resolve();
@@ -222,10 +309,15 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
         }
       }
 
-      set({ servers: nextServers, mcpConnectionRegistry });
+      set({
+        servers: withDeclarations(nextServers, get().sharedDeclarations),
+        mcpConnectionRegistry,
+      });
     },
     saveMCPServers: () => {
-      const sent = get().servers.filter((server) => !server.iframeWidgetId);
+      const sent = get()
+        .servers.filter((server) => !(server.iframeWidgetId || server.granted))
+        .map(({ declaredBy: _, ...server }) => server);
       const save = async () => {
         const { status } = await postMCPServers(sent);
         if (status >= 400) throw new Error(`status ${status}`);
@@ -267,10 +359,13 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
     addServer: (server) => {
       set((state) => ({
-        servers: upsertServer(state.servers, {
-          ...server,
-          toolsEnabled: server.iframeWidgetId ? true : undefined,
-        }),
+        servers: withDeclarations(
+          upsertServer(state.servers, {
+            ...server,
+            toolsEnabled: server.iframeWidgetId ? true : undefined,
+          }),
+          state.sharedDeclarations,
+        ),
       }));
       if (server.iframeWidgetId) return;
       if (server.customHeaders) get().saveMCPServers();
@@ -471,19 +566,26 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
         const isConnected = connection?.state === "ready" && server.enabled;
 
         if (server.iframeWidgetId) {
-          if (!isConnected || seenIframeUrls.has(server.url)) return count;
+          if (!isConnected || !server.toolsEnabled || seenIframeUrls.has(server.url))
+            return count;
           seenIframeUrls.add(server.url);
         }
 
         if (!(isConnected && server.toolsEnabled)) return count;
         for (const tool of server.tools) {
-          if (tool.enabled && isMcpToolAllowed(access, server.url, tool.id)) count += 1;
+          if (
+            tool.enabled &&
+            modelMayCallTool(tool) &&
+            isMcpToolAllowed(access, server.url, tool.id)
+          )
+            count += 1;
         }
         return count;
       }, 0);
     },
 
     getEnabledToolsForAgent: async () => {
+      await mcpServersConnected();
       const { servers, getMCPConnection } = get();
       const enabledTools: AgentToolConfig[] = [];
       const seenToolKeys = new Set<string>();
@@ -513,8 +615,8 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
       }
 
       const seenIframeUrls = new Set<string>();
-      for await (const server of servers) {
-        let connection = getMCPConnection(server.id);
+      for (const server of servers) {
+        const connection = getMCPConnection(server.id);
 
         if (server.iframeWidgetId) {
           if (
@@ -522,8 +624,8 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
             connection?.state === "ready" &&
             !seenIframeUrls.has(server.url)
           ) {
-            seenIframeUrls.add(server.url);
             if (!server.toolsEnabled) continue;
+            seenIframeUrls.add(server.url);
             const agreedParams: [string, string][] = [];
             const divergedParams: [string, string[]][] = [];
             for (const [key, values] of iframeParamValues.get(server.url) ?? []) {
@@ -547,7 +649,7 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
             }
 
             for (const tool of server.tools) {
-              if (!tool.enabled) continue;
+              if (!tool.enabled || !modelMayCallTool(tool)) continue;
               let schema = tool.inputSchema;
               if (agreedParams.length > 0 && schema?.properties) {
                 const properties = structuredClone(schema.properties);
@@ -573,16 +675,11 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
         }
 
         if (!(server.enabled && server.toolsEnabled)) continue;
-        connection?.retry?.();
-
-        while (connection?.state === "connecting" || connection?.state === "loading") {
-          connection = getMCPConnection(server.id);
-
-          await new Promise((resolve) => setTimeout(resolve, 300));
-        }
+        if (connection?.state === "failed") connection.retry?.();
+        if (connection?.state !== "ready") continue;
 
         for (const tool of server.tools) {
-          if (tool.enabled) {
+          if (tool.enabled && modelMayCallTool(tool)) {
             pushEnabledTool({
               server_id: server.id,
               name: `${server.name}_${tool.id}`,
@@ -604,6 +701,14 @@ export const useMcpToolsStore = createWithEqualityFn<McpToolsState>()(
     },
     removeSourceServer: (sourceId) => {
       removeServersBy(get, set, (s) => s.sourceId === sourceId);
+    },
+    sharedDeclarations: {},
+    setSharedDeclarations: (declarations) => {
+      if (isEqual(declarations, get().sharedDeclarations)) return;
+      set((state) => ({
+        sharedDeclarations: declarations,
+        servers: withDeclarations(state.servers, declarations),
+      }));
     },
   })),
 );

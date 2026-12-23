@@ -21,6 +21,7 @@ import {
 } from "../constants";
 import { type FunctionCallT, mergeDuplicateChats } from "../utils";
 import type { Selector } from "./app";
+import { clearAllChatStreaming, clearChatStreaming } from "./chatStreaming";
 
 const featureSettingSchema = z.object({
   label: z.string().describe("The name that the options menu shows"),
@@ -50,6 +51,43 @@ const featureSettingSchema = z.object({
     .optional()
     .describe("The choices of a `select`"),
 });
+
+const modelParameterSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("number").describe("A number between `min` and `max`"),
+    label: z.string().describe("The name that the settings menu shows"),
+    description: z.string().optional().describe("An explanation of the parameter"),
+    min: z.number().describe("The smallest value"),
+    max: z.number().describe("The largest value"),
+    step: z.number().positive().optional().describe("The step between values"),
+    integer: z.boolean().optional().describe("The value is a whole number"),
+    default: z
+      .number()
+      .optional()
+      .describe("The starting value. Without it, the model keeps its own default"),
+  }),
+  z.object({
+    type: z.literal("select").describe("One of `options`"),
+    label: z.string().describe("The name that the settings menu shows"),
+    description: z.string().optional().describe("An explanation of the parameter"),
+    options: z
+      .array(
+        z.object({
+          label: z.string().describe("The name that the choice shows"),
+          value: z.string().describe("The value that the web app sends"),
+        }),
+      )
+      .min(1)
+      .describe("The choices"),
+    default: z
+      .string()
+      .optional()
+      .describe("The starting value. Without it, the model keeps its own default"),
+  }),
+]);
+
+export type ModelParameter = z.infer<typeof modelParameterSchema>;
+export type ModelParameterValue = number | string;
 
 export const agentEntrySchema = z.object({
   id: z
@@ -121,6 +159,20 @@ export const agentEntrySchema = z.object({
     .describe(
       "The models that a user can pick. When the list is empty or missing, the web app uses the options of a `select` setting named `model`",
     ),
+  model_settings: z
+    .record(z.string(), z.record(z.string(), modelParameterSchema))
+    .optional()
+    .describe(
+      "The parameters that each model takes, such as `temperature` or `reasoning_effort`, under the model's id. The settings menu shows the parameters of the picked model, and the web app sends the values that the user set in `model_settings` of each question. One set of values is kept per model and used by every chat with that model",
+    ),
+  personal_model_prefixes: z
+    .array(z.string().min(1))
+    .optional()
+    .describe("Model prefixes for which this agent supports a personal provider key"),
+  artifact_retrieval: z
+    .boolean()
+    .optional()
+    .describe("The agent can read chat artifacts on demand using get_widget_data"),
   skills: z
     .array(
       z.object({
@@ -183,6 +235,47 @@ export function modelSettingModels(
 
 export function copilotModels(copilot: Copilot | null | undefined): CopilotModel[] {
   return copilot?.models?.length ? copilot.models : modelSettingModels(copilot);
+}
+
+export function modelParametersOf(
+  copilot: Copilot | null | undefined,
+  modelId: string | undefined,
+): Record<string, ModelParameter> {
+  return (modelId && copilot?.model_settings?.[modelId]) || {};
+}
+
+export function isModelParameterValue(
+  parameter: ModelParameter | undefined,
+  value: unknown,
+): value is ModelParameterValue {
+  if (!parameter) return false;
+  if (parameter.type === "select")
+    return (
+      typeof value === "string" && parameter.options.some((o) => o.value === value)
+    );
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= parameter.min &&
+    value <= parameter.max &&
+    (!parameter.integer || Number.isInteger(value))
+  );
+}
+
+export function modelSettingsPayload(
+  copilot: Copilot | null | undefined,
+  modelId: string | undefined,
+  values: Record<string, ModelParameterValue> | undefined,
+): Record<string, ModelParameterValue> | undefined {
+  const parameters = modelParametersOf(copilot, modelId);
+  const settings: Record<string, ModelParameterValue> = {};
+  for (const [key, parameter] of Object.entries(parameters)) {
+    const value = isModelParameterValue(parameter, values?.[key])
+      ? values?.[key]
+      : parameter.default;
+    if (isModelParameterValue(parameter, value)) settings[key] = value;
+  }
+  return Object.keys(settings).length ? settings : undefined;
 }
 
 export interface WidgetSignature {
@@ -486,6 +579,7 @@ export type PluginArtifactT = BaseArtifact & {
   plugin: { id: string; widget: string };
   data: unknown;
   config?: Record<string, unknown>;
+  add_to_dashboard?: boolean;
 };
 
 export type ArtifactT = TextArtifact | HtmlArtifact | AppArtifactT | PluginArtifactT;
@@ -565,7 +659,6 @@ export interface AIMessage extends BaseMessage {
 export interface SystemMessage extends BaseMessage {
   role: "system";
   content: SystemSSEContent;
-  orchestrationModeEnabled?: boolean;
 }
 
 interface ToolMessageBase extends BaseMessage {
@@ -588,6 +681,7 @@ export type Chat<M = Message> = {
   lastOpened?: number;
   lastInteraction?: number;
   agentIds?: string[];
+  selectedModelByAgent?: Record<string, string>;
 };
 
 type CopilotTextSuggestion = {
@@ -619,7 +713,7 @@ interface CopilotState {
   actionHistory: string[];
   addAction: (action: string) => void;
   clearActionHistory: () => void;
-  addArtifactToCurrentChat: (artifact: ArtifactT) => void;
+  addArtifactToCurrentChat: (artifact: ArtifactT, chatUuid?: string) => void;
   recordArtifactWidget: (
     chatUuid: string,
     artifactUuid: string,
@@ -634,13 +728,6 @@ interface CopilotState {
   questionsHistory: string[];
   selectedCopilot: Copilot | null;
   setSelectedCopilot: (copilot: Copilot | null) => void;
-  orchestrationModeEnabled: boolean;
-  setOrchestrationModeEnabled: (enabled: boolean) => void;
-  agentOrchestrationMap: Record<string, string[]>;
-  clearAgentOrchestrationMap: () => void;
-  toggleAgentOrchestration: (holderId: string, copilotId: string) => void;
-  enableAgentOrchestration: (holderId: string, copilotId: string) => void;
-  disableAgentOrchestration: (holderId: string, copilotId: string) => void;
   setCopilotById: (copilotId: string) => void;
   externalCopilotHolders: ExternalCopilotHolder[];
   setExternalCopilotHolders: (holders: ExternalCopilotHolder[]) => void;
@@ -649,6 +736,7 @@ interface CopilotState {
   setCurrentChat: (chatId: number) => void;
   loadChatData: (chatUuid: string) => Promise<void>;
   getCurrentChat: () => Chat;
+  getChat: (chatUuid: string) => Chat | undefined;
   chats: Chat[];
   chatsStoredInCloud: Chat[] | null;
   updateChatsStoredInCloud: (chats: Chat[]) => void;
@@ -660,16 +748,20 @@ interface CopilotState {
   resetChats: () => void;
   addChat: (chat: Chat) => void;
   removeChat: (chatId: number) => void;
-  addMessage: (message: Message) => void;
-  removeMessages: (timestamps: number[]) => void;
+  addMessage: (message: Message, chatUuid?: string) => void;
+  removeMessages: (timestamps: number[], chatUuid?: string) => void;
   resetContent: (copilotId?: string) => void;
   selectedModelByAgent: Record<string, string>;
-  setSelectedModelForAgent: (agentId: string, modelId: string) => void;
-  getSelectedModelForAgent: (agentId: string) => string | undefined;
-  updateLastMessage: (update: Partial<AIMessage>) => void;
+  setSelectedModelForAgent: (
+    agentId: string,
+    modelId: string,
+    chatUuid?: string,
+  ) => void;
+  getSelectedModelForAgent: (agentId: string, chatUuid?: string) => string | undefined;
+  updateLastMessage: (update: Partial<AIMessage>, chatUuid?: string) => void;
   updateAIMessage: (property: string, value: unknown, messageTimestamp: number) => void;
-  updateLastMessageError: (isError?: boolean) => void;
-  makeLastMessageFC: () => void;
+  updateLastMessageError: (isError?: boolean, chatUuid?: string) => void;
+  makeLastMessageFC: (chatUuid?: string) => void;
   isTyping: boolean;
   setIsTyping: (typing: boolean) => void;
   toggleTyping: () => void;
@@ -678,6 +770,7 @@ interface CopilotState {
   updateCopilotLabelAndSetTitleNeedsUpdate: (
     label: string,
     titleNeedsUpdate: boolean,
+    chatUuid?: string,
   ) => void;
   getUserPromptForAIMessage: (aiMessage: AIMessage) => string | undefined;
   getRecentConversationContext: (messageCount?: number) => Message[];
@@ -705,6 +798,17 @@ interface CopilotState {
   hideDatetime: () => void;
 
   customFeatureStates: Record<string, boolean | string>;
+  modelSettingValues: Record<
+    string,
+    Record<string, Record<string, ModelParameterValue>>
+  >;
+  setModelSettingValue: (
+    agentId: string,
+    modelId: string,
+    key: string,
+    value: ModelParameterValue | undefined,
+  ) => void;
+  resetModelSettings: (agentId: string, modelId: string) => void;
   initializeCustomFeatures: (features: Copilot["features"]) => void;
   toggleCustomFeature: (key: string) => boolean;
   setCustomFeatureValue: (key: string, value: string) => void;
@@ -730,12 +834,57 @@ const DEFAULT_CHAT = {
   agentIds: ["default-copilot"],
 } as Chat;
 
-function getChatLastOpened(chats: Chat[], currentChat?: number | null) {
-  const maxLastOpened = Math.max(...chats.map((c) => c.lastOpened || 0));
-  return (
-    chats.find((c) => c.createdAt === currentChat || c.lastOpened === maxLastOpened) ||
-    chats[chats.length - 1]
+let chatSelection = 0;
+
+function normalizeChat(chat: Chat) {
+  if (chat?.createdAt < 10000000000) {
+    chat.createdAt *= 1000;
+  }
+
+  const artifactMapping = (chat.artifacts || []).reduce(
+    (acc, a) => {
+      if (a.name !== undefined) acc[a.name] = a;
+      acc[a.uuid] = a;
+
+      return acc;
+    },
+    {} as Record<string, ArtifactT>,
   );
+
+  const agentIds = chat?.agentIds || [];
+  let lastInteraction = chat?.lastInteraction || 0;
+  for (const message of chat?.messages || []) {
+    if (!message.uuid) message.uuid = uuidv4();
+    if (!agentIds.includes(message.copilotId)) agentIds.push(message.copilotId);
+
+    if (message.role === "ai") {
+      if (typeof message.content === "string") {
+        for (const citation of message.citations || []) {
+          citation.id = citation.id || uuidv4();
+          const sourceInfo = citation.source_info;
+          const marker = `<citation className="${citation.id}"/>`;
+
+          if (sourceInfo?.type === "artifact" && !artifactMapping?.[sourceInfo?.name]) {
+            message.content = message.content.replace(marker, "");
+          } else if (!message.content.includes(marker)) {
+            message.content += marker;
+          }
+        }
+      }
+    }
+
+    lastInteraction = Math.max(lastInteraction || 0, message.timestamp);
+  }
+
+  chat.agentIds = agentIds;
+  chat.lastInteraction = lastInteraction;
+}
+
+function getChatLastOpened(chats: Chat[], currentChat?: number | null) {
+  const selected = chats.find((chat) => chat.createdAt === currentChat);
+  if (selected) return selected;
+  const maxLastOpened = Math.max(...chats.map((c) => c.lastOpened || 0));
+  return chats.find((c) => c.lastOpened === maxLastOpened) || chats[chats.length - 1];
 }
 
 function withoutHeaders<T extends { headers?: unknown }>({ headers: _, ...rest }: T) {
@@ -778,17 +927,25 @@ export function getReachableArtifacts(
   return reachableArtifacts ?? [];
 }
 
-function updateAgentIds(chat: Chat, selectedCopilot: Copilot | null, reset = false) {
-  if (reset) {
-    chat.agentIds = [selectedCopilot?.id || "default-copilot"];
-    return chat;
-  }
-  if (!(chat && selectedCopilot?.id)) return chat;
-  chat.agentIds = chat.agentIds || [];
-  if (!chat.agentIds.includes(selectedCopilot?.id))
-    chat.agentIds.push(selectedCopilot.id);
+function updateChatLastMessage(
+  chats: Chat[],
+  chatUuid: string,
+  update: (last: Message) => Message,
+): Chat[] {
+  return chats.map((chat) => {
+    if (chat.uuid !== chatUuid) return chat;
+    const last = chat.messages.at(-1);
+    if (!last) return chat;
+    return { ...chat, messages: [...chat.messages.slice(0, -1), update(last)] };
+  });
+}
 
-  return chat;
+function updateAgentIds(chat: Chat, copilotId: string | undefined, reset = false) {
+  if (reset) {
+    return { ...chat, agentIds: [copilotId || "default-copilot"] };
+  }
+  if (!copilotId || chat.agentIds?.includes(copilotId)) return chat;
+  return { ...chat, agentIds: [...(chat.agentIds ?? []), copilotId] };
 }
 
 export const useCopilotStore = createWithEqualityFn<CopilotState>()(
@@ -849,16 +1006,23 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
             (a) => a.name === chatArtifactId || a.uuid === chatArtifactId,
           );
         },
-        addArtifactToCurrentChat: (artifact) => {
-          const { currentChat, chats } = get();
-          const currentChatData = chats.find((c) => c.createdAt === currentChat);
-          artifact.timestamp = artifact.timestamp || Date.now();
-          if (currentChatData) {
-            currentChatData.artifacts = [
-              ...(currentChatData.artifacts || []),
-              artifact,
-            ];
-          }
+        addArtifactToCurrentChat: (
+          artifact,
+          chatUuid = get().getCurrentChat().uuid,
+        ) => {
+          set((state) => ({
+            chats: state.chats.map((chat) =>
+              chat.uuid === chatUuid
+                ? {
+                    ...chat,
+                    artifacts: [
+                      ...(chat.artifacts ?? []),
+                      { ...artifact, timestamp: artifact.timestamp || Date.now() },
+                    ],
+                  }
+                : chat,
+            ),
+          }));
         },
         recordArtifactWidget: (chatUuid, artifactUuid, link) => {
           set({
@@ -888,6 +1052,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
         updateChats: (chats, options = {}) => {
           if (!chats) return;
 
+          chatSelection++;
           const { customCopilots, questionsHistory = get().questionsHistory } = options;
 
           if (customCopilots) {
@@ -899,51 +1064,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           const chatsCreatedAt = {} as Record<number, Chat[]>;
 
           for (const chat of chats) {
-            if (chat?.createdAt < 10000000000) {
-              chat.createdAt *= 1000;
-            }
-
-            const artifactMapping = (chat.artifacts || []).reduce(
-              (acc, a) => {
-                if (a.name !== undefined) acc[a.name] = a;
-                acc[a.uuid] = a;
-
-                return acc;
-              },
-              {} as Record<string, ArtifactT>,
-            );
-
-            const agentIds = chat?.agentIds || [];
-            let lastInteraction = chat?.lastInteraction || 0;
-            for (const message of chat?.messages || []) {
-              if (!message.uuid) message.uuid = uuidv4();
-              if (!agentIds.includes(message.copilotId))
-                agentIds.push(message.copilotId);
-
-              if (message.role === "ai") {
-                if (typeof message.content === "string") {
-                  for (const citation of message.citations || []) {
-                    citation.id = citation.id || uuidv4();
-                    const sourceInfo = citation.source_info;
-                    const marker = `<citation className="${citation.id}"/>`;
-
-                    if (
-                      sourceInfo?.type === "artifact" &&
-                      !artifactMapping?.[sourceInfo?.name]
-                    ) {
-                      message.content = message.content.replace(marker, "");
-                    } else if (!message.content.includes(marker)) {
-                      message.content += marker;
-                    }
-                  }
-                }
-              }
-
-              lastInteraction = Math.max(lastInteraction || 0, message.timestamp);
-            }
-
-            chat.agentIds = agentIds;
-            chat.lastInteraction = lastInteraction;
+            normalizeChat(chat);
             const chatGroup = chatsCreatedAt[chat.createdAt];
             if (!chatGroup) {
               chatsCreatedAt[chat.createdAt] = [chat];
@@ -957,17 +1078,24 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           updatedChats.sort((a, b) => a.createdAt - b.createdAt);
 
           if (updatedChats.length > 0) {
-            const latestChat = getChatLastOpened(updatedChats);
+            const retained = new Set(updatedChats.map((chat) => chat.uuid));
+            for (const chat of get().chats) {
+              if (!retained.has(chat.uuid)) clearChatStreaming(chat.uuid);
+            }
+            const loaded = updatedChats.filter((chat) => Array.isArray(chat.messages));
+            const latestChat = getChatLastOpened(loaded.length ? loaded : updatedChats);
             set({
               chats: updatedChats,
               currentChat: latestChat.createdAt,
-              chatsStoredInCloud: chats,
+              chatsStoredInCloud: cloneDeep(chats),
               questionsHistory,
             });
           }
         },
-        resetChats: () =>
-          set({ chats: [DEFAULT_CHAT], currentChat: DEFAULT_CHAT.createdAt }),
+        resetChats: () => {
+          clearAllChatStreaming();
+          set({ chats: [DEFAULT_CHAT], currentChat: DEFAULT_CHAT.createdAt });
+        },
         getMessageByTimestamp: (timestamp: number) => {
           const { currentChat, chats } = get();
           const currentChatData = chats.find((c) => c.createdAt === currentChat);
@@ -1036,6 +1164,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
 
           return getChatLastOpened(chats, currentChat) || DEFAULT_CHAT;
         },
+        getChat: (uuid) => get().chats.find((chat) => chat.uuid === uuid),
         questionsHistory: [],
         isTyping: false,
         setIsTyping: (typing) => set({ isTyping: typing }),
@@ -1043,6 +1172,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
         selectedModelByAgent: {},
         currentChat: 0,
         setCurrentChat: (chatId) => {
+          chatSelection++;
           if (chatId !== get().currentChat) {
             get().clearActionHistory();
           }
@@ -1059,62 +1189,64 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           });
         },
         loadChatData: async (chatUuid) => {
-          const { chats } = get();
-          const chatIndex = chats.findIndex((c) => c.uuid === chatUuid);
-          if (chatIndex !== -1) {
-            const updatedChats = [...chats];
-            if (!updatedChats[chatIndex]?.messages) {
-              const chat = await getCopilotChat(chatUuid);
-              if (chat) {
-                updatedChats[chatIndex] = chat;
-                return get().updateChats(updatedChats);
-              }
-            }
-            get().setCurrentChat(chats[chatIndex]?.createdAt || 0);
-          }
+          const selection = ++chatSelection;
+          const summary = get().chats.find((chat) => chat.uuid === chatUuid);
+          if (!summary) return;
+          if (summary.messages) return get().setCurrentChat(summary.createdAt);
+          const fetched = await getCopilotChat(chatUuid);
+          if (!fetched || selection !== chatSelection) return;
+          const { chats, chatsStoredInCloud } = get();
+          const local = chats.find((chat) => chat.uuid === chatUuid);
+          if (!local) return;
+          if (local.messages) return get().setCurrentChat(local.createdAt);
+          normalizeChat(fetched);
+          const remote =
+            chatsStoredInCloud?.find((chat) => chat.uuid === chatUuid) ?? summary;
+          const edits = Object.fromEntries(
+            Object.entries(local).filter(
+              ([key, value]) =>
+                key !== "messages" && !isEqual(value, remote[key as keyof Chat]),
+            ),
+          );
+          const loaded = { ...fetched, ...edits };
+          set({
+            chats: chats.map((chat) => (chat.uuid === chatUuid ? loaded : chat)),
+            chatsStoredInCloud:
+              chatsStoredInCloud?.map((chat) =>
+                chat.uuid === chatUuid ? cloneDeep(fetched) : chat,
+              ) ?? null,
+            currentChat: loaded.createdAt,
+          });
         },
         chats: [],
         chatsStoredInCloud: null,
         updateChatsStoredInCloud: (chats) => set({ chatsStoredInCloud: chats }),
         addChat: (chat) => {
           get().clearActionHistory();
-          set({ chats: [...get().chats, updateAgentIds(chat, get().selectedCopilot)] });
+          set({
+            chats: [...get().chats, updateAgentIds(chat, get().selectedCopilot?.id)],
+          });
         },
         removeChat: (chatId) => {
+          const chat = get().chats.find((chat) => chat.createdAt === chatId);
           removeChatScrollY(chatId);
           set({ chats: get().chats.filter((c) => c.createdAt !== chatId) });
+          if (chat) clearChatStreaming(chat.uuid);
         },
-        makeLastMessageFC: () => {
-          const { currentChat, chats } = get();
-          const messages =
-            chats.find((c) => c.createdAt === currentChat)?.messages || [];
-          if (messages.length > 0) {
-            const updatedMessages = [...messages];
-            updatedMessages[updatedMessages.length - 1].isFC = true;
-            set({
-              chats: chats.map((c) =>
-                c.createdAt === currentChat ? { ...c, messages: updatedMessages } : c,
-              ),
-            });
-          }
+        makeLastMessageFC: (chatUuid = get().getCurrentChat().uuid) => {
+          set((state) => ({
+            chats: updateChatLastMessage(state.chats, chatUuid, (last) => ({
+              ...last,
+              isFC: true,
+            })),
+          }));
         },
-        updateLastMessage: (update) => {
-          const { currentChat, chats } = get();
-          const messages =
-            chats.find((c) => c.createdAt === currentChat)?.messages || [];
-          if (messages.length > 0) {
-            const updatedMessages = cloneDeep(messages);
-            const lastMessage = updatedMessages[updatedMessages.length - 1];
-            if (lastMessage.role === "ai") {
-              Object.assign(lastMessage, update || {});
-
-              set({
-                chats: chats.map((c) =>
-                  c.createdAt === currentChat ? { ...c, messages: updatedMessages } : c,
-                ),
-              });
-            }
-          }
+        updateLastMessage: (update, chatUuid = get().getCurrentChat().uuid) => {
+          set((state) => ({
+            chats: updateChatLastMessage(state.chats, chatUuid, (last) =>
+              last.role === "ai" ? { ...last, ...update } : last,
+            ),
+          }));
         },
         updateAIMessage: (property, value, messageTimestamp) => {
           const { currentChat, chats } = get();
@@ -1135,63 +1267,38 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
             }
           }
         },
-        updateLastMessageError: (isError) => {
-          const { currentChat, chats } = get();
-          const messages =
-            chats.find((c) => c.createdAt === currentChat)?.messages || [];
-          if (messages.length > 0) {
-            const updatedMessages = cloneDeep(messages);
-            updatedMessages[updatedMessages.length - 1].isError = isError;
-            set({
-              chats: chats.map((c) =>
-                c.createdAt === currentChat ? { ...c, messages: updatedMessages } : c,
-              ),
-            });
-          }
-        },
-        setSelectedModelForAgent: (agentId, modelId) =>
+        updateLastMessageError: (isError, chatUuid = get().getCurrentChat().uuid) => {
           set((state) => ({
-            selectedModelByAgent: { ...state.selectedModelByAgent, [agentId]: modelId },
-          })),
-        getSelectedModelForAgent: (agentId) => get().selectedModelByAgent[agentId],
+            chats: updateChatLastMessage(state.chats, chatUuid, (last) => ({
+              ...last,
+              isError,
+            })),
+          }));
+        },
+        setSelectedModelForAgent: (
+          agentId,
+          modelId,
+          chatUuid = get().getCurrentChat().uuid,
+        ) => {
+          set((state) => ({
+            chats: state.chats.map((chat) =>
+              chat.uuid === chatUuid
+                ? {
+                    ...chat,
+                    selectedModelByAgent: {
+                      ...chat.selectedModelByAgent,
+                      [agentId]: modelId,
+                    },
+                  }
+                : chat,
+            ),
+          }));
+        },
+        getSelectedModelForAgent: (agentId, chatUuid = get().getCurrentChat().uuid) =>
+          get().getChat(chatUuid)?.selectedModelByAgent?.[agentId] ??
+          get().selectedModelByAgent[agentId],
         selectedCopilot: aiCopilotDefaultCopilotFF ? getDefaultCopilot() : null,
         setSelectedCopilot: (copilot) => set({ selectedCopilot: copilot }),
-        orchestrationModeEnabled: false,
-        setOrchestrationModeEnabled: (enabled) =>
-          set({ orchestrationModeEnabled: enabled }),
-        agentOrchestrationMap: {},
-        clearAgentOrchestrationMap: () => set({ agentOrchestrationMap: {} }),
-        enableAgentOrchestration: (holderId, agentId) => {
-          const { agentOrchestrationMap } = get();
-          if (agentOrchestrationMap[holderId]?.includes(agentId)) return;
-          set({
-            agentOrchestrationMap: {
-              ...agentOrchestrationMap,
-              [holderId]: [...(agentOrchestrationMap[holderId] || []), agentId],
-            },
-          });
-        },
-        disableAgentOrchestration: (holderId, agentId) => {
-          const { agentOrchestrationMap } = get();
-          if (!agentOrchestrationMap[holderId]?.includes(agentId)) return;
-          const newEnabledIds = (agentOrchestrationMap[holderId] || []).filter(
-            (id) => id !== agentId,
-          );
-          set({
-            agentOrchestrationMap: {
-              ...agentOrchestrationMap,
-              [holderId]: newEnabledIds,
-            },
-          });
-        },
-        toggleAgentOrchestration: (holderId, agentId) => {
-          const { agentOrchestrationMap } = get();
-          if (agentOrchestrationMap[holderId]?.includes(agentId)) {
-            get().disableAgentOrchestration(holderId, agentId);
-          } else {
-            get().enableAgentOrchestration(holderId, agentId);
-          }
-        },
         setCopilotById: (copilotId) => {
           const { externalCopilotHolders, setSelectedCopilot } = get();
           if (copilotId === "default-copilot")
@@ -1269,14 +1376,15 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           set({ externalCopilotHolders: updatedHolders, selectedCopilot });
         },
         messages: [],
-        addMessage: (message) => {
+        addMessage: (message, chatUuid = get().getCurrentChat().uuid) => {
+          if (!get().getChat(chatUuid)) return;
           if (!message.uuid) message.uuid = uuidv4();
 
           set((s) => {
             const updatedChats = s.chats.map((chat) =>
-              chat.createdAt === s.currentChat
+              chat.uuid === chatUuid
                 ? {
-                    ...updateAgentIds(chat, s.selectedCopilot),
+                    ...updateAgentIds(chat, message.copilotId),
                     messages: [...chat.messages, message],
                     lastInteraction: message.timestamp,
                   }
@@ -1303,10 +1411,10 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
             };
           });
         },
-        removeMessages: (timestamps) => {
+        removeMessages: (timestamps, chatUuid = get().getCurrentChat().uuid) => {
           set((state) => ({
             chats: state.chats.map((chat) => {
-              if (chat.createdAt !== state.currentChat) return chat;
+              if (chat.uuid !== chatUuid) return chat;
               const newMessages = chat.messages.filter(
                 (message) => !timestamps.includes(message.timestamp),
               );
@@ -1325,6 +1433,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           }));
         },
         resetContent: (copilotId) => {
+          clearChatStreaming(get().getCurrentChat().uuid);
           removeChatScrollY(get().currentChat);
           get().clearActionHistory();
           if (copilotId) {
@@ -1347,7 +1456,7 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
               chats: state.chats.map((chat) =>
                 chat.createdAt === state.currentChat
                   ? {
-                      ...updateAgentIds(chat, state.selectedCopilot, true),
+                      ...updateAgentIds(chat, state.selectedCopilot?.id, true),
                       messages: [],
                     }
                   : chat,
@@ -1369,11 +1478,21 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
             ),
           });
         },
-        updateCopilotLabelAndSetTitleNeedsUpdate: (label, titleNeedsUpdate) => {
+        updateCopilotLabelAndSetTitleNeedsUpdate: (
+          label,
+          titleNeedsUpdate,
+          chatUuid,
+        ) => {
           const { currentChat } = get();
           set({
             chats: get().chats.map((c) =>
-              c.createdAt === currentChat ? { ...c, label, titleNeedsUpdate } : c,
+              (
+                chatUuid
+                  ? c.uuid === chatUuid && !c.titleManuallyUpdated && c.titleNeedsUpdate
+                  : c.createdAt === currentChat
+              )
+                ? { ...c, label, titleNeedsUpdate }
+                : c,
             ),
           });
         },
@@ -1443,6 +1562,29 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
           set({ datetimeState: { timestamp, targetGroupId } }),
         hideDatetime: () => set({ datetimeState: null }),
         customFeatureStates: {},
+        modelSettingValues: {},
+        setModelSettingValue: (agentId, modelId, key, value) =>
+          set((state) => {
+            const forAgent = state.modelSettingValues[agentId] ?? {};
+            const { [key]: _, ...rest } = forAgent[modelId] ?? {};
+            return {
+              modelSettingValues: {
+                ...state.modelSettingValues,
+                [agentId]: {
+                  ...forAgent,
+                  [modelId]: value === undefined ? rest : { ...rest, [key]: value },
+                },
+              },
+            };
+          }),
+        resetModelSettings: (agentId, modelId) =>
+          set((state) => {
+            const { [modelId]: _, ...forAgent } =
+              state.modelSettingValues[agentId] ?? {};
+            return {
+              modelSettingValues: { ...state.modelSettingValues, [agentId]: forAgent },
+            };
+          }),
         initializeCustomFeatures: (features) => {
           if (!features) return;
           set((state) => {
@@ -1507,8 +1649,8 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
             isIntentionallyCollapsed: state.isIntentionallyCollapsed,
             isButtonTriggered: state.isButtonTriggered,
             customFeatureStates: state.customFeatureStates,
+            modelSettingValues: state.modelSettingValues,
             selectedModelByAgent: state.selectedModelByAgent,
-            agentOrchestrationMap: state.agentOrchestrationMap,
           };
         },
         onRehydrateStorage: () => (state) => {
@@ -1530,19 +1672,6 @@ export const useCopilotStore = createWithEqualityFn<CopilotState>()(
               }),
             }));
 
-            for (const [holderId, agentIds] of Object.entries(
-              state.agentOrchestrationMap || {},
-            )) {
-              const holder = validatedHolders.find((h) => h.uuid === holderId);
-              if (holder) {
-                const validAgentIds = agentIds.filter((id) =>
-                  holder.copilots.some((c) => c.id === id),
-                );
-                state.agentOrchestrationMap[holderId] = validAgentIds;
-              } else {
-                delete state.agentOrchestrationMap[holderId];
-              }
-            }
             state?.setExternalCopilotHolders(validatedHolders);
           }
         },

@@ -76,8 +76,6 @@ describe("useCopilotStore - Actions", () => {
       selectedModelByAgent: { "default-copilot": "gpt-4" },
       selectedCopilot: null,
       externalCopilotHolders: [],
-      orchestrationModeEnabled: false,
-      agentOrchestrationMap: {},
       copilotTextSuggestions: [],
       showWelcome: true,
       isFullscreen: false,
@@ -202,6 +200,20 @@ describe("useCopilotStore - Actions", () => {
       expect(chat.uuid).toBe("chat-1");
     });
 
+    it("reads the selected chat when another chat was last opened at the same time", () => {
+      const other = {
+        ...mockChat,
+        uuid: "other",
+        createdAt: mockChat.createdAt + 1,
+        lastOpened: 500,
+      };
+      useCopilotStore.setState({
+        chats: [{ ...mockChat, lastOpened: 500 }, other],
+        currentChat: other.createdAt,
+      });
+      expect(useCopilotStore.getState().getCurrentChat().uuid).toBe("other");
+    });
+
     it("sets current chat", () => {
       const newChat: Chat = {
         uuid: "chat-2",
@@ -287,15 +299,80 @@ describe("useCopilotStore - Actions", () => {
 
     it("keeps the previous chat selected when the fetch returns nothing", async () => {
       vi.mocked(getCopilotChat).mockResolvedValue(null);
-
+      const active = { ...mockChat, uuid: "active", createdAt: 3000 };
       useCopilotStore.setState({
-        chats: [{ ...mockChat, messages: undefined as unknown as Message[] }],
-        currentChat: 0,
+        chats: [active, { ...mockChat, messages: undefined as unknown as Message[] }],
+        currentChat: active.createdAt,
       });
-
       await useCopilotStore.getState().loadChatData("chat-1");
+      expect(useCopilotStore.getState().currentChat).toBe(active.createdAt);
+    });
 
-      expect(useCopilotStore.getState().currentChat).toBe(1000);
+    it("merges fetched history without erasing unsaved changes or acknowledging a different chat", async () => {
+      const summary = { ...mockChat, messages: undefined as unknown as Message[] };
+      const active = { ...mockChat, uuid: "active", createdAt: 3000 };
+      useCopilotStore.setState({
+        chats: [active, summary],
+        chatsStoredInCloud: [active, summary],
+        currentChat: active.createdAt,
+      });
+      let finish = (_chat: Chat) => {};
+      vi.mocked(getCopilotChat).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const request = useCopilotStore.getState().loadChatData(summary.uuid);
+      useCopilotStore.getState().addMessage({ ...mockAIMessage });
+      useCopilotStore
+        .getState()
+        .updateCopilotLabel(summary.createdAt, "edited while loading");
+      finish({ ...mockChat, messages: [{ ...mockHumanMessage }] });
+      await request;
+      const { chats, chatsStoredInCloud } = useCopilotStore.getState();
+      expect(chats[0].messages).toHaveLength(1);
+      expect(chatsStoredInCloud?.[0].messages).toHaveLength(0);
+      expect(chats[1].label).toBe("edited while loading");
+      expect(chatsStoredInCloud?.[1].label).toBe(mockChat.label);
+      expect(chats[1].messages).toHaveLength(1);
+    });
+
+    it("keeps a newer selection when an earlier chat read returns late", async () => {
+      const active = { ...mockChat, uuid: "active", createdAt: 3000 };
+      useCopilotStore.setState({
+        chats: [active, { ...mockChat, messages: undefined as unknown as Message[] }],
+        currentChat: active.createdAt,
+      });
+      let finish = (_chat: Chat) => {};
+      vi.mocked(getCopilotChat).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const request = useCopilotStore.getState().loadChatData(mockChat.uuid);
+      await useCopilotStore.getState().loadChatData(active.uuid);
+      finish({ ...mockChat, messages: [{ ...mockHumanMessage }] });
+      await request;
+      expect(useCopilotStore.getState().currentChat).toBe(active.createdAt);
+    });
+
+    it("opens the chat with fetched messages when the server returns older summaries", () => {
+      const summary = {
+        ...mockChat,
+        uuid: "summary",
+        lastOpened: 5000,
+        messages: undefined as unknown as Message[],
+      };
+      const active = {
+        ...mockChat,
+        uuid: "active",
+        createdAt: 3000,
+        messages: [{ ...mockHumanMessage }],
+      };
+      useCopilotStore.getState().updateChats([summary, active]);
+      expect(useCopilotStore.getState().getCurrentChat().uuid).toBe(active.uuid);
     });
 
     it("setCurrentChat(0) loads the most recently opened chat's data", async () => {
@@ -324,6 +401,41 @@ describe("useCopilotStore - Actions", () => {
   });
 
   describe("Message Management", () => {
+    it("applies a background turn's updates to its own chat after switching agents", () => {
+      const other = { ...mockChat, uuid: "other", createdAt: 3000 };
+      const agent = { id: "other-agent" } as Copilot;
+      useCopilotStore.setState({
+        chats: [mockChat, other],
+        currentChat: other.createdAt,
+        selectedCopilot: agent,
+      });
+      const state = useCopilotStore.getState();
+      const target = mockChat.uuid;
+      state.addMessage({ ...mockHumanMessage, copilotId: "first-agent" }, target);
+      state.makeLastMessageFC(target);
+      state.addMessage({ ...mockAIMessage, content: "artifact" }, target);
+      state.addArtifactToCurrentChat(
+        { uuid: "artifact", type: "text", content: "answer" },
+        target,
+      );
+      state.updateLastMessage({ suggestions: ["Continue"] }, target);
+      state.updateLastMessageError(true, target);
+      expect(state.getChat(target)).toMatchObject({
+        agentIds: ["default-copilot", "first-agent"],
+        messages: [{ isFC: true }, { suggestions: ["Continue"], isError: true }],
+        artifacts: [{ uuid: "artifact" }],
+      });
+      state.removeMessages([mockAIMessage.timestamp], target);
+      expect(state.getChat(target)?.artifacts).toEqual([]);
+      expect(state.getCurrentChat()).toBe(other);
+      expect(other.messages).toHaveLength(0);
+      state.removeChat(mockChat.createdAt);
+      state.addMessage({ ...mockHumanMessage, content: "late" }, target);
+      expect(state.getChat(target)).toBeUndefined();
+      expect(state.getCurrentChat()).toBe(other);
+      expect(useCopilotStore.getState().questionsHistory).not.toContain("late");
+    });
+
     it("adds a message to current chat", () => {
       const { addMessage } = useCopilotStore.getState();
       addMessage(mockHumanMessage);
@@ -505,12 +617,30 @@ describe("useCopilotStore - Actions", () => {
   });
 
   describe("Model Selection", () => {
-    it("sets selected model for agent", () => {
-      const { setSelectedModelForAgent } = useCopilotStore.getState();
-      setSelectedModelForAgent("default-copilot", "gpt-3.5-turbo");
-
-      expect(useCopilotStore.getState().selectedModelByAgent["default-copilot"]).toBe(
+    it("keeps choices per agent and chat while older and new chats retain their default", () => {
+      const state = useCopilotStore.getState();
+      const second = { ...mockChat, uuid: "second", createdAt: 2000 };
+      state.setSelectedModelForAgent("default-copilot", "gpt-3.5-turbo");
+      state.setSelectedModelForAgent("external-agent", "external-model");
+      state.addChat(second);
+      state.setCurrentChat(second.createdAt);
+      expect(state.getSelectedModelForAgent("default-copilot")).toBe("gpt-4");
+      expect(state.getSelectedModelForAgent("external-agent")).toBeUndefined();
+      state.setSelectedModelForAgent("default-copilot", "second-model");
+      expect(state.getSelectedModelForAgent("default-copilot", mockChat.uuid)).toBe(
         "gpt-3.5-turbo",
+      );
+      expect(state.getSelectedModelForAgent("external-agent", mockChat.uuid)).toBe(
+        "external-model",
+      );
+      const remote = structuredClone(useCopilotStore.getState().chats);
+      useCopilotStore.setState({ chats: [], selectedModelByAgent: {} });
+      state.updateChats(remote);
+      expect(state.getSelectedModelForAgent("default-copilot", second.uuid)).toBe(
+        "second-model",
+      );
+      expect(state.getSelectedModelForAgent("external-agent", mockChat.uuid)).toBe(
+        "external-model",
       );
     });
   });
@@ -523,62 +653,6 @@ describe("useCopilotStore - Actions", () => {
       setCopilotTextSuggestions(suggestions);
 
       expect(useCopilotStore.getState().copilotTextSuggestions).toEqual(suggestions);
-    });
-  });
-
-  describe("Orchestration Mode", () => {
-    it("enables orchestration mode", () => {
-      const { setOrchestrationModeEnabled } = useCopilotStore.getState();
-      setOrchestrationModeEnabled(true);
-
-      expect(useCopilotStore.getState().orchestrationModeEnabled).toBe(true);
-    });
-
-    it("enables agent orchestration", () => {
-      const { enableAgentOrchestration } = useCopilotStore.getState();
-      enableAgentOrchestration("holder-1", "agent-1");
-
-      expect(useCopilotStore.getState().agentOrchestrationMap).toEqual({
-        "holder-1": ["agent-1"],
-      });
-    });
-
-    it("disables agent orchestration", () => {
-      useCopilotStore.setState({
-        agentOrchestrationMap: { "holder-1": ["agent-1", "agent-2"] },
-      });
-
-      const { disableAgentOrchestration } = useCopilotStore.getState();
-      disableAgentOrchestration("holder-1", "agent-1");
-
-      expect(useCopilotStore.getState().agentOrchestrationMap).toEqual({
-        "holder-1": ["agent-2"],
-      });
-    });
-
-    it("toggles agent orchestration", () => {
-      const { toggleAgentOrchestration } = useCopilotStore.getState();
-
-      toggleAgentOrchestration("holder-1", "agent-1");
-      expect(useCopilotStore.getState().agentOrchestrationMap["holder-1"]).toContain(
-        "agent-1",
-      );
-
-      toggleAgentOrchestration("holder-1", "agent-1");
-      expect(
-        useCopilotStore.getState().agentOrchestrationMap["holder-1"],
-      ).not.toContain("agent-1");
-    });
-
-    it("clears agent orchestration map", () => {
-      useCopilotStore.setState({
-        agentOrchestrationMap: { "holder-1": ["agent-1"] },
-      });
-
-      const { clearAgentOrchestrationMap } = useCopilotStore.getState();
-      clearAgentOrchestrationMap();
-
-      expect(useCopilotStore.getState().agentOrchestrationMap).toEqual({});
     });
   });
 
@@ -680,6 +754,25 @@ describe("useCopilotStore - Actions", () => {
 
       const chat = useCopilotStore.getState().chats[0];
       expect(chat.titleNeedsUpdate).toBe(false);
+    });
+
+    it("applies generated titles to the requesting chat and preserves manual renames", () => {
+      const original = { ...mockChat, titleNeedsUpdate: true };
+      const second = { ...mockChat, uuid: "chat-2", createdAt: mockChat.createdAt + 1 };
+      useCopilotStore.setState({
+        chats: [original, second],
+        currentChat: second.createdAt,
+      });
+      const state = useCopilotStore.getState();
+      state.updateCopilotLabelAndSetTitleNeedsUpdate("Generated", false, original.uuid);
+      expect(useCopilotStore.getState().chats.map((chat) => chat.label)).toEqual([
+        "Generated",
+        second.label,
+      ]);
+      state.setTitleNeedsUpdate(original.createdAt, true);
+      state.setTitleManuallyUpdated(original.createdAt, true);
+      state.updateCopilotLabelAndSetTitleNeedsUpdate("Late", false, original.uuid);
+      expect(useCopilotStore.getState().chats[0].label).toBe("Generated");
     });
 
     it("updates label and title needs update together", () => {

@@ -75,6 +75,27 @@ describe("the active link (WIDGETS-JSON 5.3 and 5.4)", () => {
     ).toBeUndefined();
   });
 
+  it("finds a server shared with the user by the name the widget's backend declares for it", () => {
+    const shared = server({
+      id: "granted-1",
+      name: "Orders",
+      declaredName: undefined,
+      sourceId: undefined,
+      granted: true,
+      declaredBy: [{ sourceId: "backend-a", name: "Team data" }],
+    });
+    expect(
+      activeMcpLink(widget(LINK), [tool({ server_id: "granted-1" })], [shared]),
+    ).toMatchObject({ server_id: "granted-1", tool_name: "get_team_report" });
+    expect(
+      activeMcpLink(
+        widget(LINK, { sourceId: "backend-b" }),
+        [tool({ server_id: "granted-1" })],
+        [shared],
+      ),
+    ).toBeUndefined();
+  });
+
   it("is added to the rows of linked widgets only", () => {
     const rows = [{ widget_id: "team_report" }, { widget_id: "notes" }];
     const linked = withMcpLinks(rows, [tool()], [server()], (row) =>

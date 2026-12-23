@@ -1,7 +1,9 @@
 import asyncio
+import hashlib
 from time import time
 from types import SimpleNamespace
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
@@ -16,6 +18,7 @@ from api import base, crud, database, models, schemas, source_proxy
 from api.auth_helpers import CustomRow
 from api.widget_plugins import service as widget_plugin_service
 from utilities.config import settings
+from workspace_mcp.server.access import WORKSPACE_TOOLS_SERVER_URL
 
 EXCEPTION_401 = HTTPException(
     status.HTTP_401_UNAUTHORIZED,
@@ -54,8 +57,9 @@ async def get_mcp_servers(db: AsyncSession, user: models.User) -> schemas.MCPSer
             stored = row.servers or []
             headers = row.headers or {}
     has = {schemas.normalize_mcp_url(server["url"]) for server in stored}
+    default_urls = {schemas.normalize_mcp_url(server.url) for server in settings.DEFAULT_MCP_SERVERS}
     defaults = [
-        schemas.MCPServer(id=server.id, name=server.name, url=server.url, enabled=True)
+        schemas.MCPServer(id=server.id, name=server.name, url=server.url, enabled=True, is_default=True)
         for server in settings.DEFAULT_MCP_SERVERS
         if schemas.normalize_mcp_url(server.url) not in has
     ]
@@ -63,10 +67,32 @@ async def get_mcp_servers(db: AsyncSession, user: models.User) -> schemas.MCPSer
         {
             **server,
             **schemas.mcp_header_flags(headers.get(schemas.normalize_mcp_url(server["url"]))),
+            "is_default": schemas.normalize_mcp_url(server["url"]) in default_urls,
         }
         for server in stored
     ]
-    return schemas.MCPServers(servers=[*defaults, *own])
+    taken = has | default_urls | {schemas.normalize_mcp_url(WORKSPACE_TOOLS_SERVER_URL)}
+    return schemas.MCPServers(servers=[*defaults, *own, *await get_granted_mcp_servers(db, user.uuid, taken)])
+
+
+async def get_granted_mcp_servers(db: AsyncSession, user_uuid: UUID, taken: set[str]) -> list[schemas.MCPServer]:
+    roles = (await get_role_copilot_access(db, list(await _get_user_roles(db, user_uuid)))).mcp
+    names: dict[str, str] = {}
+    for grant in [*roles, *await get_backend_mcp_grants(db, user_uuid)]:
+        if grant.server_url in taken:
+            continue
+        if not names.get(grant.server_url):
+            names[grant.server_url] = grant.server_name or ""
+    return [
+        schemas.MCPServer(
+            id=f"granted-{hashlib.sha256(url.encode()).hexdigest()[:16]}",
+            name=name or urlsplit(url).netloc or url,
+            url=url,
+            enabled=True,
+            granted=True,
+        )
+        for url, name in sorted(names.items())
+    ]
 
 
 def merge_mcp_server_headers(
@@ -85,14 +111,21 @@ def merge_mcp_server_headers(
     return merged
 
 
+async def lock_mcp_servers(db: AsyncSession, user_uuid: UUID) -> None:
+    await db.execute(select(models.User.uuid).where(models.User.uuid == user_uuid).with_for_update())
+
+
 async def save_mcp_servers(db: AsyncSession, user_uuid: UUID, servers: list[schemas.MCPServer]) -> None:
+    await lock_mcp_servers(db, user_uuid)
     row = (
         await db.execute(
             select(models.MCPServers.uuid, models.MCPServers.headers)
             .where(models.MCPServers.user_uuid == user_uuid)
             .limit(1)
+            .with_for_update()
         )
     ).first()
+    servers = [server for server in servers if not server.granted]
     values = {
         "servers": [server.stored_fields() for server in servers],
         "headers": merge_mcp_server_headers(row.headers or {} if row else {}, servers) or None,
@@ -896,6 +929,16 @@ async def _live_roles(db: AsyncSession, entity_uuid: UUID, names: list[str]) -> 
     return {row.name: row.uuid for row in rows}
 
 
+async def grant_workspace_tools(db: AsyncSession, role_uuid: UUID) -> None:
+    await db.execute(
+        insert(models.RoleMcpAccess).values(
+            role_uuid=role_uuid,
+            server_url=WORKSPACE_TOOLS_SERVER_URL,
+            tool_name=schemas.ALL_MCP_TOOLS,
+        )
+    )
+
+
 async def create_default_roles(db: AsyncSession, entity_uuid: UUID) -> dict[str, UUID]:
     roles = await _live_roles(db, entity_uuid, list(DEFAULT_ROLES))
     for name, role_settings in DEFAULT_ROLES.items():
@@ -922,6 +965,7 @@ async def create_default_roles(db: AsyncSession, entity_uuid: UUID) -> dict[str,
                         tool_name=schemas.ALL_MCP_TOOLS,
                     )
                 )
+            await grant_workspace_tools(db, roles[name])
     return roles
 
 
@@ -1007,7 +1051,7 @@ async def get_role_copilot_access(db: AsyncSession, role_uuids: list[UUID]) -> s
     ).all()
     mcp_rows = (
         await db.execute(
-            select(models.RoleMcpAccess.server_url, models.RoleMcpAccess.tool_name)
+            select(models.RoleMcpAccess.server_url, models.RoleMcpAccess.tool_name, models.RoleMcpAccess.server_name)
             .where(models.RoleMcpAccess.role_uuid.in_(role_uuids))
             .distinct()
             .order_by(models.RoleMcpAccess.server_url, models.RoleMcpAccess.tool_name)
@@ -1015,7 +1059,10 @@ async def get_role_copilot_access(db: AsyncSession, role_uuids: list[UUID]) -> s
     ).all()
     return schemas.RoleCopilotAccess(
         models=[schemas.CopilotModelGrant(agent_id=row[0], model_id=row[1]) for row in model_rows],
-        mcp=[schemas.McpGrant.model_construct(server_url=row[0], tool_name=row[1]) for row in mcp_rows],
+        mcp=[
+            schemas.McpGrant.model_construct(server_url=row[0], tool_name=row[1], server_name=row[2])
+            for row in mcp_rows
+        ],
     )
 
 
@@ -1052,8 +1099,13 @@ async def set_role_copilot_access(db: AsyncSession, role_uuid: UUID, access: sch
     await db.execute(delete(models.RoleMcpAccess).where(models.RoleMcpAccess.role_uuid == role_uuid))
     for agent_id, model_id in {(m.agent_id, m.model_id) for m in access.models}:
         db.add(models.RoleCopilotModel(role_uuid=role_uuid, agent_id=agent_id, model_id=model_id))
+    names = {m.server_url: m.server_name for m in access.mcp if m.server_name}
     for server_url, tool_name in {(m.server_url, m.tool_name) for m in access.mcp}:
-        db.add(models.RoleMcpAccess(role_uuid=role_uuid, server_url=server_url, tool_name=tool_name))
+        db.add(
+            models.RoleMcpAccess(
+                role_uuid=role_uuid, server_url=server_url, tool_name=tool_name, server_name=names.get(server_url)
+            )
+        )
     await db.commit()
 
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeWidgetParamUpdates,
   computeWidgetUiUpdates,
@@ -22,6 +22,8 @@ const mockRemoveWidget = vi.fn();
 const mockIsDashboardLocked = vi.fn((_dashboardId: string) => false);
 const mockGetDashboardWidgetData = vi.fn();
 const mockTriggerCustomEvent = vi.fn();
+const ONE_WIDGET_LAYOUT = [{ i: "widget-uuid-456", x: 0, y: 0, w: 20, h: 10 }];
+let mockMainTabLayout: Record<string, unknown>[] = ONE_WIDGET_LAYOUT;
 const mockGetDashboardInfo = vi.fn();
 const mockDeserializeDashboardTabId = vi.fn((...args: unknown[]) => args[0]);
 
@@ -52,7 +54,7 @@ vi.mock("~/lib/state/app", () => ({
             widgets: [],
             groups: [],
             gridLayout: {
-              "": [{ i: "widget-uuid-456", x: 0, y: 0, w: 20, h: 10 }],
+              "": mockMainTabLayout,
               charts: [],
             },
           },
@@ -99,9 +101,30 @@ const dashboardWidget = createMockWidget({
   params: [{ paramName: "symbol", type: "text" }],
 });
 
+const mapPlugin = {
+  id: "map-widget",
+  widgets: [
+    {
+      id: "map",
+      settings: {
+        schema: {
+          properties: {
+            zoom: { type: "number", minimum: 0, maximum: 19 },
+            latitude: { type: "number", minimum: -90, maximum: 90 },
+          },
+        },
+        defaults: {},
+      },
+    },
+  ],
+} as unknown as AvailablePlugin;
+
 describe("FINOS Workspace API", () => {
+  afterEach(() => usePluginRegistryStore.getState().clear());
+
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMainTabLayout = ONE_WIDGET_LAYOUT;
     mockIsDashboardLocked.mockReturnValue(false);
     mockTriggerCustomEvent.mockReturnValue(true);
     mockGetTabWidgetById.mockImplementation(
@@ -428,27 +451,7 @@ describe("FINOS Workspace API", () => {
     });
 
     it("gives a plugin widget's settings as ui_args.config, as they are now", () => {
-      usePluginRegistryStore.setState({
-        plugins: [
-          {
-            id: "map-widget",
-            widgets: [
-              {
-                id: "map",
-                settings: {
-                  schema: {
-                    properties: {
-                      zoom: { type: "number", minimum: 0, maximum: 19 },
-                      latitude: { type: "number", minimum: -90, maximum: 90 },
-                    },
-                  },
-                  defaults: {},
-                },
-              },
-            ],
-          } as unknown as AvailablePlugin,
-        ],
-      });
+      usePluginRegistryStore.setState({ plugins: [mapPlugin] });
       mockGetTabWidgetById.mockReturnValue(
         createMockWidget({
           id: widgetUuid,
@@ -460,7 +463,6 @@ describe("FINOS Workspace API", () => {
       expect(readWidget(dashboardId, widgetUuid)?.ui_args).toEqual({
         config: { zoom: 12, latitude: 48.85 },
       });
-      usePluginRegistryStore.getState().clear();
     });
   });
 
@@ -529,6 +531,26 @@ describe("FINOS Workspace API", () => {
         }),
       ).toThrow(
         "Widget layout must fit inside the 40-column grid: x + w must be <= 40.",
+      );
+    });
+
+    it("keeps the widget's place among the others on its tab", () => {
+      mockMainTabLayout = [
+        { i: "widget-uuid-123", x: 0, y: 0, w: 20, h: 10 },
+        { i: widgetUuid, x: 20, y: 0, w: 20, h: 10 },
+        { i: "widget-uuid-789", x: 0, y: 10, w: 20, h: 10 },
+      ];
+
+      updateDashboardLayout(dashboardId, widgetUuid, { x: 20, y: 0, w: 20, h: 12 });
+
+      expect(mockUpdateTabWidgetsLayout).toHaveBeenCalledWith(
+        dashboardId,
+        [
+          expect.objectContaining({ i: "widget-uuid-123" }),
+          expect.objectContaining({ i: widgetUuid, h: 12 }),
+          expect.objectContaining({ i: "widget-uuid-789" }),
+        ],
+        "",
       );
     });
 
@@ -626,6 +648,55 @@ describe("FINOS Workspace API", () => {
   describe("updateWidget", () => {
     const dashboardId = "dashboard-123";
     const widgetUuid = "widget-uuid-789";
+
+    it.each([
+      { label: "one setting", patch: { zoom: 0 }, expectedZoom: 0 },
+      { label: "an empty patch", patch: {}, expectedZoom: 12 },
+    ])("preserves other saved plugin settings when applying $label", async ({
+      patch,
+      expectedZoom,
+    }) => {
+      usePluginRegistryStore.setState({ plugins: [mapPlugin] });
+      const mapAt = (latitude: number) =>
+        createMockWidget({
+          id: widgetUuid,
+          plugin: { id: "map-widget", widget: "map" },
+          storage: { plugin: { config: { zoom: 12, latitude }, state: "saved" } },
+        });
+      mockGetTabWidgetById.mockReturnValue(mapAt(49));
+
+      await updateWidget(dashboardId, widgetUuid, { uiArgs: { config: patch } });
+
+      expect(mockUpdateWidgetInStore.mock.calls[0][1].storage.plugin).toEqual({
+        config: { zoom: expectedZoom, latitude: 49 },
+        state: "saved",
+      });
+      const updateMountedWidget = mockTriggerCustomEvent.mock.calls[0][1];
+      expect(updateMountedWidget(mapAt(51)).storage.plugin).toEqual({
+        config: { zoom: expectedZoom, latitude: 51 },
+        state: "saved",
+      });
+    });
+
+    it("leaves an unconfigured widget eligible for its default preset after an empty patch", async () => {
+      usePluginRegistryStore.setState({ plugins: [mapPlugin] });
+      const widget = createMockWidget({
+        id: widgetUuid,
+        plugin: { id: "map-widget", widget: "map" },
+      });
+      mockGetTabWidgetById.mockReturnValue(widget);
+
+      await updateWidget(dashboardId, widgetUuid, { uiArgs: { config: {} } });
+
+      expect(mockUpdateWidgetInStore.mock.calls[0][1].storage).not.toHaveProperty(
+        "plugin",
+      );
+      const plugin = { data: [{ latitude: 49 }] };
+      const updateMountedWidget = mockTriggerCustomEvent.mock.calls[0][1];
+      expect(
+        updateMountedWidget({ ...widget, storage: { plugin } }).storage.plugin,
+      ).toBe(plugin);
+    });
 
     it("should update widget and trigger custom event", async () => {
       const mockWidget = createMockWidget({

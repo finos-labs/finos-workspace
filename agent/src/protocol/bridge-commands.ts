@@ -210,21 +210,6 @@ const addGenerativeWidgetInputSchema = z.object({
     ),
 });
 
-const assignTasksToAgentsInputSchema = z.object({
-  task_requests: z
-    .array(
-      z.object({
-        id: z.string().describe("The id of the task."),
-        description: z.string().describe("What the agent has to do."),
-        assigned_holder_url: z.string().optional().describe("The URL of the agent's holder."),
-        assigned_agent_id: z.string().optional().describe("The id of the agent."),
-      }),
-    )
-    .describe(
-      "Tasks shaped like {id, description, assigned_holder_url, assigned_agent_id}.",
-    ),
-});
-
 const navigateWorkspaceInputSchema = z.object({
   operation: z
     .enum(["dashboard", "tab"])
@@ -362,7 +347,7 @@ export const WORKSPACE_BRIDGE_COMMANDS: readonly WorkspaceBridgeCommandSpec[] = 
   {
     name: "update_widget_in_dashboard",
     description:
-      "Update one widget's config on a target dashboard. " +
+      "Update one widget's data parameters on a target dashboard. This tool cannot change plugin settings. " +
       "Handles 'update/set/change <param> to <value>' requests; the user may name a target widget by display name. " +
       "Call only after identifying the target widget instances and confirming they expose the parameter being changed. " +
       "Do not guess enum/dropdown values; call get_widget_schema and get_params_options when needed, then pass option values, not labels. " +
@@ -406,13 +391,6 @@ export const WORKSPACE_BRIDGE_COMMANDS: readonly WorkspaceBridgeCommandSpec[] = 
       "The FINOS Workspace has no table or chart widget: draw a table or chart as an html widget " +
       "(follow the `html-table` / `html-chart` skills).",
     inputSchema: addGenerativeWidgetInputSchema,
-  },
-  {
-    name: "assign_tasks_to_agents",
-    description:
-      "Assign tasks to configured external FINOS Workspace agents. " +
-      "task_requests items shaped like {id, description, assigned_holder_url, assigned_agent_id}.",
-    inputSchema: assignTasksToAgentsInputSchema,
   },
   {
     name: "navigate_workspace",

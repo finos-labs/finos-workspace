@@ -34,6 +34,7 @@ export function sanitizeActionIcon(text: string): string | null {
     KEEP_CONTENT: false,
     RETURN_DOM_FRAGMENT: true,
   });
+  if (!clean) return null;
   const [root, ...rest] = [...clean.childNodes].filter(
     (node) => node.nodeType !== Node.TEXT_NODE || node.textContent?.trim(),
   );

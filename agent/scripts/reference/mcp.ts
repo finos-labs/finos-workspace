@@ -1,6 +1,5 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { buildMcpServer, CORS_ALLOW_HEADERS, createMcpApp, TOOLS, type ToolGroup } from "../../mcp-server/src/app.ts";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { buildMcpServer, CORS_ALLOW_HEADERS, createMcpApp, isToolEnabled, TOOLS, type ToolGroup } from "../../mcp-server/src/app.ts";
 import { jsonSchemaFields, type SchemaField } from "./json-schema.ts";
 
 const ROUTE_SUMMARIES: Record<string, string> = {
@@ -15,7 +14,9 @@ const ROUTE_SUMMARIES: Record<string, string> = {
 
 const AVAILABILITY: Record<ToolGroup, string> = {
   backend: "Always.",
+  search: "When WEB_SEARCH_PROVIDER names a search service and its key or address is set.",
   documents: "When document search is set up.",
+  language: "translate_text when AGENT_TRANSLATE_MODEL names a model, classify_text when AGENT_CLASSIFY_MODEL does, with its provider's key or address.",
   workspace: "In companion mode.",
 };
 
@@ -37,7 +38,7 @@ export interface McpReference {
 }
 
 export async function collectMcp(): Promise<McpReference> {
-  const features = { documents: true, companion: true };
+  const features = { documents: true, companion: true, webSearch: true, translate: true, classify: true };
   const server = await buildMcpServer(features);
   const client = new Client({ name: "reference", version: "1.0.0" });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -52,7 +53,7 @@ export async function collectMcp(): Promise<McpReference> {
     return {
       name: entry.name,
       group: entry.group,
-      availability: AVAILABILITY[entry.group],
+      availability: isToolEnabled(entry, { documents: false, companion: false, webSearch: false }) ? AVAILABILITY.backend : AVAILABILITY[entry.group],
       scoped: entry.scoped,
       description: item.description ?? "",
       fields: jsonSchemaFields(item.inputSchema),

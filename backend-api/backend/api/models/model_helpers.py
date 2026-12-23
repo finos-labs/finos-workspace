@@ -71,6 +71,11 @@ class DATETIME(TypeDecorator):
             .with_variant(TIMESTAMP(timezone, fsp), "postgresql")
         )
 
+    def process_bind_param(self, value, _):
+        if isinstance(value, datetime) and value.tzinfo is not None and not self.timezone:
+            return value.astimezone(UTC).replace(tzinfo=None)
+        return value
+
     def __repr__(self):
         params = {"timezone": self.timezone, "fsp": self.fsp}
         params_str = ", ".join(f"{k}={v}" for k, v in params.items() if v)

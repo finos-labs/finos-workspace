@@ -25,6 +25,7 @@
   "x-types": [
     "markdown",
     "html",
+    "mcp_app",
     "newsfeed",
     "pdf",
     "iframe",
@@ -2841,6 +2842,272 @@
         }
       ]
     },
+    "Data_mcp_app": {
+      "type": "object",
+      "properties": {
+        "dataKey": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "The path of the widget's data in a JSON response, such as `result.items`"
+        }
+      },
+      "additionalProperties": false,
+      "description": "`dataKey`, `rawDataKey` and `rawType` where the type has `raw`, and for a plugin's type the configuration its plugin defines"
+    },
+    "Widget_mcp_app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description",
+        "mcp_tool",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The title the widget shows"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "What the widget shows; the catalog shows it, and the AI Agent finds widgets by it"
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^[^?#]+$",
+          "description": "a path or an absolute URL with no `?` and no `#` (a static query value is a param with show: false)"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST"
+          ],
+          "description": "How FINOS Workspace calls the endpoint: GET (the default) or POST, which a param `in: body` needs"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "The group the catalog lists the widget under"
+        },
+        "subCategory": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "The subgroup within the category"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 100
+            },
+            {
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              }
+            }
+          ],
+          "description": "Where the data comes from: a label, or a list of labels"
+        },
+        "showTitle": {
+          "type": "boolean",
+          "description": "false leaves the title off the widget"
+        },
+        "params": {
+          "description": "The widget's parameters; an item that is a list of params is one row of the parameter bar",
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "if": {
+              "type": "array"
+            },
+            "then": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/definitions/ParamDef"
+              }
+            },
+            "else": {
+              "$ref": "#/definitions/ParamDef"
+            }
+          }
+        },
+        "gridData": {
+          "type": "object",
+          "properties": {
+            "w": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40
+            },
+            "h": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "w",
+            "h"
+          ],
+          "additionalProperties": false,
+          "description": "The default size on a dashboard, in grid units: `w` of 40 columns, and `h` rows"
+        },
+        "staleTime": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 1000,
+              "maximum": 10000000000
+            },
+            {
+              "type": "boolean",
+              "const": false
+            }
+          ],
+          "description": "Milliseconds a response is reused before it is fetched again; false fetches every time"
+        },
+        "refetchInterval": {
+          "description": "Fetch again every so many milliseconds, or on a 5-field cron schedule; false never",
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 1000,
+                  "maximum": 10000000000
+                },
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dataUpdateDisplay": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "When the data changes, as a 5-field cron expression shown to the user"
+        },
+        "runButton": {
+          "type": "boolean",
+          "description": "The widget fetches only when the user clicks Run"
+        },
+        "disableRetrievalForCopilot": {
+          "type": "boolean",
+          "description": "Keeps the widget's data from the AI Agent; such a widget has no `mcp_tool`"
+        },
+        "exportable": {
+          "type": "boolean",
+          "description": "false removes Export from the widget's menu"
+        },
+        "mcp_tool": {
+          "$ref": "#/definitions/McpTool",
+          "description": "The MCP tool of this backend the AI Agent uses to query what the widget shows: a server named in this backend's apps.json mcpServers, and the tool"
+        },
+        "type": {
+          "type": "string",
+          "const": "mcp_app",
+          "description": "The widget's type, mcp_app"
+        },
+        "data": {
+          "$ref": "#/definitions/Data_mcp_app",
+          "description": "How Workspace reads and shows the data of this type"
+        }
+      },
+      "allOf": [
+        {
+          "description": "Body params are sent only with \"method\": \"POST\"",
+          "if": {
+            "required": [
+              "params"
+            ],
+            "properties": {
+              "params": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "in"
+                      ],
+                      "properties": {
+                        "in": {
+                          "const": "body"
+                        }
+                      }
+                    },
+                    {
+                      "type": "array",
+                      "contains": {
+                        "type": "object",
+                        "required": [
+                          "in"
+                        ],
+                        "properties": {
+                          "in": {
+                            "const": "body"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "POST"
+              }
+            }
+          }
+        },
+        {
+          "description": "A widget kept from the Copilot (disableRetrievalForCopilot) cannot opt in to an MCP tool",
+          "if": {
+            "required": [
+              "disableRetrievalForCopilot"
+            ],
+            "properties": {
+              "disableRetrievalForCopilot": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "mcp_tool"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "Data_newsfeed": {
       "type": "object",
       "properties": {
@@ -4236,6 +4503,9 @@
         },
         {
           "$ref": "#/definitions/Widget_html"
+        },
+        {
+          "$ref": "#/definitions/Widget_mcp_app"
         },
         {
           "$ref": "#/definitions/Widget_newsfeed"

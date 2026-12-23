@@ -193,6 +193,7 @@ class RoleMcpAccess(Base, UUIDMixin, DateMixin):
     role: Mapped["Role"] = relationship(foreign_keys=[role_uuid])
     server_url: Mapped[str] = mapped_column(String(400))
     tool_name: Mapped[str] = mapped_column(String(200), default="*")
+    server_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class EntityThemeSettings(Base, UUIDMixin, DateMixin):

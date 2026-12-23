@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
+import { noteToolRan } from "~/components/Widgets/McpApp/serverChanges";
 import { getIframeWidget } from "~/lib/iframeWidgetRegistry";
 import type { CopilotDataT } from "~/lib/state/copilot";
 import { CopilotErrorType } from "~/lib/state/copilot";
@@ -12,6 +13,7 @@ type ExecuteAgentTool = (
   serverId: string,
   toolName: string,
   parameters?: Record<string, unknown>,
+  signal?: AbortSignal,
 ) => Promise<CopilotDataT[]>;
 
 interface WidgetCitation {
@@ -79,6 +81,28 @@ ${error.message}`,
   };
 }
 
+function parsedText(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+export function withStructuredContent(
+  flattened: unknown,
+  structured: unknown,
+): unknown {
+  if (!structured || typeof structured !== "object") return flattened;
+  const items = Array.isArray(flattened) ? flattened : [flattened];
+  const serialized = JSON.stringify(structured);
+  if (items.some((item) => JSON.stringify(parsedText(item)) === serialized)) {
+    return flattened;
+  }
+  return [...items, structured];
+}
+
 export function useMcpExecutor() {
   const mcpToolsStore = useShallowMcpToolsStore((state) => ({
     getServerById: state.getServerById,
@@ -86,19 +110,29 @@ export function useMcpExecutor() {
   }));
 
   const executeAgentTool = useCallback<ExecuteAgentTool>(
-    async (serverId, toolName, parameters) => {
-      const [serverName, ...toolNameParts] = toolName.split("_");
-      const actualToolName = toolNameParts.join("_");
-
-      if (!(serverId && actualToolName))
-        throw new Error(`Invalid tool name format: ${toolName}`);
-
+    async (serverId, toolName, parameters, signal) => {
+      signal?.throwIfAborted();
       const { getServerById, getMCPConnection } = mcpToolsStore;
       const mcpConnection = getMCPConnection(serverId);
       const server = getServerById(serverId);
+      const prefix = server ? `${server.name}_` : "";
+      const separator = toolName.indexOf("_");
+      const unqualified =
+        prefix && toolName.startsWith(prefix)
+          ? toolName.slice(prefix.length)
+          : separator >= 0
+            ? toolName.slice(separator + 1)
+            : "";
+      const calledTool =
+        server?.tools.find((tool) => `${server.name}_${tool.id}` === toolName) ??
+        server?.tools.find((tool) => tool.id === toolName) ??
+        server?.tools.find((tool) => tool.id === unqualified);
+      const actualToolName = calledTool?.id ?? unqualified;
+      if (!(serverId && actualToolName))
+        throw new Error(`Invalid tool name format: ${toolName}`);
 
       try {
-        if (!server) throw new Error(`Server not found: ${serverName}`);
+        if (!server) throw new Error(`Server not found: ${serverId}`);
 
         if (!server.enabled) {
           throw new Error(
@@ -128,7 +162,6 @@ export function useMcpExecutor() {
           );
         }
 
-        const calledTool = server.tools.find((t) => t.id === actualToolName);
         if (calledTool && !calledTool.enabled) {
           throw new Error(
             `Tool ${actualToolName} is disabled. Enable it in the MCP Tools dialog to use it.`,
@@ -142,9 +175,16 @@ export function useMcpExecutor() {
         while (retryCount < maxRetries) {
           try {
             const safeParameters = parameters || {};
-            result = await mcpConnection.callTool(actualToolName, safeParameters);
+            signal?.throwIfAborted();
+            result = await mcpConnection.callTool(
+              actualToolName,
+              safeParameters,
+              signal,
+            );
+            signal?.throwIfAborted();
             break;
           } catch (error) {
+            signal?.throwIfAborted();
             if (
               toError(error).message.includes("not ready") &&
               retryCount < maxRetries - 1
@@ -165,6 +205,8 @@ export function useMcpExecutor() {
             }
           }
         }
+
+        noteToolRan(server.id, calledTool, result);
 
         if (server.iframeWidgetId) {
           if (calledTool?.annotations?.destructiveHint === true) {
@@ -191,7 +233,10 @@ export function useMcpExecutor() {
                 if (typeof item === "object" && "text" in item) return item.text;
                 return item;
               };
-              return handleItem(result.content);
+              return withStructuredContent(
+                handleItem(result.content),
+                "structuredContent" in result ? result.structuredContent : undefined,
+              );
             }
           }
 
@@ -304,6 +349,7 @@ export function useMcpExecutor() {
 
         return [{ items: [{ content }], extra_citations: extraCitations }];
       } catch (error) {
+        signal?.throwIfAborted();
         console.error(`[MCP Executor] Tool execution failed for ${toolName}:`, error);
 
         return [getErrorContent(toolName, server?.name || serverId, toError(error))];

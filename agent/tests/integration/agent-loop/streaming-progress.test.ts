@@ -1,5 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import { expect } from "expect";
+import { getLogger } from "../../../src/lib/logger.ts";
 import { runAgentLoop } from "../../../src/agent/loop.ts";
 import type { AgentTool, Citation, QueryRequest, SSEEvent, ToolMessage, Widget } from "../../../src/protocol/types.ts";
 import { llmCallsTool, llmCallsToolWithText, llmEmitsText, makeSequencedMockLlm } from "../../helpers/mock-llm.ts";
@@ -712,7 +713,8 @@ describe("streaming — in-process tool chain surfaces progress live", () => {
     expect(answerIdx).toBeGreaterThan(reasoningIdx);
   });
 
-  it("surfaces invalid in-process tool inputs as warnings", async () => {
+  it("surfaces invalid in-process tool inputs without logging their contents", async (t) => {
+    const log = t.mock.method(getLogger(["app", "agent", "loop"]), "warn", () => {});
     await rememberRows("stream-invalid-tool", "prices", [
       { symbol: "NVDA", close: 100 },
       { symbol: "AAPL", close: 200 },
@@ -743,6 +745,9 @@ describe("streaming — in-process tool chain surfaces progress live", () => {
         (e.data as { eventType?: string; message?: string }).eventType === "WARNING" &&
         (e.data as { message?: string }).message === "Input rejected",
     );
+    const warnings = log.mock.calls.map((call) => call.arguments);
+    expect(warnings).toContainEqual(["Tool input rejected by schema", expect.objectContaining({ toolName: "create_artifact" })]);
+    expect(JSON.stringify(warnings)).not.toMatch(/SELECT|prices|xKey/);
     expect(warning).toBeDefined();
     expect(
       events.find(
@@ -864,7 +869,7 @@ describe("streaming — in-process tool chain surfaces progress live", () => {
     );
     expect(warning).toBeDefined();
     expect((warning!.data as { details?: Array<Record<string, unknown>> }).details).toEqual([
-      { tool_calls: ["search_widgets"] },
+      { finish_reason: "tool-calls", tool_calls: ["search_widgets"] },
     ]);
     expect(
       events.find(
@@ -1089,7 +1094,7 @@ describe("streaming — in-process tool chain surfaces progress live", () => {
     );
     expect(warning).toBeDefined();
     expect((warning!.data as { details?: Array<Record<string, unknown>> }).details).toEqual([
-      { tool_calls: ["execute_sql"] },
+      { finish_reason: "stop", tool_calls: ["execute_sql"] },
     ]);
     expect(
       events.find(

@@ -33,6 +33,7 @@ import {
   useCopilotStore,
   useShallowCopilotStore,
 } from "~/lib/state/copilot";
+import { useShallowThemeStore } from "~/lib/state/theme";
 import { createCustomTemplateTab } from "~/lib/utils/createTemplates";
 import { HTML_SANITIZE_CONFIG } from "~/lib/utils/sanitize";
 import { scrollToAndHighlightWidget } from "~/lib/utils/widgetHighlight";
@@ -194,6 +195,7 @@ const maxHeight = 600;
 
 const HTMLArtifact = memo<ArtifactProps<"html">>(({ artifact, inAiMessage }) => {
   const allowJsExecution = getConfig().data.allowHtmlJsExecution;
+  const theme = useShallowThemeStore((state) => state.theme);
   const isHighlighted = useShallowCopilotStore(
     (s) => s.hoveredCitationWidgetId === artifact.name,
   );
@@ -283,9 +285,9 @@ const HTMLArtifact = memo<ArtifactProps<"html">>(({ artifact, inAiMessage }) => 
   const iframeStyle = useMemo<CSSProperties>(
     () =>
       iframeHeight !== null
-        ? { height: Math.min(iframeHeight, maxHeight) }
-        : { minHeight: 50 },
-    [iframeHeight],
+        ? { height: Math.min(iframeHeight, maxHeight), colorScheme: theme }
+        : { minHeight: 50, colorScheme: theme },
+    [iframeHeight, theme],
   );
 
   return (
@@ -347,6 +349,7 @@ const HTMLArtifact = memo<ArtifactProps<"html">>(({ artifact, inAiMessage }) => 
         <iframe
           srcDoc={sanitizedContent}
           className="w-full flex-1 border-0 min-h-0"
+          style={{ colorScheme: theme }}
           sandbox={
             allowJsExecution
               ? ARTIFACT_SANDBOX_ATTRIBUTES

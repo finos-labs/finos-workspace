@@ -2687,10 +2687,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/entities@8.1.0?package-id=17f7bc7ab6a190cc",
+      "bom-ref": "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a",
       "type": "library",
       "name": "entities",
-      "version": "8.1.0",
+      "version": "9.0.0",
       "licenses": [
         {
           "license": {
@@ -2698,8 +2698,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:entities:entities:8.1.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/entities@8.1.0",
+      "cpe": "cpe:2.3:a:entities:entities:9.0.0:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/entities@9.0.0",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -3070,10 +3070,10 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/parse5@8.0.1?package-id=a87e16892bd7ffb9",
+      "bom-ref": "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
       "type": "library",
       "name": "parse5",
-      "version": "8.0.1",
+      "version": "8.1.1",
       "licenses": [
         {
           "license": {
@@ -3081,8 +3081,8 @@
           }
         }
       ],
-      "cpe": "cpe:2.3:a:parse5:parse5:8.0.1:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/parse5@8.0.1",
+      "cpe": "cpe:2.3:a:parse5:parse5:8.1.1:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/parse5@8.1.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -3760,12 +3760,12 @@
       ]
     },
     {
-      "bom-ref": "pkg:npm/workspace-plugin-ag-grid@2.3.0?package-id=6da7e9893fc69e5c",
+      "bom-ref": "pkg:npm/workspace-plugin-ag-grid@2.3.1?package-id=e3df4b0e88d2dbf8",
       "type": "library",
       "name": "workspace-plugin-ag-grid",
-      "version": "2.3.0",
-      "cpe": "cpe:2.3:a:workspace-plugin-ag-grid:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*",
-      "purl": "pkg:npm/workspace-plugin-ag-grid@2.3.0",
+      "version": "2.3.1",
+      "cpe": "cpe:2.3:a:workspace-plugin-ag-grid:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*",
+      "purl": "pkg:npm/workspace-plugin-ag-grid@2.3.1",
       "properties": [
         {
           "name": "syft:package:foundBy",
@@ -3785,55 +3785,55 @@
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace-plugin-ag-grid:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace-plugin-ag-grid:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace_plugin_ag_grid:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace_plugin_ag_grid:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace_plugin_ag_grid:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace_plugin_ag_grid:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace-plugin-ag:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace-plugin-ag:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace-plugin-ag:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace-plugin-ag:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace_plugin_ag:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace_plugin_ag:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace_plugin_ag:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace_plugin_ag:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace-plugin:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace-plugin:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace-plugin:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace-plugin:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace_plugin:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace_plugin:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace_plugin:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace_plugin:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace:workspace-plugin-ag-grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace:workspace-plugin-ag-grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:cpe23",
-          "value": "cpe:2.3:a:workspace:workspace_plugin_ag_grid:2.3.0:*:*:*:*:*:*:*"
+          "value": "cpe:2.3:a:workspace:workspace_plugin_ag_grid:2.3.1:*:*:*:*:*:*:*"
         },
         {
           "name": "syft:location:0:path",
@@ -4045,7 +4045,7 @@
         "pkg:npm/html-encoding-sniffer@7.0.0?package-id=c3fa2be444cf58e9",
         "pkg:npm/is-potential-custom-element-name@1.0.1?package-id=d872207630352089",
         "pkg:npm/lru-cache@11.5.3?package-id=ea82333451a77fd0",
-        "pkg:npm/parse5@8.0.1?package-id=a87e16892bd7ffb9",
+        "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
         "pkg:npm/saxes@6.0.0?package-id=cdc258547b431cc9",
         "pkg:npm/tough-cookie@6.0.2?package-id=361b88a5e8dcb1a8",
         "pkg:npm/undici@8.12.3?package-id=a22d5ea8c7c96537",
@@ -4057,9 +4057,9 @@
       ]
     },
     {
-      "ref": "pkg:npm/parse5@8.0.1?package-id=a87e16892bd7ffb9",
+      "ref": "pkg:npm/parse5@8.1.1?package-id=581aced1bf962f86",
       "dependsOn": [
-        "pkg:npm/entities@8.1.0?package-id=17f7bc7ab6a190cc"
+        "pkg:npm/entities@9.0.0?package-id=c279328a72301b7a"
       ]
     },
     {
@@ -4101,7 +4101,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/workspace-plugin-ag-grid@2.3.0?package-id=6da7e9893fc69e5c",
+      "ref": "pkg:npm/workspace-plugin-ag-grid@2.3.1?package-id=e3df4b0e88d2dbf8",
       "dependsOn": [
         "pkg:npm/ag-grid-community@32.3.9?package-id=18583a16ab3f813b",
         "pkg:npm/ag-grid-enterprise@32.3.9?package-id=a45b778f7826f912"

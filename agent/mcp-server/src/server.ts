@@ -6,7 +6,12 @@ import { renderMetrics } from "../../src/lib/metrics.ts";
 import { configureFetchPolicy } from "../../src/lib/safe-fetch.ts";
 import { createMcpApp } from "./app.ts";
 import { scopeSecretProblem } from "./lib/scope-check.ts";
-import { embeddingProblem } from "./tools/backend/documents/retrieve.ts";
+import { documentSearchAvailable } from "./tools/backend/documents/query-documents.ts";
+import { webSearchSetup } from "./tools/backend/web-search.ts";
+import { CLASSIFY_MODEL_ENV, classifyModelId } from "./tools/backend/language/classify-text.ts";
+import { languageModelSetup } from "./tools/backend/language/model.ts";
+import { TRANSLATE_MODEL_ENV, translateModelId } from "./tools/backend/language/translate-text.ts";
+import { webFetchSetup } from "./lib/page-fetch.ts";
 
 const logger = getLogger(["mcp", "server"]);
 
@@ -43,10 +48,18 @@ if (workspacePublicUrl) {
 }
 
 
-const embedProblem = embeddingProblem();
-const docRagEnabled = embedProblem === null;
+const docRagEnabled = documentSearchAvailable();
 if (!docRagEnabled) {
-  logger.warn(`${embedProblem} query_documents/list_documents disabled (embeddings unavailable)`);
+  logger.warn("query_documents disabled. Configure a retrieval or vision model and its provider credentials.");
+}
+
+const search = webSearchSetup();
+if ("problem" in search) {
+  logger.warn(`${search.problem} web_search disabled`);
+}
+const pageFetch = webFetchSetup();
+if ("problem" in pageFetch) {
+  logger.warn(`${pageFetch.problem} fetch_webpage will report this until it is fixed`);
 }
 
 const companionToolsEnabled = process.env.COMPANION_TOOLS_ENABLED === "true";
@@ -56,7 +69,23 @@ if (!companionToolsEnabled) {
   );
 }
 
-const app = createMcpApp({ documents: docRagEnabled, companion: companionToolsEnabled });
+function languageTool(envName: string, id: string, toolName: string): boolean {
+  if (!id) return false;
+  const setup = languageModelSetup(envName, id);
+  if ("problem" in setup) logger.warn(`${setup.problem} ${toolName} disabled`);
+  return "model" in setup;
+}
+
+const translateEnabled = languageTool(TRANSLATE_MODEL_ENV, translateModelId(), "translate_text");
+const classifyEnabled = languageTool(CLASSIFY_MODEL_ENV, classifyModelId(), "classify_text");
+
+const app = createMcpApp({
+  documents: docRagEnabled,
+  companion: companionToolsEnabled,
+  webSearch: "provider" in search,
+  translate: translateEnabled,
+  classify: classifyEnabled,
+});
 
 const PORT = Number(process.env.MCP_PORT ?? 8787);
 
@@ -76,7 +105,7 @@ if (import.meta.main && METRICS_PORT > 0) {
 if (import.meta.main) {
   serve({ fetch: app.fetch, port: PORT, websocket: { server: new WebSocketServer({ noServer: true }) } });
   logger.info(
-    `MCP server starting port=${PORT} docRagEnabled=${docRagEnabled} companionToolsEnabled=${companionToolsEnabled} bridgeMounted=true`,
+    `MCP server starting port=${PORT} docRagEnabled=${docRagEnabled} companionToolsEnabled=${companionToolsEnabled} webSearch=${"provider" in search ? search.provider.name : "off"} webFetch=${"service" in pageFetch ? (pageFetch.service?.name ?? "direct") : "off"} bridgeMounted=true`,
   );
 }
 
