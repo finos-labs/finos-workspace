@@ -5,11 +5,11 @@ sidebar_position: 4
 
 # Add an icon
 
-The web app draws all its icons from one file, the sprite `frontend/public/assets/icons/sprite.svg`, and a component looks an icon up by its id. This guide adds an icon to the sprite, makes the id known to the type checker and uses the icon. Run the commands in `frontend`.
+The web app draws all its icons from one file, the sprite `frontend/public/assets/icons/sprite.svg`, and a component finds an icon by its id. This guide adds an icon to the sprite, makes the id known to the type checker and uses the icon. Run the commands in `frontend`.
 
 ## Get the SVG
 
-Take the icon from your designer or from a library of open icons, as an SVG file. The icons of the sprite are drawn on grids of several sizes, most of them 16, 24 or 14 pixels wide, and most paint their strokes and fills with `currentColor`, so that they take the text color of the place where they appear. Do the same with yours, unless it is a logo with colors of its own.
+Take the icon from your designer or from a library of open icons, as an SVG file. The icons of the sprite are drawn on grids of several sizes, most of them 16, 24 or 14 pixels wide. Most icons paint their strokes and fills with `currentColor`, so that they take the text color of the place where they appear. Do the same with yours, unless it is a logo with colors of its own.
 
 ## Add it to the sprite
 
@@ -41,4 +41,4 @@ A few icons are components of their own in `src/components/Icons.tsx` and the fo
 
 ## Check it
 
-Run `npm run typecheck` to see that the new id is accepted, and `npm run test:unit` for the tests of the icon component. Start the app with `npm run dev` and look at the icon in both themes, because a symbol with a fixed fill color does not follow the theme.
+Run `npm run typecheck` to check that the type checker accepts the new id, and `npm run test:unit` for the tests of the icon component. Start the app with `npm run dev` and examine the icon in both themes, because a symbol with a fixed fill color does not follow the theme.

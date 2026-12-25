@@ -9,7 +9,7 @@ The brand color and the font are the two properties that most deployments change
 
 ## In the admin area
 
-Open Admin → Theme → Presets and look at the Brand group, which is first in the list. Change `--color-main-100`, which is the brand color, and then select "Derive from brand color" to set the two other shades and the text color from it. Choose a font from the menu. The whole app shows each change as you make it. Then save the result as a preset and apply it to everyone, as [Design and apply a theme in the admin area](../administration/design-a-theme-in-the-admin-area.mdx) describes.
+Open Admin → Theme → Presets and find the Brand group, which is first in the list. Change `--color-main-100`, which is the brand color, and then select "Derive from brand color" to set the two other shades and the text color from it. Choose a font from the menu. The whole app shows each change as you make it. Then save the result as a preset and apply it to everyone, as [Design and apply a theme in the admin area](../administration/design-a-theme-in-the-admin-area.mdx) describes.
 
 ## In a stylesheet
 
@@ -31,7 +31,7 @@ Then load the stylesheet, as [Create a theme for the web app](create-a-theme.md)
 
 ## Use a font of your own
 
-A font that the app does not ship needs its files and an `@font-face` rule, both of which the theme stylesheet can provide. Host the font files where your users' browsers reach them, or mount them in the web container's document root next to the stylesheet, and declare the family before you name it:
+A font that the app does not ship needs its files and an `@font-face` rule, both of which the theme stylesheet can provide. Host the font files where your users' browsers reach them, or mount them in the web container's document root next to the stylesheet. Declare the family before you name it:
 
 ```css
 @font-face {
@@ -46,4 +46,4 @@ A font that the app does not ship needs its files and an `@font-face` rule, both
 }
 ```
 
-Every text of the app follows `--font-family`, with `system-ui` as the fallback while the font loads. A preset that an admin designs in the app cannot do this, because a preset's values may not contain `url(`, and its font menu offers only Montserrat. Check that the font's license allows you to serve it from your own host.
+Every text of the app follows `--font-family`, with `system-ui` as the fallback while the font loads. A preset that an admin designs in the app cannot do this. The reason is that a preset's values may not contain `url(`, and its font menu offers only Montserrat. Check that the font's license allows you to serve it from your own host.

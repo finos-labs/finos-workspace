@@ -18,8 +18,8 @@ You need:
 ## 1. Show the MCP Companion entry
 
 The MCP Companion entry is off by default on a deployment. The two development stacks of the repository, the root
-`docker-compose.yml` and `local/`, turn it on for you, so if you run one of them, the main menu already shows the entry
-**MCP Companion** and you can go on with step 2. On a deployment, the operator turns it on:
+`docker-compose.yml` and `local/`, turn it on for you. If you run one of them, the main menu already shows the entry
+**MCP Companion**, and you can continue with step 2. On a deployment, the operator turns it on:
 
 1. Set `UI_SHOW_COMPANION_MCP_MODE` to `true` on the container of the web app. [Web app configuration](../reference/configuration/web-app.mdx) describes this setting.
 2. Restart the container.
@@ -53,7 +53,7 @@ The AI tool identifies you with a personal access token. You can create a token 
 1. In the section **Active Tokens**, select **Create Token**.
 2. In **Token name**, type a name for the token, for example the name of your AI tool. The maximum length is 100 characters.
 3. Select **Generate Token**. The dialog shows the token. The token starts with `ws_mcp_`.
-4. Copy the token now. FINOS Workspace keeps only a hash of the token, so nobody can show the token to you again.
+4. Copy the token now. FINOS Workspace keeps only a hash of the token, so no one can show the token to you again.
 5. Below the token, find the four tabs with settings for the AI tool. The settings already contain your token and your addresses:
    - **Prompt**: text to paste into an AI tool that adds MCP servers itself.
    - **.mcp.json**: a file for an AI tool that reads one.
@@ -64,7 +64,7 @@ The AI tool identifies you with a personal access token. You can create a token 
 
 :::warning
 
-A token does not expire. It works until you revoke it. A person who has the token gets the same access to your dashboards as you. Keep the token secret, as you keep a password. A `.mcp.json` file lives in a project folder, and projects usually commit it, so do not commit a file that holds the token: add it to `.gitignore`, or keep it outside the repository.
+A token does not expire. It works until you revoke it. A person who has the token gets the same access to your dashboards as you. Keep the token secret, as you keep a password. A `.mcp.json` file is in a project folder, and projects usually commit it. Do not commit a file that holds the token. Add the file to `.gitignore`, or keep it outside the repository.
 
 :::
 

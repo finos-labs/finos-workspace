@@ -9,9 +9,9 @@ This guide saves what a dashboard shows as a PDF file or as PNG images, for a re
 
 ## Export the dashboard
 
-1. Open the dashboard that you want to export. The export item of the menu works only on the dashboard that is open, and on any other dashboard it is disabled with the hint that you need to be inside the dashboard.
-2. Right-click the dashboard in the sidebar, or select the three dots that appear next to it, and choose Export PDF. The dialog Export PDF opens, with the description "Export your dashboard as a PDF or PNG."
-3. In Save as, keep or change the name of the file. It starts with the date and the time, then the values of the dashboard's groups when it has any, then the dashboard's name, and the word `report`.
+1. Open the dashboard that you want to export. The export item of the menu works only on the dashboard that is open. On any other dashboard it is disabled, and a hint says that you need to be inside the dashboard.
+2. Right-click the dashboard in the sidebar, or select the three dots that appear next to it. Choose Export PDF. The dialog Export PDF opens, with the description "Export your dashboard as a PDF or PNG."
+3. In Save as, keep or change the name of the file. The name starts with the date and the time. The values of the dashboard's groups come next, when it has any. The dashboard's name and the word `report` come last.
 4. In Export as, choose PDF or PNG.
 5. When the dashboard has more than one tab, choose the Export scope: Current tab, or All tabs with the number of tabs in brackets. A dashboard has several tabs when it holds a Navigation Bar widget with more than one tab.
 6. Select Export.
@@ -30,4 +30,4 @@ The menu of a shared dashboard offers Export PDF too, and the dialog works in th
 
 ## Export a dashboard as an app for a backend
 
-An export for a report is not an export for reuse. To turn a dashboard into a template that a backend can offer to its users, follow [Turn a dashboard into an app of your backend](../../tutorials/build-a-backend/export-a-dashboard-as-an-app.mdx), and to keep a template for yourself, follow [Save a dashboard as an app](../apps/save-a-dashboard-as-an-app.mdx).
+This export makes a report, not a template that you can reuse. To turn a dashboard into a template that a backend can offer to its users, follow [Turn a dashboard into an app of your backend](../../tutorials/build-a-backend/export-a-dashboard-as-an-app.mdx). To keep a template for yourself, follow [Save a dashboard as an app](../apps/save-a-dashboard-as-an-app.mdx).

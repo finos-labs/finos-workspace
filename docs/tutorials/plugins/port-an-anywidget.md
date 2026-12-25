@@ -16,7 +16,7 @@ Take the `_esm` and `_css` of the Python package and bundle them into `entry.js`
 
 ## 2. Map the trait names
 
-Map the module's trait names in `model.traits`, so that the module keeps reading the names that it already knows:
+Map the module's trait names in `model.traits`, so that the module keeps reading the names that it already uses:
 
 ```json
 "model": { "traits": { "rows": { "bind": "data" } } }

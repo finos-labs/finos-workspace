@@ -7,7 +7,7 @@ sidebar_position: 0
 
 # Concepts
 
-The things you work with in FINOS Workspace. Each page says what one thing is and links to where you use it, build it and look it up.
+These pages explain the concepts that you work with in FINOS Workspace. Each page says what one concept is and links to where you use it, build it and look it up.
 
 | Concept | What it is |
 |---|---|

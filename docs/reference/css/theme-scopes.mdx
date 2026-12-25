@@ -7,11 +7,11 @@ import { ForceLightList } from "@site/src/components/Reference/theme";
 
 # Theme scopes and cascade
 
-The web app has a light theme and a dark theme, and a stylesheet that changes colors has to know how the two are told apart and which declaration wins when several set the same property. This page describes both.
+This page describes how the web app separates its light theme from its dark theme, and which declaration wins when several set the same property. You need to know both to write a stylesheet that changes colors.
 
 ## The light and dark themes
 
-The user picks a theme in the settings, and `UI_DEFAULT_THEME` sets the theme that a new user starts with ([Web app configuration](../configuration/web-app.mdx)). Several mechanisms make the choice take effect:
+The user picks a theme in the settings, and `UI_DEFAULT_THEME` sets the theme that a new user starts with ([Web app configuration](../configuration/web-app.mdx)). Several mechanisms apply the choice:
 
 | Mechanism | What it does |
 |---|---|

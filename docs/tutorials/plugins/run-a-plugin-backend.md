@@ -13,7 +13,7 @@ Before the API routes a call to a backend, it asks the backend for `GET /.worksp
 
 A backend is code that the plugin's author wrote, and a deployment cannot assume that it is harmless. Your platform has to give each backend these properties:
 
-- It runs as its own container or pod, as an unprivileged user, with a read-only root file system, no added capabilities, no privilege escalation, and limits on memory and processes.
+- It runs as its own container or pod, as an unprivileged user, with a read-only root file system. It has no added capabilities, no privilege escalation, and limits on memory and processes.
 - It has no mounts from the deployment, and no network route to the database, the cache, the storage or the API's other endpoints.
 - The only way in is a gateway that forwards the API's calls.
 - The only way to the API is `POST /internal/plugin-broker/...`, which the gateway passes through.
@@ -75,7 +75,7 @@ spec:
 
 The two parts around the backend:
 
-- **The gateway** is a reverse proxy that you run next to the backends. It forwards the API's calls to each backend, and from the backends it passes only `POST /internal/plugin-broker/...` to the API.
+- **The gateway** is a reverse proxy that you run next to the backends. It forwards the API's calls to each backend. From the backends, it passes only `POST /internal/plugin-broker/...` to the API.
 - **The egress proxy** is a forward proxy that allows only the approved hosts.
 
 Other platforms express the same rules in their own terms.
@@ -104,4 +104,4 @@ plugin check-backend <plugin-id>
 
 ## Stop a backend
 
-The API's own kill switch stops it from routing calls to a backend. Stopping the workload is the deployer's task. To allow a host that belongs to the deployment and not to the package, such as its database, a superuser adds it with an override of the server network.
+The API's own kill switch stops it from routing calls to a backend. Stopping the workload is the deployer's task. A backend may need a host that belongs to the deployment and not to the package, such as its database. To allow that host, a superuser adds it with an override of the server network.

@@ -25,9 +25,9 @@ FINOS Workspace is not one container. It runs from four images of its own:
 | `finos/workspace-agent` | The Agent |
 | `finos/workspace-agent-mcp` | The Agent's tools server |
 
-With a MySQL database and a Valkey cache, they make eight containers. These containers share a network and their settings, publish the ports 3000, 8000 and 7777, and start in order: `init` waits for the database, the API and the worker wait for `init`, and the Agent waits for the API. A Compose file describes all of that, which is why you use Docker Compose instead of `docker pull`. `docker pull` only downloads an image, and you would have to start and connect every container yourself. `docker compose up` gets every image and starts the containers wired together.
+With a MySQL database and a Valkey cache, they make eight containers. These containers share a network and their settings, and they publish the ports 3000, 8000 and 7777. They start in order: `init` waits for the database, the API and the worker wait for `init`, and the Agent waits for the API. A Compose file describes all of that, which is why you use Docker Compose instead of `docker pull`. `docker pull` only downloads an image, and you would have to start and connect every container yourself. `docker compose up` gets every image, and starts and connects the containers.
 
-You can run FINOS Workspace in two ways. Each step below has a tab for each, and the tab you choose holds for the whole page:
+You can run FINOS Workspace in two ways. Each step below has a tab for each, and the tab you choose applies to the whole page:
 
 - **From Docker Hub** runs the released images. You need no clone of the repository: you save a Compose file and a settings file in an empty folder, and Compose downloads the images.
 - **From the repo** builds the images from a clone of the repository. Use it to run code that is not released yet, or to change the code.
@@ -55,7 +55,7 @@ The released images are public, so you need no account. They are built for `linu
 </TabItem>
 </Tabs>
 
-For the backend in step 3, you also need Python 3.10 or later, or Node.js 22.18 or later. Use whichever language you prefer; every example on this site comes in both.
+For the backend in step 3, you also need Python 3.10 or later, or Node.js 22.18 or later. Use the language that you prefer. Every example on this site is available in both.
 
 ## 1. Set up the files
 
@@ -126,7 +126,7 @@ chmod 600 .env
 
 `.env` now has eight lines: `ADMIN_EMAIL`, a random value for each of the six secrets, and `AGENT_METERING_TOKEN`, which the program signs with `JWT_SECRET` and which expires after a year. Keep the file: `WORKSPACE_AES_KEY` decrypts what the API stores, and MySQL keeps the passwords it read on its first start.
 
-To set any other variable of `compose.yaml`, add a line `NAME=value` to `.env`. Never add a line without a value: `NAME=` sets the variable to an empty value, which is not the same as leaving it out, and a container refuses an empty number or switch.
+To set any other variable of `compose.yaml`, add a line `NAME=value` to `.env`. Never add a line without a value. `NAME=` sets the variable to an empty value, which is not the same as leaving it out. A container refuses an empty number or switch.
 
 </TabItem>
 <TabItem value="repo" label="From the repo">
@@ -161,7 +161,7 @@ The script writes four files that git does not track:
 | `backend-api/backend/user_create.json` | An empty file that the init step fills in |
 | `agent/.env` | The settings of the agent and its MCP server |
 
-`config.toml` names you and three more administrators: `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`. This stack runs with `MODE=local`, so the first start gives these three the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`, for AI tools that sign in next to you. Anyone who reaches port 3000 of your computer can sign in with them. To leave them out, add `--no-extra-admins` to the command. The script stops when `envs/.env` or `config.toml` exists, and `--force` replaces them.
+`config.toml` names you and three more administrators: `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`. This stack runs with `MODE=local`, so the first start gives these three the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`. These accounts are for AI tools that sign in at the same time as you. Anyone who reaches port 3000 of your computer can sign in with these accounts. To leave them out, add `--no-extra-admins` to the command. The script stops when `envs/.env` or `config.toml` exists, and `--force` replaces them.
 
 [Run the stack from source](../tutorials/build-from-source/run-the-stack-from-source.md) lists everything that you can set in this stack.
 
@@ -194,7 +194,7 @@ docker compose up --build
 
 Compose builds the four images from the clone and names them `workspace-api:local`, `workspace-web:local`, `workspace-agent:local` and `workspace-agent-mcp:local`. Then it downloads MySQL and Valkey and starts the eight containers. The first build takes several minutes.
 
-On a computer with Apple silicon, run the same command: the images hold x86-64 code, and Docker builds and runs them through emulation, which is slower but works.
+On a computer with Apple silicon, run the same command. The images hold x86-64 code, so Docker builds and runs them through emulation, which is slower but works.
 
 </TabItem>
 </Tabs>
@@ -205,7 +205,7 @@ The command keeps running and shows the logs of every container. Open a second t
 docker compose run --rm init python -m scripts.init_users --new-password <your-email>
 ```
 
-The password needs at least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character other than the underscore, and no spaces.
+The password needs at least 8 characters and cannot contain spaces. It also needs an uppercase letter, a lowercase letter, a number and a special character other than the underscore.
 
 Open [http://localhost:3000](http://localhost:3000) and sign in with your email address and that password. The Apps page is empty, because no backend is connected yet.
 
@@ -218,7 +218,7 @@ A backend is a small web server that the FINOS Workspace API calls for your brow
 - `/apps.json` lists ready-made dashboards. This backend has none.
 - `/portfolio_summary` returns the content of the one widget, an HTML page.
 
-FINOS Workspace adds `theme=dark` or `theme=light` to the widget's request, so the page can match the app's colors. The API calls the backend, so the backend needs no CORS settings; it only answers its three routes.
+FINOS Workspace adds `theme=dark` or `theme=light` to the widget's request, so the page can match the app's colors. The API calls the backend, so the backend needs no CORS settings. It only answers its three routes.
 
 Create an empty directory and put this program in it:
 
@@ -406,7 +406,7 @@ Both programs return the same responses. Check the backend in your browser: [htt
 
 :::note[The routes are checked with OPTIONS]
 
-When you connect a backend with **Validate widgets** turned on, FINOS Workspace sends a plain `OPTIONS` request to every route and expects 204 for a route that exists and 404 for one that does not. The programs above answer that way, with the middleware `check_routes` in Python and the `OPTIONS` branch in TypeScript. [Requests that a widget sends](../tutorials/build-a-backend/requests-from-a-widget.md#the-route-check) describes the check.
+When you connect a backend with **Validate widgets** turned on, FINOS Workspace sends a plain `OPTIONS` request to every route. It expects 204 for a route that exists and 404 for one that does not. The programs above answer that way, with the middleware `check_routes` in Python and the `OPTIONS` branch in TypeScript. [Requests that a widget sends](../tutorials/build-a-backend/requests-from-a-widget.md#the-route-check) describes the check.
 
 :::
 
@@ -424,8 +424,8 @@ If the test fails, check that the backend is still running and that the API can 
 
 ## Next: configure the MCP Companion to build your apps
 
-With FINOS Workspace running and a backend connected, let your AI coding tool work with it. The MCP Companion connects AI tools, like your IDE, to your open FINOS Workspace tab, so the tool can add widgets, build dashboards and turn them into apps for you.
+With FINOS Workspace running and a backend connected, let your AI coding tool work with it. The MCP Companion connects AI tools, such as your IDE, to your open FINOS Workspace tab. The tool can then add widgets and build dashboards for you. You can save such a dashboard as an app.
 
 **[Configure the MCP Companion →](../features/mcp-companion/index.mdx)**
 
-Afterwards, run the [reference backend](../tutorials/build-a-backend/index.mdx) to see every widget type, parameter and setting in action. [Features](../features/index.md) explains dashboards, widgets, apps and the Agent, and the other [tutorials](../tutorials/index.md) cover deployment and building backends in depth.
+Afterwards, run the [reference backend](../tutorials/build-a-backend/index.mdx) to see every widget type, parameter and setting in use. [Features](../features/index.md) explains dashboards, widgets, apps and the Agent, and the other [tutorials](../tutorials/index.md) cover deployment and building backends in detail.

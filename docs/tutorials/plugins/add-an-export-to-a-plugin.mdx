@@ -55,7 +55,7 @@ An export has at most <PluginValue of="limits.MAX_EXPORT_OPTIONS" /> options, an
 | `copilotContext` | <PluginValue of="limits.EXPORT_TIMEOUTS_MS.copilotContext" unit="ms" /> |
 | `copilotRows` | <PluginValue of="limits.EXPORT_TIMEOUTS_MS.copilotRows" unit="ms" /> |
 
-A `copilotContext` function, together with the permission [`core:copilot:context`](../../reference/plugins/commands-and-permissions.mdx), works the same way. It tells the AI agent what the widget shows. A `copilotRows` function, with the same permission, hands the AI agent every row of the widget, which the agent loads as a table that it can query.
+A `copilotContext` function, together with the permission [`core:copilot:context`](../../reference/plugins/commands-and-permissions.mdx), works the same way. It tells the AI agent what the widget shows. A `copilotRows` function, with the same permission, gives the AI agent every row of the widget. The agent loads the rows as a table that it can query.
 
 ## Next steps
 

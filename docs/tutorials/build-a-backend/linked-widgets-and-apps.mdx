@@ -8,7 +8,7 @@ import TabItem from "@theme/TabItem";
 
 # Linked widgets and apps
 
-Widgets that share a parameter can move together: choose a company in one, and the other follows. An app is a ready-made dashboard that the backend describes in `apps.json`, and it can declare such a link as a parameter group.
+Widgets that share a parameter can change together: when you choose a company in one, the other changes too. An app is a ready-made dashboard that the backend describes in `apps.json`, and it can declare such a link as a parameter group.
 
 ## Two widgets with the same parameter
 
@@ -119,7 +119,7 @@ def company_performance(
 
 ## The app
 
-`apps.json` returns a list of apps. This one has three tabs. On the tab Linked widgets, the group `Group 1` links the two widgets through their `company` parameter: its `type` is `endpointParam` because the parameter takes its options from an endpoint, and the group's `widgetIds`, each widget's `groups` and the parameter's `paramName` must agree. [apps.json](../../reference/schemas/apps-json.mdx) lists every field.
+`apps.json` returns a list of apps. This one has three tabs. On the tab Linked widgets, the group `Group 1` links the two widgets through their `company` parameter. The group's `type` is `endpointParam`, because the parameter takes its options from an endpoint. The group's `widgetIds`, each widget's `groups` and the parameter's `paramName` must agree. [apps.json](../../reference/schemas/apps-json.mdx) lists every field.
 
 ```json title="apps.json"
 [

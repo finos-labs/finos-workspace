@@ -6,7 +6,7 @@ sidebar_label: "3. Build an app with the MCP Companion"
 
 # Build an app with the MCP Companion
 
-In about 10 minutes your AI tool builds a dashboard from the widget of your Quick Start backend and a note, arranges the two widgets side by side, and you save the dashboard as an app.
+In about 10 minutes, you build a dashboard with your AI tool and save it as an app. The AI tool builds the dashboard from the widget of your Quick Start backend and a note, and arranges the two widgets side by side.
 
 You need:
 
@@ -51,7 +51,7 @@ The layout grid is 40 columns wide, so a half is 20 columns. Ask your AI tool:
 
 > Put Portfolio summary on the left half of the dashboard and the note on the right half.
 
-The AI tool calls `update_widget_layout` for each widget. The two widgets now stand side by side. To check the result, ask the AI tool to read the dashboard. The answer lists the position and the size of each widget.
+The AI tool calls `update_widget_layout` for each widget. The two widgets are now side by side. To check the result, ask the AI tool to read the dashboard. The answer lists the position and the size of each widget.
 
 ## 6. Save the dashboard as an app
 
@@ -81,6 +81,6 @@ You can also select **Apps** in the sidebar and then the card of the app.
 
 ## Next
 
-- [Offer an app from your backend](../tutorials/build-a-backend/offer-an-app-from-your-backend.mdx) writes the app into the backend, so that everybody who connects the backend gets it.
+- [Offer an app from your backend](../tutorials/build-a-backend/offer-an-app-from-your-backend.mdx) writes the app into the backend, so that every user who connects the backend gets it.
 - [FINOS Workspace MCP server](../reference/mcp/workspace-mcp.mdx) lists every tool that the AI tool can call.
 - [App](../concepts/app.md) says what an app is.

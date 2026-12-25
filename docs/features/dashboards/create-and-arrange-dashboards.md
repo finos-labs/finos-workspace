@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Create and arrange dashboards
 
-This guide creates a dashboard, adds widgets to it, moves and resizes them, splits the dashboard into tabs, refreshes the data, and renames, duplicates or deletes the dashboard. [Dashboard](../../concepts/dashboard.md) says what a dashboard is.
+This guide shows how to create a dashboard, add and arrange widgets, use tabs, refresh the data, and rename, duplicate or delete the dashboard. [Dashboard](../../concepts/dashboard.md) says what a dashboard is.
 
 ## Create a dashboard
 
@@ -17,13 +17,13 @@ The new dashboard is empty. It shows the card **Add Widgets** with the text "Add
 
 ## Add widgets
 
-1. Select **Add widgets** on the card of an empty dashboard. On a dashboard that has widgets, select the widget button at the bottom right of the dashboard, whose tooltip says "Add widgets". You can also press Ctrl+K, or Cmd+K on a Mac, to open the widget menu.
+1. Select **Add widgets** on the card of an empty dashboard. On a dashboard that has widgets, select the widget button at the bottom right. The tooltip of the button says "Add widgets". You can also press Ctrl+K, or Cmd+K on a Mac, to open the widget menu.
 2. Choose the widgets that you want. The menu lists the widgets that your backends offer and the files and pages that you added. The core widgets **Iframe** and **Navigation Bar** are under **Others** and **Utils**.
 3. Select **Add widgets**.
 
 The widgets appear on the dashboard. You can add the same widget again, and each card keeps its own parameter values.
 
-On a dashboard that somebody shared with you, the button is disabled. You can change parameters and switch tabs, but you cannot add, remove or resize widgets. To change the dashboard, select **Duplicate dashboard** in the tooltip of the button, and work on your copy. The button is also disabled on a dashboard that an app locked, as [Browse and open apps](../apps/browse-and-open-apps.md) describes.
+On a dashboard that another user shared with you, the button is disabled. You can change parameters and switch tabs, but you cannot add, remove or resize widgets. To change the dashboard, select **Duplicate dashboard** in the tooltip of the button, and work on your copy. The button is also disabled on a dashboard that an app locked, as [Browse and open apps](../apps/browse-and-open-apps.md) describes.
 
 ## Move and resize widgets
 
@@ -40,7 +40,7 @@ A dashboard has one page. To split it into tabs, add the **Navigation Bar** widg
 
 ## Refresh the data
 
-Each card has a refresh button in its header. Its tooltip says "Last refresh" and how long ago it was. Select the button to fetch the data again. A widget that has a **Run** button, which a backend can ask for, fetches only when you select the button, and the tooltip says "Click to run" and shows when it last ran.
+Each card has a refresh button in its header. Its tooltip says "Last refresh" and how long ago it was. Select the button to fetch the data again. A backend can ask for a **Run** button on a widget. Such a widget fetches data only when you select the button. The tooltip says "Click to run" and shows when the widget last ran.
 
 ## Rename, duplicate or delete a dashboard
 
@@ -50,7 +50,7 @@ Right-click the dashboard in the sidebar, or select the three dots that appear n
 - **Move to** puts the dashboard into a folder, as [Organize dashboards in folders](organize-dashboards-in-folders.mdx) describes.
 - **Duplicate** copies the dashboard and opens the copy.
 - **Open in a new window** opens the dashboard in a second browser window.
-- **Share** gives other people access, as [Share a dashboard](../sharing/share-a-dashboard.md) describes.
+- **Share** gives other users access, as [Share a dashboard](../sharing/share-a-dashboard.md) describes.
 - **Delete** removes the dashboard. A dashboard that you have not changed disappears at once. For a dashboard with changes, a message asks "Delete dashboard?" and says that the action is permanent and cannot be undone. Select **Yes, delete** to remove it.
 - **Export PDF** exports the dashboard that is open, as [Export a dashboard](export-a-dashboard.md) describes.
 - **Save App** saves the dashboard as an app, as [Save a dashboard as an app](../apps/save-a-dashboard-as-an-app.mdx) describes.

@@ -8,7 +8,7 @@ import TabItem from "@theme/TabItem";
 
 # Widget types
 
-FINOS Workspace draws five widget types itself: `markdown`, `html`, `newsfeed`, `pdf` and `iframe`. Each section below shows a widget's entry in [`widgets.json`](../../reference/schemas/widgets-json.mdx) and the route that serves it, in Python and in TypeScript. Plugins add further types, such as charts; see [Plugins](../../features/plugins/index.md).
+FINOS Workspace draws five widget types itself: `markdown`, `html`, `newsfeed`, `pdf` and `iframe`. Each section below shows a widget's entry in [`widgets.json`](../../reference/schemas/widgets-json.mdx) and the route that serves it, in Python and in TypeScript. Plugins add further types, such as charts. See [Plugins](../../features/plugins/index.md).
 
 Two helpers appear in the routes. `markdown` returns text as `text/markdown`, and `page` wraps HTML in a document with the colors of the `theme` that FINOS Workspace sends:
 
@@ -236,7 +236,7 @@ def markdown_widget_with_error() -> None:
 
 ## HTML widget
 
-An `html` widget shows the document that its endpoint returns, in a sandboxed frame. FINOS Workspace adds `theme=dark` or `theme=light` to the request, so the page can match the app. With `"raw": true`, the endpoint also answers `raw=true` with the rows behind the page, as JSON: the user can switch the widget to those rows, and the Agent reads them instead of the HTML.
+An `html` widget shows the document that its endpoint returns, in a sandboxed frame. FINOS Workspace adds `theme=dark` or `theme=light` to the request, so the page can match the app. With `"raw": true`, the endpoint also answers `raw=true` with the rows behind the page, as JSON. The user can switch the widget to those rows, and the Agent reads them instead of the HTML.
 
 ```json title="widgets.json"
 {
@@ -351,7 +351,7 @@ def html_table_widget(theme: str = "dark", raw: bool = False) -> HTMLResponse | 
 
 ## News feed widget
 
-A `newsfeed` widget lists articles. The endpoint returns a JSON array whose items have a `title`, a `date` in ISO 8601, an `author`, an `excerpt` that the search box filters, and a `body` in Markdown that opens when the user selects the article.
+A `newsfeed` widget lists articles. The endpoint returns a JSON array. Its items have a `title`, a `date` in ISO 8601 and an `author`. They also have an `excerpt` that the search box filters, and a `body` in Markdown that opens when the user selects the article.
 
 ```json title="widgets.json"
 {
@@ -521,7 +521,7 @@ def pdf_widget_base64() -> dict:
 
 ## PDF widget from a URL
 
-Or it returns JSON with the `url` of the file. This backend serves the file itself, under `/assets`.
+The endpoint can also return JSON with the `url` of the file. This backend serves the file itself, under `/assets`.
 
 ```json title="widgets.json"
 {
@@ -567,7 +567,7 @@ def pdf_widget_url(request: Request) -> dict:
 
 ## Iframe widget
 
-An `iframe` widget opens a web page. Its `endpoint` is the page's address, a path of the backend or an absolute URL; FINOS Workspace adds `theme` to it. Some sites refuse to be framed: serve such content as `html` instead.
+An `iframe` widget opens a web page. Its `endpoint` is the page's address, a path of the backend or an absolute URL. FINOS Workspace adds `theme` to it. Some sites do not allow other pages to show them in a frame. Serve such content as `html` instead.
 
 ```json title="widgets.json"
 {

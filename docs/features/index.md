@@ -13,7 +13,7 @@ What FINOS Workspace does, one feature at a time. Each page says what a feature 
 |---|---|
 | [Dashboards](dashboards/create-and-arrange-dashboards.md) | Arrange widgets on a page, group dashboards in folders, export them as a PDF or an image. |
 | [Widgets](widgets/widget-types.md) | Show data as Markdown, HTML, news feeds, PDFs and embedded web pages, and link their parameters. |
-| [Apps](apps/browse-and-open-apps.md) | Save a dashboard as an app that other people open. |
+| [Apps](apps/browse-and-open-apps.md) | Save a dashboard as an app that other users open. |
 | [Data backends](data-backends/connect-a-backend.md) | Connect your own data. |
 | [Agent](agent/ask-the-agent-about-a-dashboard.md) | Ask questions about a dashboard, attach files, dictate, reuse prompts, and add skills and tools from MCP servers. |
 | [MCP Companion](mcp-companion/index.mdx) | Let AI tools read and change your dashboards. |

@@ -8,23 +8,23 @@ import { AgentHelperRoutes, AgentBodyLimit, AgentMetrics, AgentApiTag, AgentSche
 
 # Agent HTTP API
 
-The agent is a separate service from the FINOS Workspace API. It is a Hono application on Node that listens on port <EnvDefault name="PORT" /> by default, and the web app talks to it directly from the browser. This page lists its routes, the checks that apply to them and the metrics that it serves. The questions that users ask travel over `POST /v1/query`, which has its own page, the [agent query protocol](../protocols/agent-query.mdx).
+The agent is a separate service from the FINOS Workspace API. It is a Hono application on Node that listens on port <EnvDefault name="PORT" /> by default. The web app calls it directly from the browser. This page lists its routes, the checks that apply to them and the metrics that it serves. The web app sends the questions of users to `POST /v1/query`, which the [agent query protocol](../protocols/agent-query.mdx) describes.
 
-Every route is defined next to the handler that answers it, in `agent/src/app.ts` and `agent/src/routes/`. The definition holds the method, the path, what the route does, the request that it takes and the answers that it gives, and the code writes them into an OpenAPI document, `agent/reference-data/openapi.json`. The tables on this page come from that document, so they list the routes that the application serves, with the parameters, the request body and the responses of each one. The export fails when a route has no definition or when a definition has no route.
+Every route is defined next to the handler that answers it, in `agent/src/app.ts` and `agent/src/routes/`. The definition holds the method, the path, what the route does, the request that it accepts and the answers that it gives. The code writes the definitions into an OpenAPI document, `agent/reference-data/openapi.json`. The tables on this page come from that document, so they list the routes that the application serves. For each route they give the parameters, the request body and the responses. The export fails when a route has no definition or when a definition has no route.
 
 ## Checks that apply to every route
 
-**Origin.** the agent answers cross-origin requests from the origins that `AGENT_CORS_ORIGINS` lists. The value `*` allows every origin. The setting is required when authentication is on. The responses expose the headers `X-Trace-Id` and `X-Completion-Id` to scripts.
+**Origin.** The agent answers cross-origin requests from the origins that `AGENT_CORS_ORIGINS` lists. The value `*` allows every origin. The setting is required when authentication is on. The responses expose the headers `X-Trace-Id` and `X-Completion-Id` to scripts.
 
 **Trace headers.** Every response carries `X-Trace-Id`, which repeats the request's header of that name or holds a new identifier, and `X-Completion-Id`, which is new for every response.
 
-**Authentication.** Every route under `/v1` requires the header `Authorization: Bearer` with an [agent token](../protocols/agent-authentication.mdx), unless the agent runs with `AGENT_AUTH=none`. A request without a valid token receives the status 401, the body `{"error": "Not signed in"}` and the header `WWW-Authenticate: Bearer`. The routes outside `/v1` need no token. A test asks every route below for an answer without a token and fails when the column "Needs a token" differs from what the application does.
+**Authentication.** Every route under `/v1` requires the header `Authorization: Bearer` with an [agent token](../protocols/agent-authentication.mdx), unless the agent runs with `AGENT_AUTH=none`. A request without a valid token receives the status 401, the body `{"error": "Not signed in"}` and the header `WWW-Authenticate: Bearer`. The routes outside `/v1` need no token. A test calls every route below without a token. The test fails when the column "Needs a token" differs from what the application does.
 
 **Body size.** A request body under `/v1` may not exceed `AGENT_MAX_BODY_MB` megabytes, which is <EnvDefault name="AGENT_MAX_BODY_MB" /> by default. The JSON helper routes accept at most <AgentBodyLimit name="helperBodyBytes" />, and `/v1/transcribe` accepts a little more than <AgentBodyLimit name="audioBytes" />. A larger body receives the status 413.
 
 ## service
 
-These routes tell whether the agent runs and what it can do. They need no token.
+These routes show whether the agent runs and what it can do. They need no token.
 
 <AgentApiTag tag="service" />
 
@@ -42,38 +42,44 @@ These are the helper routes, which make one call to the model and never run tool
 
 ## speech
 
-This route turns a recording into text. It needs a token.
+This route converts a recording to text. It needs a token.
 
 <AgentApiTag tag="speech" />
 
 ## Helper routes
 
-The helper routes make one call to the model and never run tools. Each user may make `AGENT_HELPER_CALLS_PER_MINUTE` of these calls a minute, which is <EnvDefault name="AGENT_HELPER_CALLS_PER_MINUTE" /> by default, and beyond that the route answers 429 with `{"error": "Too many requests. Try again in a minute."}` and `Retry-After: 60`. The tokens that a helper call uses are added to the user's usage, but the call does not count as a question. A body that is not JSON receives the status 400 and `{"error": "Invalid JSON"}`, and a body that does not fit the route's schema receives 400 and `{"error": "Invalid request", "details": [...]}`.
+The helper routes make one call to the model and never run tools. Each user may make `AGENT_HELPER_CALLS_PER_MINUTE` of these calls a minute, which is <EnvDefault name="AGENT_HELPER_CALLS_PER_MINUTE" /> by default. Above that limit, the route answers 429 with `{"error": "Too many requests. Try again in a minute."}` and `Retry-After: 60`. The tokens that a helper call uses are added to the user's usage, but the call does not count as a question. A body that is not JSON receives the status 400 and `{"error": "Invalid JSON"}`. A body that does not fit the route's schema receives 400 and `{"error": "Invalid request", "details": [...]}`.
 
 Every JSON helper accepts the optional field `model`. The agent uses it when this deployment offers the model and the user's roles allow it, and otherwise it uses `DEFAULT_MODEL` without reporting an error.
 
-The chat title also accepts `model_settings`, the values that the user set for the model, in the form that a question's [`model_settings`](../protocols/agent-query.mdx#model-settings) has. The agent gives them to the model only when it uses the model that `model` names. It leaves them out, and still names the chat, when it uses `DEFAULT_MODEL` instead or when a value does not fit the model, and it logs a warning that names the problem. When the web app asks the built-in agent for a title, it sends the chat's model and its values, so the title comes from the model and the parameters of the chat's answers. An Ollama server therefore does not load the model again with another context length for the title. When the model call fails, each helper answers with the fallback that its section gives, so that the interface never waits on a failure. The fields of each request come from its schema in the code.
+The chat title also accepts `model_settings`, the values that the user set for the model, in the form that a question's [`model_settings`](../protocols/agent-query.mdx#model-settings) has. The agent gives them to the model only when it uses the model that `model` names. When it uses `DEFAULT_MODEL` instead, or when a value does not fit the model, it leaves the values out and still names the chat. It also logs a warning that names the problem. When the web app asks the built-in agent for a title, it sends the chat's model and its values. The title therefore comes from the model and the parameters of the chat's answers. As a result, an Ollama server does not load the model again with another context length for the title.
+
+When the model call fails, each helper answers with the fallback that its section gives, so that the interface never waits because of a failure. The fields of each request come from its schema in the code.
 
 <AgentHelperRoutes />
 
 ## Schemas
 
-The schemas below are the request and the response bodies of the routes above. The agent writes them from the Zod schemas that the handlers validate with, so the fields of a request are the fields that the code accepts.
+The schemas below are the request and the response bodies of the routes above. The agent writes them from the Zod schemas that the handlers use for validation. The fields of a request are therefore the fields that the code accepts.
 
 <AgentSchemas />
 
 ## Speech to text
 
-`POST /v1/transcribe` needs the setting `AGENT_TRANSCRIBE_MODEL`. Without it the route answers 404 with `{"error": "Speech to text is not set up for this agent."}`, and the descriptor leaves out the feature `speech-to-text`. The request is a multipart form with the field `audio`, which must be a 16-bit PCM WAV file of at most <AgentBodyLimit name="audioBytes" />. The answer is `{"text": "..."}`. A recording that is too long receives 413, a file that is not a 16-bit PCM WAV receives 400 and a failure of the speech model receives 502 with `{"error": "Speech to text failed. Try again."}`.
+`POST /v1/transcribe` needs the setting `AGENT_TRANSCRIBE_MODEL`. Without it the route answers 404 with `{"error": "Speech to text is not set up for this agent."}`, and the descriptor leaves out the feature `speech-to-text`. The request is a multipart form with the field `audio`, which must be a 16-bit PCM WAV file of at most <AgentBodyLimit name="audioBytes" />. The answer is `{"text": "..."}`. A recording that is too long receives 413, and a file that is not a 16-bit PCM WAV receives 400. A failure of the speech model gives 502 with `{"error": "Speech to text failed. Try again."}`.
 
 ## Metrics
 
-The agent serves Prometheus metrics from a second listener, so that they never share a port with the API that users reach. The listener answers `GET /metrics` on the port that `AGENT_METRICS_PORT` names, which is <EnvDefault name="AGENT_METRICS_PORT" /> by default, and the value 0 turns it off. It does not authenticate requests. The deployment does not publish that port, so a scraper has to reach the pod or the container itself.
+The agent serves Prometheus metrics from a second listener, so that they never share a port with the API that users reach. The listener answers `GET /metrics` on the port that `AGENT_METRICS_PORT` names, which is <EnvDefault name="AGENT_METRICS_PORT" /> by default. The value 0 turns the listener off. The listener does not authenticate requests. The deployment does not publish that port, so a scraper has to reach the pod or the container itself.
 
-Every metric that the agent knows is written from the first scrape, whether anything has happened yet or not. A counter that has not counted reads 0, a histogram that has not been observed writes its buckets as 0, and a metric whose labels have their values has a series for each of them. A label whose values are listed takes only those values, and a value outside them is refused and counted in `agent_metric_label_violations_total`, so the tables below cannot drift from the code without the agent saying so. A label that has no values takes any value, and every metric keeps at most 500 series, so a stray label cannot grow the output without end. The metrics never carry a label that comes from a user, a chat or text that a model wrote.
+The agent writes every metric that it knows from the first scrape, even when no event has occurred yet. A counter without events reads 0, and a histogram without observations writes its buckets as 0. A metric whose labels have listed values has a series for each of those values.
 
-The tables below are generated from the definitions in `agent/src/lib/metrics.ts`, which is where the agent registers the metrics, and they are grouped by the part of the agent that each one counts.
+A label whose values are listed accepts only those values. The agent refuses any other value and counts it in `agent_metric_label_violations_total`, so a difference between the tables below and the code cannot stay hidden. A label without listed values accepts any value. Every metric keeps at most 500 series, so an incorrect label cannot increase the output without limit. The metrics never carry a label that comes from a user, a chat or text that a model wrote.
+
+The tables below are generated from the definitions in `agent/src/lib/metrics.ts`, which is where the agent registers the metrics. The tables are grouped by the part of the agent that each metric measures.
 
 <AgentMetrics />
 
-The MCP server serves the same kinds of metrics on `MCP_METRICS_PORT`, which is <EnvDefault name="MCP_METRICS_PORT" /> by default, and a value of 0 or less turns them off. It runs in its own process with its own registry, so only it counts the two metrics of the MCP tools; the listener of the agent writes their names but never counts them. The agent also exports traces over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and it prints them to its log when `OTEL_TRACES_CONSOLE` is `true`. Without either setting it creates no spans. The service name is `OTEL_SERVICE_NAME`, which is `agent` by default.
+The MCP server serves the same kinds of metrics on `MCP_METRICS_PORT`, which is <EnvDefault name="MCP_METRICS_PORT" /> by default. A value of 0 or less turns them off. The MCP server runs in its own process with its own registry, so only it counts the two metrics of the MCP tools. The listener of the agent writes their names but never counts them.
+
+The agent also exports traces over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and it prints them to its log when `OTEL_TRACES_CONSOLE` is `true`. Without either setting it creates no spans. The service name is `OTEL_SERVICE_NAME`, which is `agent` by default.

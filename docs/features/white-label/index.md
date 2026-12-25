@@ -8,7 +8,7 @@ sidebar_position: 0
 
 FINOS Workspace can carry your organization's brand instead of its own: your product name, logos, icons, images, colors and fonts. This section lists every place where the product shows a brand element, how you change each one, and which ones are written in the code.
 
-Most changes need no rebuild. They are settings of the web container, which it reads each time it starts, or files that you place in the container's document root. A few things are fixed when the web app is built, and some are written in the code.
+Most changes need no rebuild. They are settings of the web container, which it reads each time it starts, or files that you place in the container's document root. A few elements are fixed when the web app is built, and some are written in the code.
 
 ## Where each brand element is set
 
@@ -33,13 +33,13 @@ Most changes need no rebuild. They are settings of the web container, which it r
 
 ## How the settings reach the app
 
-The settings in the table are environment variables of the web container. When a browser loads the app, the container answers `/config.js` with their values, so a change takes effect after you restart the container. [Web app configuration](../../reference/configuration/web-app.mdx) lists every setting with its default; the group `whiteLabel` holds the brand settings.
+The settings in the table are environment variables of the web container. When a browser loads the app, the container answers `/config.js` with their values, so a change takes effect after you restart the container. [Web app configuration](../../reference/configuration/web-app.mdx) lists every setting with its default. The group `whiteLabel` holds the brand settings.
 
-Files that the app loads by address, such as logos, icons and a theme stylesheet, can live on any host that your users' browsers reach, or in the web container's document root, `/usr/share/nginx/html`. To put a file there without building a new image, mount it, as [Create a theme](create-a-theme.md) shows for a stylesheet.
+Files that the app loads by address, such as logos, icons and a theme stylesheet, can be in one of two places. They can be on any host that your users' browsers reach, or in the web container's document root, `/usr/share/nginx/html`. To put a file there without building a new image, mount it, as [Create a theme](create-a-theme.md) shows for a stylesheet.
 
 ## Order of precedence for colors
 
-Three layers decide the colors, and a later layer wins where two set the same property:
+Three layers decide the colors, and the later layer applies where two set the same property:
 
 1. The base stylesheets with the FINOS colors, which are always there.
 2. The theme stylesheet of the deployment, `WL_STYLESHEET`.
@@ -54,4 +54,4 @@ Three layers decide the colors, and a later layer wins where two set the same pr
 4. Write a theme stylesheet with your brand color and font, and set `WL_STYLESHEET`.
 5. Set `SUPPORT_EMAIL` and `DOCS_URL`, or hide the documentation links.
 6. If users install the app on their devices, build the web image with `VITE_WL_NAME`, `VITE_WL_SHORT_NAME` and `VITE_WL_DESCRIPTION`.
-7. Read [Brand elements in the code](brand-elements-in-the-code.md), so the remaining product names do not surprise you.
+7. Read [Brand elements in the code](brand-elements-in-the-code.md) to see which product names remain.

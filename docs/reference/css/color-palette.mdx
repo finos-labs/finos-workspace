@@ -11,7 +11,7 @@ The palette is the set of raw colors from which the semantic properties are buil
 
 A palette step is declared once, on `:root`. The dark theme does not change the value of a step. It changes which step a semantic property refers to.
 
-Each table lists a step with its value and where it is used. The used column lists the classes that read the property and the places that use them, and it counts the properties of the token files whose value contains `var()` of this step. The tables are generated from the stylesheet and from the frontend source.
+Each table lists a step with its value and where it is used. The used column lists the classes that read the property and the places that use them. It also counts the properties of the token files whose value contains `var()` of this step. The tables are generated from the stylesheet and from the frontend source.
 
 ## Base
 
@@ -27,7 +27,7 @@ This is the brand ramp, and it uses the colors that FINOS supplies. The property
 
 ## Dark
 
-This is the navy ramp from which the dark theme draws its surfaces, borders and muted text. Step 900 is the dark theme's panel and header color.
+This is the navy ramp from which the dark theme takes its surfaces, borders and muted text. Step 900 is the dark theme's panel and header color.
 
 <PaletteGroup group="--color-dark-" />
 
@@ -59,6 +59,6 @@ Each status ramp has a pale tint at step 50, a mid tone at step 100 and a deep t
 
 ## Accent colors
 
-This group has eleven hues with the same three steps, and the `--tag-*` properties draw on them.
+This group has eleven hues with the same three steps, and the `--tag-*` properties use them.
 
 <PaletteGroup group="--color-extra-" />

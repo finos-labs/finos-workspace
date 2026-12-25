@@ -7,7 +7,7 @@ import { EnvDefault, SettingDefault, WebPort } from "@site/src/components/Refere
 
 # Deploy on Kubernetes
 
-Kubernetes can run more than one copy of a service on different machines. The manifests in this guide run two copies of the web app and of the API, and one copy of everything else: the worker, the agent, its MCP server, MySQL and Valkey. If the machine that runs a single copy fails, that part is down until Kubernetes starts it again on another machine. When that is not enough, use managed services for MySQL and Valkey, and run several replicas of the agent as [Run the agent on several replicas](run-the-agent-on-several-replicas.mdx) describes. FINOS Workspace does not ship a Helm chart. This guide gives plain manifests for every part, in the order you apply them. Use them as they are, or turn them into Kustomize overlays or a chart of your own.
+Kubernetes can run more than one copy of a service on different machines. The manifests in this guide run two copies of the web app and of the API. They run one copy of everything else: the worker, the agent, its MCP server, MySQL and Valkey. If the machine that runs a single copy fails, that part is down until Kubernetes starts it again on another machine. When that is not enough, use managed services for MySQL and Valkey. Also run several replicas of the agent, as [Run the agent on several replicas](run-the-agent-on-several-replicas.mdx) describes. FINOS Workspace does not ship a Helm chart. This guide gives plain manifests for every part, in the order you apply them. Use them as they are, or turn them into Kustomize overlays or a chart of your own.
 
 This guide follows [Production setup](production-setup.mdx), so read that page first.
 
@@ -15,10 +15,10 @@ This guide follows [Production setup](production-setup.mdx), so read that page f
 
 - A cluster, and `kubectl` that can reach it.
 - An ingress controller, and a TLS certificate for three names on the same domain. This guide uses `workspace.example.com` for the web app, `api.workspace.example.com` for the API and `agent.workspace.example.com` for the agent.
-- The four images. The cluster pulls them from Docker Hub as `finos/workspace-backend`, `finos/workspace-web`, `finos/workspace-agent` and `finos/workspace-agent-mcp`. Set `<version>` in the manifests below to the tag of a [release](https://github.com/finos-labs/finos-workspace/releases), including its leading `v`, and pin it rather than using `latest`, which moves to every new release, pre-releases included. The released images are built for `linux/amd64`, so run them on x86-64 nodes. To use images of your own, [build and push them](../build-from-source/build-the-images.md) to a registry that the cluster can pull from, and put that registry in front of the names.
+- The four images. The cluster pulls them from Docker Hub as `finos/workspace-backend`, `finos/workspace-web`, `finos/workspace-agent` and `finos/workspace-agent-mcp`. Set `<version>` in the manifests below to the tag of a [release](https://github.com/finos-labs/finos-workspace/releases), including its leading `v`. Pin the version. Do not use `latest`, because that tag moves to every new release, pre-releases included. The released images are built for `linux/amd64`, so run them on x86-64 nodes. To use images of your own, [build and push them](../build-from-source/build-the-images.md) to a registry that the cluster can pull from. Put that registry in front of the names.
 - The secrets from [Production setup](production-setup.mdx#the-secrets-you-need-to-create), and an API key for the agent's model.
 - MySQL and Valkey. Use your platform's managed services, or run them in the cluster with the manifests in [Run MySQL and Valkey in the cluster](#run-mysql-and-valkey-in-the-cluster).
-- A place for uploaded files that every API and worker pod can reach: a bucket, or a volume that pods on different nodes can mount at the same time.
+- A place for uploaded files that every API and worker pod can reach. This is a bucket, or a volume that pods on different nodes can mount at the same time.
 
 ## What runs
 
@@ -123,7 +123,7 @@ data:
 ```
 
 - `DB_HOST` and `REDIS_HOST` name the Services from [Run MySQL and Valkey in the cluster](#run-mysql-and-valkey-in-the-cluster). With managed services, put their addresses here instead, and their passwords into `backend.env`.
-- `DEFAULT_MCP_SERVERS` gives the API the address of the agent's MCP server, which stays inside the cluster. `AGENT_MCP_URL` gives the agent the same address, so the agent calls the server's tools itself; the two must match, and a NetworkPolicy must let the agent reach it.
+- `DEFAULT_MCP_SERVERS` gives the API the address of the agent's MCP server, which stays inside the cluster. `AGENT_MCP_URL` gives the agent the same address, so the agent calls the server's tools itself. The two addresses must match, and a NetworkPolicy must let the agent reach the server.
 - `DEFAULT_MODEL` is written `<provider>:<model>`. [Pick the providers](../../features/agent/choose-the-agent-model.mdx#pick-the-providers) lists the providers and their keys.
 - `config.toml` names the first organization and its administrators, which the init step creates. It finds the organization by its name, so changing the name later creates a second organization.
 
@@ -250,7 +250,7 @@ spec:
             storage: 1Gi
 ```
 
-MySQL takes the password of the user `workspace` from the backend's Secret, so the two always match. MySQL reads its passwords once, on its very first start, when the volume is empty, the same as in [the Compose guide](deploy-with-docker-compose.md#change-a-database-password).
+MySQL takes the password of the user `workspace` from the backend's Secret, so the two always match. MySQL reads its passwords once, on its very first start, when the volume is empty. The same is true in [the Compose guide](deploy-with-docker-compose.md#change-a-database-password).
 
 Apply the settings and the data services, and wait until both are ready:
 
@@ -323,7 +323,7 @@ kubectl -n finos-workspace wait --for=condition=complete job/workspace-init --ti
 kubectl -n finos-workspace logs job/workspace-init
 ```
 
-The log ends with the id of the role that new people get, for example:
+The log ends with the id of the role that new users get, for example:
 
 ```text
 {
@@ -490,8 +490,8 @@ kubectl -n finos-workspace rollout status deployment/api
 kubectl -n finos-workspace rollout status deployment/worker
 ```
 
-- The volume `storage` holds the uploaded files, and every API and worker pod mounts it. When the pods run on more than one node, it must allow `ReadWriteMany`, so set `storageClassName` to a class that supports it, such as one backed by Amazon EFS, Azure Files or Google Filestore, or by an NFS server. Without `storageClassName`, Kubernetes uses the default class. The default class of many clusters, and the one of kind, offers `ReadWriteOnce` only, and then the claim stays `Pending`: on kind, its event reads "NodePath only supports ReadWriteOnce and ReadWriteOncePod (1.22+) access modes". On a single node, `ReadWriteOnce` works.
-- `fsGroup: 1000` asks Kubernetes to make the volume writable for the user 1000. Many `ReadWriteMany` volumes ignore it: by default, Kubernetes applies `fsGroup` to a volume of a CSI driver only when the volume also allows `ReadWriteOnce`. On such a volume, a pod running as the user 1000 fails with `Permission denied` when it writes a file, until you set the owner of the volume's directory to the user 1000 in the storage itself.
+- The volume `storage` holds the uploaded files, and every API and worker pod mounts it. When the pods run on more than one node, the volume must allow `ReadWriteMany`. Then set `storageClassName` to a class that supports it, such as one backed by Amazon EFS, Azure Files, Google Filestore or an NFS server. Without `storageClassName`, Kubernetes uses the default class. The default class of many clusters, and the one of kind, offers `ReadWriteOnce` only, and then the claim stays `Pending`. On kind, the event of the claim reads "NodePath only supports ReadWriteOnce and ReadWriteOncePod (1.22+) access modes". On a single node, `ReadWriteOnce` works.
+- `fsGroup: 1000` asks Kubernetes to make the volume writable for the user 1000. Many `ReadWriteMany` volumes ignore it: by default, Kubernetes applies `fsGroup` to a volume of a CSI driver only when the volume also allows `ReadWriteOnce`. On such a volume, a pod that runs as the user 1000 fails with `Permission denied` when it writes a file. To prevent this, set the owner of the volume's directory to the user 1000 in the storage itself.
 - To keep the files in a bucket instead, set the storage settings from [Choose where files are stored](choose-file-storage.md) and remove the volume.
 - The startup probe gives the API five minutes, because each API pod runs the database migrations before it serves.
 
@@ -667,10 +667,10 @@ kubectl -n finos-workspace rollout status deployment/agent-mcp
 
 - Both run with a read-only root file system and a writable `/tmp`.
 - `shareProcessNamespace: true` lets the pod's pause process clean up the child processes that the agent starts.
-- `terminationGracePeriodSeconds` must be at least `AGENT_SHUTDOWN_GRACE_SECONDS`, which is <EnvDefault name="AGENT_SHUTDOWN_GRACE_SECONDS" /> seconds by default, so that the agent can finish the answers it is working on when the pod stops.
+- `terminationGracePeriodSeconds` must be at least `AGENT_SHUTDOWN_GRACE_SECONDS`, which is <EnvDefault name="AGENT_SHUTDOWN_GRACE_SECONDS" /> seconds by default. The agent can then finish the answers that it is working on when the pod stops.
 - The readiness probe `/ready` answers 503 while the agent cannot reach the API.
 
-If every question fails with status 503 and the message "The FINOS Workspace API is not available" while the agent pod is ready, read its log with `kubectl -n finos-workspace logs deploy/agent`. The line "The FINOS Workspace API refused this agent's metering token" means that the token has expired, or that `JWT_SECRET` changed after you created it. Create a new token, update the Secret `workspace-agent` and restart the agent.
+Every question can fail with status 503 and the message "The FINOS Workspace API is not available" while the agent pod is ready. If this happens, read the agent's log with `kubectl -n finos-workspace logs deploy/agent`. The line "The FINOS Workspace API refused this agent's metering token" means that the token has expired, or that `JWT_SECRET` changed after you created it. Create a new token, update the Secret `workspace-agent` and restart the agent.
 
 ## Start the web app and expose everything
 
@@ -742,7 +742,7 @@ spec:
       targetPort: http
 ```
 
-The web container serves the MCP App sandbox page on a second port, 8081. To offer MCP Apps, add that port to the Deployment and the Service, a wildcard host to the Ingress and the two settings that [Add an MCP App to a dashboard](../../features/widgets/add-an-mcp-app.md#run-the-sandbox-origin) describes. Without them, everything else works, and the MCP App widget says it is not set up.
+The web container serves the MCP App sandbox page on a second port, 8081. To offer MCP Apps, add that port to the Deployment and the Service, and add a wildcard host to the Ingress. Also add the two settings that [Add an MCP App to a dashboard](../../features/widgets/add-an-mcp-app.md#run-the-sandbox-origin) describes. Without these additions, everything else works, and the MCP App widget says that it is not set up.
 
 Save the Ingress as `ingress.yaml`, with your ingress controller's class in `ingressClassName`:
 
@@ -800,11 +800,11 @@ kubectl -n finos-workspace apply -f web.yaml -f ingress.yaml
 kubectl -n finos-workspace rollout status deployment/web
 ```
 
-The agent streams its answers, so set the idle timeout of your ingress controller for the agent's name to at least the longest model call, as [What the load balancer and the platform allow](run-the-agent-on-several-replicas.mdx#what-the-load-balancer-and-the-platform-allow) describes. Each controller sets it with its own annotation or policy.
+The agent streams its answers, so set the idle timeout of your ingress controller for the agent's name. Set it to at least the duration of the longest model call, as [What the load balancer and the platform allow](run-the-agent-on-several-replicas.mdx#what-the-load-balancer-and-the-platform-allow) describes. Each controller sets it with its own annotation or policy.
 
-Set the request size limit too. The web app lets people attach files of up to 25 MiB, and the agent accepts a request of up to `AGENT_MAX_BODY_MB` megabytes, 64 by default. ingress-nginx refuses a request body of more than 1 MiB with status 413 unless the Ingress has the annotation `nginx.ingress.kubernetes.io/proxy-body-size`, for example with the value `64m`. Other controllers have a setting of their own.
+Set the request size limit too. The web app lets users attach files of up to 25 MiB, and the agent accepts a request of up to `AGENT_MAX_BODY_MB` megabytes, 64 by default. ingress-nginx refuses a request body of more than 1 MiB with status 413 unless the Ingress has the annotation `nginx.ingress.kubernetes.io/proxy-body-size`, for example with the value `64m`. Other controllers have a setting of their own.
 
-The API counts its rate limits per client address and reads that address from `X-Forwarded-For`, so make sure your ingress controller passes it on, as [What your platform needs to provide](production-setup.mdx#what-your-platform-needs-to-provide) describes.
+The API counts its rate limits per client address and reads that address from `X-Forwarded-For`. Therefore, make sure that your ingress controller passes it on, as [What your platform needs to provide](production-setup.mdx#what-your-platform-needs-to-provide) describes.
 
 ## Give the administrator a password
 
@@ -843,15 +843,15 @@ kubectl -n finos-workspace exec mysql-0 -- sh -c 'exec mysqldump --single-transa
 kubectl -n finos-workspace exec -i mysql-0 -- sh -c 'exec mysql -u root -p"$MYSQL_ROOT_PASSWORD" workspace' < workspace.sql
 ```
 
-MySQL warns that a password on the command line can be insecure. The password stays inside the pod, and the warning does not end up in the file.
+MySQL warns that a password on the command line can be insecure. The password stays inside the pod, and the warning is not written to the file.
 
 The uploaded files are not in the database. With a bucket, use the versioning and backups of your provider. With the volume `storage`, use the snapshots of your storage.
 
-Keep `backend.env`, and the settings and manifests that you applied, safe away from the cluster too: without the `WORKSPACE_AES_KEY` in `backend.env`, the secrets stored in the database cannot be read.
+Keep `backend.env`, and the settings and manifests that you applied, in a safe place outside the cluster too. Without the `WORKSPACE_AES_KEY` in `backend.env`, the secrets stored in the database cannot be read.
 
 ## Change a database password
 
-Change the password in MySQL first, then in the Secret, then restart the pods that read the Secret. MySQL reads the passwords of its Secret only on its very first start, so a changed Secret alone leaves the API with a password that MySQL does not know.
+Change the password in MySQL first, then in the Secret, then restart the pods that read the Secret. MySQL reads the passwords of its Secret only on its very first start. If you change the Secret alone, the API therefore has a password that MySQL does not know.
 
 With the MySQL of this guide, open a MySQL session as the root user:
 

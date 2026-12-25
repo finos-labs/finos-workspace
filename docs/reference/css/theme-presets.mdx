@@ -7,7 +7,7 @@ import { SettingConstant } from "@site/src/components/Reference/config";
 
 # Theme presets
 
-A theme preset is a named set of custom property values that an admin designs on Admin → Theme → Presets, as [Design and apply a theme in the admin area](../../features/administration/design-a-theme-in-the-admin-area.mdx) describes. An organization keeps up to <SettingConstant name="themeMaxPresets" unit="raw" /> presets, and at most one of them is applied to its users at a time. This page describes how a preset is stored, what the API accepts, how the app applies a theme and which properties the editor lists.
+A theme preset is a named set of custom property values that an admin designs on Admin → Theme → Presets. [Design and apply a theme in the admin area](../../features/administration/design-a-theme-in-the-admin-area.mdx) describes how to design one. An organization keeps up to <SettingConstant name="themeMaxPresets" unit="raw" /> presets, and at most one of them is applied to its users at a time. This page describes how a preset is stored, what the API accepts, how the app applies a theme and which properties the editor lists.
 
 ## What is stored
 
@@ -27,7 +27,7 @@ Each preset has four fields:
 | `light` | An object of custom property declarations that the app applies on `:root`. |
 | `dark` | An object of custom property declarations that the app applies on `.dark`. |
 
-In `light` and in `dark`, each key is a property name and each value is a CSS value. A rule on `:root` also applies in the dark theme, so a property that `dark` does not hold keeps its `light` value there, as [Theme scopes and cascade](theme-scopes.mdx) describes.
+In `light` and in `dark`, each key is a property name and each value is a CSS value. A rule on `:root` also applies in the dark theme. A property that `dark` does not hold therefore keeps its `light` value there, as [Theme scopes and cascade](theme-scopes.mdx) describes.
 
 ## What the server accepts
 
@@ -53,7 +53,7 @@ Every route under `/admin` needs a user of type Admin. [FINOS Workspace API](../
 | `PATCH /admin/theme-settings` | It stores the grouping colors, and it leaves `presets` and `active_preset` as they are. |
 | `GET /app/theme-settings` | It returns the grouping colors and `properties`, which holds the `light` and `dark` declarations of the applied preset, or `null` when none applies. Any signed-in user may call it. |
 
-The sign-in response and the dashboard sync carry the same `properties` in their `entity_theme_settings`, so the app applies the theme without a request of its own.
+The sign-in response and the dashboard sync carry the same `properties` in their `entity_theme_settings`, so the app applies the theme without a separate request.
 
 ## How the app applies a theme
 
@@ -64,13 +64,13 @@ Four layers decide what a user sees, and a later layer wins over an earlier one 
 1. The base stylesheets, `tokens.css` and `index.css`, come first.
 2. The theme stylesheet that `WL_STYLESHEET` names comes second.
 3. The element `style[data-theme="saved"]` holds the applied preset. The app fills it when it loads and when a user signs in, and again after an admin applies or changes a preset.
-4. The element `style[data-theme="preview"]` holds the values that are in the editor. It holds values only while the Presets tab is open. While it does, the saved layer is empty, so that a preset chosen in the editor stands alone and does not inherit from the applied one.
+4. The element `style[data-theme="preview"]` holds the values that are in the editor. It holds values only while the Presets tab is open. While it does, the saved layer is empty, so that a preset chosen in the editor does not inherit from the applied one.
 
 The sign-in page loads before the app knows any organization, so it shows only the first two layers.
 
 ## What the editor lists
 
-The editor lists every custom property that `tokens.css` and `index.css` declare on `:root` or on `.dark`, except `--text-scale`, which the font size setting drives. It arranges them in groups:
+The editor lists every custom property that `tokens.css` and `index.css` declare on `:root` or on `.dark`, except `--text-scale`, which the font size setting controls. It arranges them in groups:
 
 | Group | What it holds |
 |---|---|
@@ -79,4 +79,9 @@ The editor lists every custom property that `tokens.css` and `index.css` declare
 | One group for each prefix | The [semantic properties](semantic-properties.mdx) that share a prefix, such as `btn` or `tab`. |
 | Base | The [base properties](base-properties.mdx) of `index.css`. |
 
-In dark mode, the editor shows a property's value as the dark theme gets it. That is the preset's `dark` value if there is one, otherwise the preset's `light` value, otherwise the dark declaration of the base stylesheets, and otherwise the light declaration of the base stylesheets.
+In dark mode, the editor shows a property's value as the dark theme gets it. That is the first of these values that exists:
+
+1. The preset's `dark` value.
+2. The preset's `light` value.
+3. The dark declaration of the base stylesheets.
+4. The light declaration of the base stylesheets.

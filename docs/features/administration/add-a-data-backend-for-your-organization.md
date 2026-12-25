@@ -5,7 +5,7 @@ sidebar_position: 7
 
 # Add a data backend for your organization
 
-A backend that you connect from the Connections page belongs to you, and it ends with your account. A backend that you add for the organization with the admin command line belongs to the organization: it stays when people come and go, and no person's account owns it. Nobody uses it until a role grants it, an admin included, so a person of type User, who cannot add connections of their own, gets it the same way as any other shared backend. This guide adds one with the admin command line, lists and removes it, and grants it to a role. You need access to the API's container, because the tool runs there.
+A backend that you connect from the Connections page belongs to you, and it ends with your account. A backend that you add for the organization with the admin command line belongs to the organization. No person's account owns it, so it stays when users join or leave. No one can use it until a role grants it, and this includes admins. A person of type User cannot add connections of their own, and gets this backend through a role, like any other shared backend. This guide adds one with the admin command line, lists and removes it, and grants it to a role. You need access to the API's container, because the tool runs there.
 
 ## Find the organization's id
 
@@ -40,12 +40,12 @@ The list shows each backend's id, name and address. Deleting by name removes the
 
 ## Disable or remove a backend
 
-App Management in the admin area lists the backends that the users of your organization connected themselves and the backends that you added for the organization with the command line. The column User Email shows the owner of a backend, and the word Organization for a backend of the organization. The column Status shows Enabled or Disabled.
+App Management in the admin area lists the backends that the users of your organization connected themselves. It also lists the backends that you added for the organization with the command line. The column User Email shows the owner of a backend, and the word Organization for a backend of the organization. The column Status shows Enabled or Disabled.
 
-Select the button Disable app at the end of a row to stop that backend: the web app no longer lists it for the people who use it, and requests and MCP tools through it are refused. The row stays, and Enable app puts it back. Select Remove app and confirm with Yes, Remove to delete the backend and the access that roles gave to it, which cannot be undone. `data-backend delete` removes a backend of the organization in the same way.
+Select the button Disable app at the end of a row to stop that backend. The web app then no longer lists it for its users, and requests and MCP tools through it are refused. The row stays, and Enable app enables the backend again. To delete the backend and the access that roles gave to it, select Remove app and confirm with Yes, Remove. This cannot be undone. `data-backend delete` removes a backend of the organization in the same way.
 
 ## Let a role use it
 
-A new organization backend reaches no one yet, an admin included. The admin area lists it, so that an admin can grant it: the dialog Setup Permissions shows it under Backend Widgets with the value No Access, and without widgets, because the web app reads the widgets of a backend as the person who is signed in, and no role of the admin grants it yet. Set it to Access for a role that you belong to and save, as [Give a role access to data](give-a-role-access-to-data.md) describes. Open the dialog again to see its widgets, and grant the widgets that other roles may use. A person whose roles grant none of the backend does not see it and cannot use its widgets.
+No one can use a new organization backend yet, and this includes admins. The admin area lists it, so that an admin can grant it. The dialog Setup Permissions shows it under Backend Widgets with the value No Access, and without widgets. The web app reads the widgets of a backend as the person who is signed in. The widgets are missing because no role of the admin grants the backend yet. Set it to Access for a role that you belong to and save, as [Give a role access to data](give-a-role-access-to-data.md) describes. Open the dialog again to see its widgets, and grant the widgets that other roles may use. A person whose roles grant none of the backend does not see it and cannot use its widgets.
 
 [Admin command line](../../reference/command-line/admin-cli.mdx) lists every command and its arguments.

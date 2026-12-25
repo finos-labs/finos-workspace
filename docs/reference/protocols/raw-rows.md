@@ -7,7 +7,7 @@ import { RawRowCases } from "@site/src/components/Reference/cases";
 
 # Widget rows
 
-Some widgets draw a view from data, for example an HTML page or a plugin's chart. Such a widget can also answer with the data itself, as rows, so that the AI Agent, MCP clients and the user can read what the view shows. The key `raw` enables this, and it is available on `html` widgets and on every plugin type.
+Some widgets draw a view from data, for example an HTML page or a plugin's chart. Such a widget can also answer with the data itself, as rows. The AI Agent, MCP clients and the user can then read what the view shows. The key `raw` enables this, and it is available on `html` widgets and on every plugin type.
 
 The keys `raw`, `data.rawDataKey` and `data.rawType` are listed under Widget definition on [widgets.json](../schemas/widgets-json.mdx). [Make a widget readable by the Agent](../../tutorials/build-a-backend/make-a-widget-readable-by-the-agent.md) explains what the host does with the rows.
 

@@ -48,7 +48,7 @@ Set them in the build environment, such as `frontend/.env`, and build the web im
 | `AI_COPILOT_DOCUMENTATION_LINKS` | Whether the Agent shows links to the documentation | `True` |
 | `UI_SHOW_CHANGELOG` | Whether the app shows the product's changelog | `True` |
 
-Point `DOCS_URL` at your own documentation, or switch the links off. The changelog's text is the product's, so a rebranded deployment usually hides it.
+Set `DOCS_URL` to the address of your own documentation, or switch the links off. The changelog's text is the product's, so a rebranded deployment usually hides it.
 
 ## Default theme
 

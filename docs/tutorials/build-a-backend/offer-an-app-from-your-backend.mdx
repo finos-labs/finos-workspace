@@ -89,10 +89,10 @@ const APPS = [
 
 The app has four parts:
 
-- **The card.** `name` and `description` are what the card on the Apps page shows. `templateId` is a name for the app that never changes, which roles use to grant the app to people, so choose it once.
-- **The question.** `prompts` is a list of questions that the Agent suggests to the person who works on a dashboard from this app.
+- **The card.** `name` and `description` are what the card on the Apps page shows. `templateId` is a name for the app that never changes. Roles use it to grant the app to users, so choose it once.
+- **The question.** `prompts` is a list of questions that the Agent suggests to the user who works on a dashboard from this app.
 - **The tabs.** A dashboard has one tab for each entry of `tabs`. This app has one, named Overview.
-- **The layout.** Each item names a widget by its id in `i` and places it on a grid that is 40 columns wide: `x` and `y` are the position, and `w` and `h` are the width and the height. The two widgets are 20 columns wide, so they sit side by side. The `state` of the first one sets its parameter `year` to 2024, in place of the 2025 that the widget starts with otherwise.
+- **The layout.** Each item names a widget by its id in `i` and places it on a grid that is 40 columns wide. The values `x` and `y` are the position, and `w` and `h` are the width and the height. The two widgets are 20 columns wide, so they are side by side. The `state` of the first one sets its parameter `year` to 2024. Without it, the widget starts with 2025.
 
 Stop the backend with Ctrl+C in its terminal. Then start it again:
 
@@ -127,8 +127,8 @@ Select the card. FINOS Workspace creates a dashboard named Regional sales and op
 
 ## Look at the suggested question
 
-Open the Agent, which is the panel on the right of a dashboard, and start a new chat. The empty chat says "Get started with these suggested prompts for this dashboard" and shows the question from your app, "Which region has the highest revenue?". Select it to ask it, as [Ask the Agent about a dashboard](../../features/agent/ask-the-agent-about-a-dashboard.md) shows.
+Open the Agent, which is the panel on the right of a dashboard, and start a new chat. The empty chat says "Get started with these suggested prompts for this dashboard". It also shows the question from your app, "Which region has the highest revenue?". Select it to ask it, as [Ask the Agent about a dashboard](../../features/agent/ask-the-agent-about-a-dashboard.md) shows.
 
 ## Where to go next
 
-You made your backend offer a dashboard. To give the app to some people and not to others, read [Give a role access to data](../../features/administration/give-a-role-access-to-data.md), which grants an app by its `templateId`. To check a backend that does not show what you expect, read [Review and debug a backend](review-and-debug-a-backend.md). To turn a dashboard that you built by hand into an app file, read [Export a dashboard as an app](export-a-dashboard-as-an-app.mdx).
+You made your backend offer a dashboard. To give the app to some users and not to others, read [Give a role access to data](../../features/administration/give-a-role-access-to-data.md). That guide grants an app by its `templateId`. To check a backend that does not show what you expect, read [Review and debug a backend](review-and-debug-a-backend.md). To turn a dashboard that you built by hand into an app file, read [Export a dashboard as an app](export-a-dashboard-as-an-app.mdx).

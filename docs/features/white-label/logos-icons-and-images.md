@@ -5,11 +5,11 @@ sidebar_position: 2
 
 # Logos, icons and images
 
-The app shows four logos that you set with a setting, and a number of icons and images that you replace as files. Neither needs a rebuild.
+The app shows four logos that you change with settings, and a number of icons and images that you replace as files. Neither needs a rebuild.
 
 ## Logos you set
 
-Each setting is the address of an image: a full URL on a host that your users' browsers reach, or a path in the web container's document root.
+Each setting is the address of an image. The address is a full URL on a host that your users' browsers reach, or a path in the web container's document root.
 
 | Setting | Where the logo appears | Default |
 |---|---|---|
@@ -25,7 +25,7 @@ WL_LEFT_SIDEBAR_LOGO_DARK=https://cdn.example.com/brand/logo-light-text.svg
 WL_FAVICON=https://cdn.example.com/brand/favicon.svg
 ```
 
-Use SVG where you can, so the logos stay sharp at every size. The sidebar has room for a horizontal logo; the login page shows the logo larger.
+Use SVG where you can, so the logos stay sharp at every size. The sidebar has room for a horizontal logo. The login page shows the logo larger.
 
 `WL_FAVICON` replaces the main tab icon. When the favicon is not an SVG, it also replaces the icon that Apple devices use for a bookmark. The 32-pixel PNG icon and the Windows tile icon stay the product's, so replace those as files, as the next section describes.
 
@@ -62,7 +62,7 @@ services:
       - ./brand/favicon-32.png:/usr/share/nginx/html/icons/favicon-32.png:ro
 ```
 
-The installed app's icon list is fixed at build time; the files themselves can be replaced.
+The installed app's icon list is fixed at build time, but you can replace the files themselves.
 
 ## Images of apps
 

@@ -12,7 +12,7 @@ Put plugin packages where the API can read them, pin each version, and give each
 - A directory in its container with one folder for each plugin version, as `<plugin-id>/<version>/`.
 - The variable `WIDGET_PLUGINS_DIR` set to that directory. The plugin feature stays off while the variable is unset.
 - The directory mounted read-only. The API only reads it.
-- The same files in every API replica. An approval is bound to a digest of the files, and each replica serves its own copy, so replicas with different files would contradict the approval.
+- The same files in every API replica. An approval is bound to a digest of the files, and each replica serves its own copy. Replicas with different files would therefore contradict the approval.
 
 A package has this layout:
 
@@ -31,7 +31,7 @@ The API reads the other plugin settings from its environment, like every API set
 
 ## 1. Provide the directory
 
-Pick the way that fits how you build and release the API.
+Choose the way that fits how you build and release the API.
 
 **Build the packages into an image.** Every replica then carries identical files, and a new plugin version becomes a new image. Make sure the API's user can read the files.
 
@@ -87,10 +87,10 @@ Ask a superuser to rescan and review the plugin, as [Review and enable a widget 
 
 A plugin declares its secrets by name and purpose. The deployment provides the values, in one of two ways:
 
-- **A file** at `<WIDGET_PLUGIN_SECRETS_DIR>/<plugin-id>/<secret-name>`. The API drops the final line break, so a secret that your platform mounts as files, such as a Kubernetes Secret, works as it is.
+- **A file** at `<WIDGET_PLUGIN_SECRETS_DIR>/<plugin-id>/<secret-name>`. The API removes the final line break, so a secret that your platform mounts as files, such as a Kubernetes Secret, works as it is.
 - **The Deployment page** of the plugin, or `plugin secret set`, run by a superuser.
 
-When both exist, the file wins, and the Deployment page shows the value as set by configuration.
+When both exist, the API uses the file, and the Deployment page shows the value as set by configuration.
 
 ## 5. Run the backend
 

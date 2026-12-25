@@ -5,7 +5,7 @@ sidebar_position: 10
 
 # Enable translation and classification
 
-The Agent can translate a text into another language and sort a list of texts into categories that you name, such as support tickets into billing, bug and feature request. It does both with models of their own, which can be smaller and cheaper than the chat model. Each one is off until you name its model, and this guide switches them on and checks them.
+The Agent can translate a text into another language and sort a list of texts into categories that you name. For example, it can sort support tickets into billing, bug and feature request. Each of the two tools has its own model, which can be smaller and cheaper than the chat model. Each tool is off until you name its model. This guide switches both tools on and checks them.
 
 ## Choose the models
 
@@ -23,11 +23,11 @@ AGENT_TRANSLATE_MODEL=nvidia:nvidia/riva-translate-4b-instruct-v2
 AGENT_CLASSIFY_MODEL=groq:openai/gpt-oss-20b
 ```
 
-Recreate the agent MCP service after you change either variable. A tool whose variable is unset is not offered.
+Recreate the agent MCP service after you change either variable. The service does not offer a tool whose variable is unset.
 
 ## Check it
 
-1. Read the log of the agent MCP service. A model that it cannot use, because its provider is unknown or has no key, gives a warning that ends with "translate_text disabled" or "classify_text disabled".
+1. Read the log of the agent MCP service. The service cannot use a model when its provider is unknown or has no key. Such a model gives a warning that ends with "translate_text disabled" or "classify_text disabled".
 2. In the web app, open the chat's MCP tools and check that the server Agent Tools lists `translate_text` and `classify_text`.
 3. Ask the Agent to translate a sentence into French. The answer is the translation.
 4. Give the Agent a few short reviews and ask it to label each one positive or negative. The answer gives one label for each review. A review that the model could not place under one of the labels is marked unclassified.

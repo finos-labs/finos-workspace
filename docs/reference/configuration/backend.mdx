@@ -9,31 +9,31 @@ import { SettingsTable } from "@site/src/components/Reference/config";
 
 The API, the worker and the init job read their settings from the environment. On a local stack, the file `backend-api/backend/envs/.env` supplies them, and a deployment supplies the same variables through its own configuration. The `Settings` class in `backend-api/backend/utilities/config.py` declares every setting, in groups, and this page follows those groups.
 
-A variable has the name of the setting, matched without regard to case and without any prefix. A setting that has no default is required, and the process does not start without it. Each table lists the variable, its type, its default and what it does. A setting that takes one of a few values lists them in the place of its type. The description is the `description` of the setting's `Field` in `config.py`, and a test fails for a setting that has none, or that the code reads from the environment without declaring it. The file `backend-api/backend/envs/.env.example` is a template of `envs/.env`.
+A variable has the name of the setting, matched without regard to case and without any prefix. A setting that has no default is required, and the process does not start without it. Each table lists the variable, its type, its default and what it does. A setting that takes one of a few values lists them in the place of its type. The description is the `description` of the setting's `Field` in `config.py`. A test fails for a setting that has no description, or that the code reads from the environment without declaring it. The file `backend-api/backend/envs/.env.example` is a template of `envs/.env`.
 
 The tables are generated from the `Settings` class. The data is `backend-api/backend/reference-data/settings.json`, which the backend's exporter writes.
 
 ## Access (`AccessSettings`)
 
-This group holds the key that encrypts stored secrets, `WORKSPACE_AES_KEY`. Plugin secrets and other values that the API must read back later are encrypted with it, so every API and worker process must use the same key.
+This group holds the key that encrypts stored secrets, `WORKSPACE_AES_KEY`. The key encrypts plugin secrets and other values that the API must read again later. Every API and worker process must therefore use the same key.
 
 <SettingsTable group="AccessSettings" />
 
 ## Application (`AppSettings`)
 
-This group holds the web app's address (`APPURL`), which the API uses in the links that it sends, and the permissions mapping that new users receive by default.
+This group holds the web app's address (`APPURL`) and the permissions mapping that new users receive by default. The API uses the address in the links that it sends.
 
 <SettingsTable group="AppSettings" />
 
 ## General (`GeneralSettings`)
 
-This group holds the settings that do not belong to a narrower group. They include the run mode, the port and the number of workers, and the storage provider, which is `folder`, `aws`, `azure` or `gcp`. They also include the origins that the API allows, the addresses of the frontend and of the API itself, the secret that signs sign-in tokens, the client ids of the sign-in providers, the default and allowed MCP servers, the registration switch, the rate-limit exemption and the logging options.
+This group holds the settings that do not belong to a narrower group. They include the run mode, the port and the number of workers, and the storage provider, which is `folder`, `aws`, `azure` or `gcp`. They also include the origins that the API allows, the addresses of the frontend and the API, and the secret that signs sign-in tokens. The group also holds the client ids of the sign-in providers, the default and allowed MCP servers, and the registration switch. It holds the rate-limit exemption and the logging options too.
 
 <SettingsTable group="GeneralSettings" />
 
 ## Database (`DatabaseSettings`)
 
-This group selects the database engine and describes how to connect to it: the engine type, host, port and name, the credentials for reads and writes, the TLS files, and the file path that SQLite uses.
+This group selects the database engine and describes how to connect to it. It covers the engine type, host, port and name, the credentials for reads and writes, the TLS files, and the file path that SQLite uses.
 
 <SettingsTable group="DatabaseSettings" />
 
@@ -69,24 +69,24 @@ This group has the switch `PROMETHEUS`, which turns on the `/metrics` route of t
 
 ## Notifications (`NotificationSettings`)
 
-This group configures the notification that goes out when a new organization is created. By default the notifier sends a JSON request to a webhook, so the group holds the notifier, the sender and recipient, and the webhook address and secret.
+This group configures the notification that is sent when a new organization is created. By default the notifier sends a JSON request to a webhook. The group therefore holds the notifier, the sender and recipient, and the webhook address and secret.
 
 <SettingsTable group="NotificationSettings" />
 
 ## Signup (`SignupSettings`)
 
-This group switches on signup with an email address, which is off by default. The API sends no email itself: the mailer, by default a webhook, delivers the confirmation link, and a deployment can name its own class in `SIGNUP_MAILER`. The person chooses the password on the page that the link opens, and the account exists only after that. The web app shows the signup link and serves the signup pages only when its own `AUTHENTICATION_ALLOW_SIGNUP` is true, so set both.
+This group switches on signup with an email address, which is off by default. The API sends no email itself. The mailer, by default a webhook, delivers the confirmation link. A deployment can name its own class in `SIGNUP_MAILER`. The user chooses the password on the page that the link opens, and the account exists only after that. The web app shows the signup link and serves the signup pages only when its own `AUTHENTICATION_ALLOW_SIGNUP` is true. Therefore, set both.
 
 <SettingsTable group="SignupSettings" />
 
 ## Widget plugins (`WidgetPluginSettings`)
 
-This group configures widget plugins: the plugins directory, the digest pins, the limits on files, proxies and backends, the secrets directory, and the backends that the API may call. [Deploy a widget plugin](../../tutorials/plugins/deploy-a-plugin.md) explains how they fit together.
+This group configures widget plugins. It sets the plugins directory, the digest pins, the limits on files, proxies and backends, and the secrets directory. It also sets the backends that the API may call. [Deploy a widget plugin](../../tutorials/plugins/deploy-a-plugin.md) explains how these settings work together.
 
 <SettingsTable group="WidgetPluginSettings" />
 
 ## FINOS Workspace MCP sidecar (`WorkspaceMcpSidecar`)
 
-The FINOS Workspace MCP server runs inside the API, and it can also run alone as a sidecar with `python -m workspace_mcp`. The sidecar reads these variables when it restarts itself in reload mode, and the size from which a tool result is not returned inline applies to the server in the API as well. The names in this table, unlike those above, carry a prefix, `WORKSPACE_MCP_`, and are the complete names of the variables.
+The FINOS Workspace MCP server runs inside the API. It can also run alone as a sidecar with `python -m workspace_mcp`. The sidecar reads these variables when it restarts itself in reload mode. The size from which a tool result is not returned inline also applies to the server in the API. The names in this table, unlike those above, carry a prefix, `WORKSPACE_MCP_`, and are the complete names of the variables.
 
 <SettingsTable group="WorkspaceMcpSidecar" />

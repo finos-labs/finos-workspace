@@ -5,11 +5,11 @@ sidebar_position: 3
 
 # App
 
-An app is a template for dashboards. It remembers which widgets to place, where, and with which parameter values and links. It can also carry suggested questions for the [Agent](agent.md).
+An app is a template for dashboards. It stores which widgets to place, where to place them, and which parameter values and links to use. It can also contain suggested questions for the [Agent](agent.md).
 
-- Opening an app creates a new [dashboard](dashboard.md) from it. The new dashboard belongs to the person who opened it.
+- Opening an app creates a new [dashboard](dashboard.md) from it. The new dashboard belongs to the user who opened the app.
 - A [connector](connector.md) can offer apps in its `apps.json`.
-- A person can save a dashboard of their own as an app. It carries the tag Saved App.
+- A user can save a dashboard of their own as an app. The app has the tag Saved App.
 - Both kinds appear on the Apps page.
 
 ## Where to go

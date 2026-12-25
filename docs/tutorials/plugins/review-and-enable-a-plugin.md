@@ -5,7 +5,7 @@ sidebar_position: 3
 
 # Review and enable a widget plugin
 
-A plugin that the deployer placed on the server runs for nobody until two things happen. A superuser approves a version, and an organization admin enables the plugin and grants it to roles.
+A plugin that the deployer placed on the server does not run for any user until two conditions are met. A superuser approves a version, and an organization admin enables the plugin and grants it to roles.
 
 The seeded administrator is both a superuser and an organization admin, so on a single-organization deployment one person does every step below.
 
@@ -46,7 +46,7 @@ Approve it. Every request that the version adds to what the active version alrea
 - an artifact,
 - a skill.
 
-Read the text of each skill before you acknowledge it: the agent follows it in every chat of the organizations that the plugin is enabled for. The review opens the text of a skill that the version adds or changes, and keeps an unchanged one closed until you open it. The text shown is the file that the scan hashed; when the file changed since then, the review says so and you rescan.
+Read the text of each skill before you acknowledge it. The agent follows that text in every chat of the organizations that the plugin is enabled for. The review opens the text of a skill that the version adds or changes. It keeps the text of an unchanged skill closed until you open it. The text shown is the file that the scan hashed. When the file changed since then, the review says so and you rescan.
 
 The approval binds to the digest that you reviewed. The first approval also enables the plugin at the deployment.
 
@@ -73,7 +73,7 @@ You can narrow a plugin, but never widen it.
 
 Select **Admin → Roles and Access**, open the role's **Edit permissions** action and its tab **Widget plugins**. Grant either all of the plugin's widget types or only chosen ones. Members of those roles then see the widgets.
 
-Admins use a plugin through a role like everyone else.
+Admins use a plugin through a role, like every other user.
 
 ## Take a plugin away
 

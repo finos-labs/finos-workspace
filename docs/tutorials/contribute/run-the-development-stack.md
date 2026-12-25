@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Run the development stack
 
-The folder `local` of the repository starts everything that you need to work on the app on your own machine: the web app's development server, the API and its worker, MySQL and Valkey. A change to the code shows up without a restart. This guide starts the stack, sets the administrator's password and says how each kind of change reaches the running services. To run the finished images instead, as a user would, follow [Run FINOS Workspace on your machine](../build-from-source/run-the-stack-from-source.md). The two stacks both use port 8000, so run one at a time.
+The folder `local` of the repository starts the development stack, which is everything that you need to work on the app on your own machine. The stack contains the web app's development server, the API and its worker, MySQL and Valkey. A change to the code of the web app or the API appears without a restart, but the worker needs one. This guide starts the stack, sets the administrator's password and says how each kind of change reaches the running services. To run the finished images instead, as a user would, follow [Run FINOS Workspace on your machine](../build-from-source/run-the-stack-from-source.md). The two stacks both use port 8000, so run one at a time.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ The folder `local` of the repository starts everything that you need to work on 
 - `make`, which macOS and Linux provide. On Windows, use WSL.
 - `python3` 3.10 or later, only the first time and only its standard library, to write the settings. The script fails on Python 3.9, which is the `/usr/bin/python3` of macOS.
 
-Nothing else is needed, because the API and Node run in containers. The images of this stack are public ones, so it needs no login to a container registry, unlike the stack at the root of the repository.
+Nothing else is needed, because the API and Node run in containers. The images of this stack are public. It therefore needs no login to a container registry, unlike the stack at the root of the repository.
 
 ## Start the stack
 
@@ -26,7 +26,7 @@ ADMIN_EMAIL=<your-email> make up
 
 The address is needed only while `backend-api/backend/envs/.env` does not exist. The first run creates that file with random secrets, and it writes `backend-api/backend/scripts/cfgs/config.toml` with the organization and the administrator's address. Both files are yours, and neither belongs in git. Later runs need only `make up`.
 
-`config.toml` also names three more administrators, `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`, for AI tools that sign in next to you. The stack runs with `MODE=local`, so the first start gives them the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`. To leave them out, write the settings yourself before the first `make up`, in the folder `backend-api/backend`:
+`config.toml` also names three more administrators, `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`. These accounts are for AI tools that sign in at the same time as you. The stack runs with `MODE=local`, so the first start gives them the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`. To leave them out, write the settings yourself before the first `make up`, in the folder `backend-api/backend`:
 
 ```bash
 python3 -m scripts.create_local_env --admin-email <your-email> --no-extra-admins
@@ -82,13 +82,13 @@ On Apple silicon, the backend images are built for `linux/amd64` as the deployed
 
 ## What is different from a deployment
 
-The stack runs plain HTTP on `localhost` with one port per service, a single copy of each service, and a database and a cache without TLS and with a fixed password. The web app runs the Vite development server in place of the finished image. Files that users upload go to `backend-api/backend/local_storage`, because `STORAGE_PROVIDER` is `folder`.
+The stack runs plain HTTP on `localhost`, with one port per service and a single copy of each service. It has a database and a cache without TLS and with a fixed password. The web app runs the Vite development server in place of the finished image. Files that users upload go to `backend-api/backend/local_storage`, because `STORAGE_PROVIDER` is `folder`.
 
-The Agent does not work in this stack, because it does not run the agent: `AI_API_URL` stays empty and `AI_COPILOT_ENABLED` stays `false`. The root stack runs the agent. Sign in with the address and the password, and not with Google, unless `http://localhost:1420` is an allowed origin of your Google client.
+The Agent does not work in this stack, because the stack does not run the agent: `AI_API_URL` stays empty and `AI_COPILOT_ENABLED` stays `false`. The root stack runs the agent. Sign in with the address and the password, and not with Google, unless `http://localhost:1420` is an allowed origin of your Google client.
 
 ## When something fails
 
-- **`make doctor` says that a port is in use.** Stop what holds it, such as the root stack, which uses port 8000.
+- **`make doctor` says that a port is in use.** Stop the software that uses the port, such as the root stack, which uses port 8000.
 - **`make up` says that the init step failed.** `make logs s=init` shows why.
 - **The app loads but the sign-in fails.** `make logs s=backend` shows the request and the error.
 - **You want to start from scratch.** `make reset` deletes the local database, and you set the password again.

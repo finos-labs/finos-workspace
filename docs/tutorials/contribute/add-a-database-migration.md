@@ -5,7 +5,7 @@ sidebar_position: 3
 
 # Add a database migration
 
-The API's tables are declared as SQLAlchemy models, and a migration of the tool Alembic changes an existing database to match them. When you add a table, add a column or change one, you change the model and write a migration, so that every deployment's database follows the model when its API starts. This guide generates the migration, makes it fit the conventions of the repository and tests it. [Run database migrations](../deploy/run-database-migrations.mdx) describes how the migrations run in a deployment, and [Database tables](../../reference/schemas/database.mdx) lists the tables as the models declare them.
+The API's tables are declared as SQLAlchemy models, and a migration of the tool Alembic changes an existing database to match them. When you add a table, add a column or change one, change the model and write a migration. Every deployment's database then follows the model when its API starts. This guide generates the migration, makes it fit the conventions of the repository and tests it. [Run database migrations](../deploy/run-database-migrations.mdx) describes how the migrations run in a deployment, and [Database tables](../../reference/schemas/database.mdx) lists the tables as the models declare them.
 
 All commands run in `backend-api/backend`, with the environment of the API. The local development stack, which [Run the development stack](run-the-development-stack.md) describes, provides a database, and its `init` step applies the migrations on every start.
 
@@ -15,7 +15,7 @@ The models are in `backend-api/backend/api/models`, grouped by area: `user_model
 
 ## Generate the revision
 
-1. Bring a database to the current head, so that Alembic compares the models with the schema that the last revision leaves:
+1. Upgrade a database to the current head, so that Alembic compares the models with the schema that the last revision leaves:
 
    ```bash
    python -m alembic upgrade head
@@ -29,17 +29,17 @@ The models are in `backend-api/backend/api/models`, grouped by area: `user_model
 
    Alembic writes the file `alembic/versions/<number of seconds since 1970>-<words of the message>.py`, gives the revision a new identifier, and sets its `down_revision` to the current head. When the models and the database agree, the repository's `env.py` writes no file.
 
-Two things go wrong at this step.
+Two problems can occur at this step.
 
-- **Generate against MySQL or PostgreSQL, not against SQLite.** SQLite reports every UUID column as a number, so autogenerate lists a type change for each UUID column of every table and writes a revision full of noise.
-- **The command prints "Could not find entrypoint console_scripts.black" and the word FAILED** when the tool black is missing. `alembic.ini` runs black on each new file as a post-write hook, and the project does not declare it as a dependency. The file is written all the same. Install black in the environment to have it formatted, or format the file yourself.
+- **Generate against MySQL or PostgreSQL, not against SQLite.** SQLite reports every UUID column as a number. Autogenerate therefore lists a type change for each UUID column of every table, and writes a revision full of unwanted changes.
+- **The command prints "Could not find entrypoint console_scripts.black" and the word FAILED** when the tool black is missing. `alembic.ini` runs black on each new file as a post-write hook, and the project does not declare it as a dependency. Alembic still writes the file. Install black in the environment so that the hook formats the file, or format the file yourself.
 
 ## Make the revision fit
 
 Read the generated file and change it before you keep it.
 
 - **Keep only your change.** Delete the operations that do not belong to it.
-- **Use `op.batch_alter_table` for a change to an existing table**, as the other revisions do. The environment renders changes as batches so that the same revision works on SQLite, which cannot alter a table in place, and on MySQL and PostgreSQL:
+- **Use `op.batch_alter_table` for a change to an existing table**, as the other revisions do. SQLite cannot alter a table in place, so the environment renders changes as batches. The same revision then works on SQLite, MySQL and PostgreSQL:
 
   ```python
   def upgrade():
@@ -53,8 +53,8 @@ Read the generated file and change it before you keep it.
   ```
 
 - **Name the types as the models do.** A UUID column is `sqlalchemy_utils.types.uuid.UUIDType()`, a time is `api.models.model_helpers.AwareDateTime()` and a JSON document is `api.models.model_helpers.JSONType()`.
-- **Name the indexes and foreign keys as the models do.** The `Base` names an index `ix_<table>_<column>` and a foreign key `fk_<table>_<column>_<referred table>`, so a revision that creates them spells the same names, such as `op.f("fk_share_request_requester_uuid_user")`.
-- **Look before you drop what may be gone.** A revision that removes columns inspects the table with `sa.inspect(op.get_bind())` and drops only the columns that are still there, so that it also runs on a database in which a column is already gone.
+- **Name the indexes and foreign keys as the models do.** The `Base` names an index `ix_<table>_<column>` and a foreign key `fk_<table>_<column>_<referred table>`, so a revision that creates them uses the same names, such as `op.f("fk_share_request_requester_uuid_user")`.
+- **Look before you drop what may be gone.** A revision that removes columns inspects the table with `sa.inspect(op.get_bind())`. It drops only the columns that are still there, so that it also runs on a database in which a column is already gone.
 - **Write the downgrade for an additive change.** The revisions that add a column or a table drop it again in `downgrade`, and a revision that removes columns or tables often leaves `downgrade` empty.
 
 A revision that moves data, such as one that encrypts a column, runs on the data that deployments hold. Write a test for it with the data that it changes, as the files `tests/test_*_migration.py` do.
