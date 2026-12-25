@@ -31,7 +31,7 @@ An organization that has a superuser cannot be disabled, and FINOS Workspace ans
 
 ## Remove an organization
 
-Select Remove entity at the end of the row and confirm with Yes, Remove. A message says "Entity removed". An organization that still has users is not removed, and a message says "Cannot delete entity with existing users". Move its users to another organization first, as the next section describes, or disable the organization instead. The organization leaves every list and its name is free for a new organization. An invitation to the organization that no one accepted yet, such as the one that Add entity sends to its first administrator, is cancelled. FINOS Workspace keeps its permission maps, roles, settings and backends, and you can restore the organization, as the next section describes.
+Select Remove entity at the end of the row and confirm with Yes, Remove. A message says "Entity removed". An organization that still has users is not removed, and a message says "Cannot delete entity with existing users". Move its users to another organization first, as [Move a user to another organization](#move-a-user-to-another-organization) describes, or disable the organization instead. The organization leaves every list and its name is free for a new organization. An invitation to the organization that no one accepted yet, such as the one that Add entity sends to its first administrator, is cancelled. FINOS Workspace keeps its permission maps, roles, settings and backends, and you can restore the organization, as the next section describes.
 
 ## Restore a removed organization
 

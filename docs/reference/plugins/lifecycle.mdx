@@ -35,16 +35,13 @@ A rescan reads every version directory. It refuses symbolic links, file names th
 
 ## Developing on a local stack
 
-A developer works on a version on their own machine, where `MODE` is `local`. The repository's `local/compose.yaml` sets that value. Every other stack, including the stacks that are built from the `develop` and `main` branches, runs with `MODE=production`. On those stacks the route that starts a version refuses, and no version is served from files that change. The feature works like `pip install -e`, because the app uses the files where they are.
+A developer works on a version on their own machine, where `MODE` is `local`. The repository's two Compose stacks, `local/compose.yaml` and the root `docker-compose.yml`, set that value. A deployment runs with `MODE=production`. On a deployment, the route that starts a version refuses, and no version is served from files that change. The feature works like `pip install -e`, because the app uses the files where they are.
 
 1. The plugin's Deployment page has the actions Patch, Minor and Major. They copy the active version to the next version number after the highest that the plugin has. They rewrite the copy's `version` and `checksum`, and they mark the copy `development`. The plugins directory must be writable for this. Only one version of a plugin is in development at a time.
 2. Until a superuser approves the copy, every user to whom the plugin is granted on that stack gets the copy instead of the active version. The API reads the copy again whenever someone requests the plugin list or one of its files. It therefore applies the code, the frame policy, the proxies and routes, and the widgets' `definition`s as they change. An edit never blocks the copy, and a `checksum` that no longer matches is a warning. A copy that fails a check, such as an invalid manifest or a missing file, is not served, and its Deployment page gives the reason.
 3. Approving the copy checks it like any other version, the `checksum` included, and makes it the active version. No edit changes it from then on. The developer can instead commit the version directory and open a pull request, so that a deployment discovers the directory as a new version.
 
 To end the development of a version, delete its directory and rescan. The version then becomes `missing`.
-
-## Who may do what
-
 
 ## The Widgets page
 

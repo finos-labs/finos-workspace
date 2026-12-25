@@ -9,7 +9,7 @@ Two-factor sign-in asks for a six-digit code from an authenticator app on your p
 
 ## What you need
 
-You need an authenticator app on your phone, for example Google Authenticator, which makes codes from a shared secret that changes every thirty seconds. When your organization requires two-factor sign-in, you also see the setup the first time that you sign in, and the steps are the same.
+You need an authenticator app on your phone, for example Google Authenticator, which makes codes from a shared secret. The codes change every thirty seconds. When your organization requires two-factor sign-in, you also see the setup the first time that you sign in, and the steps are the same.
 
 ## Switch it on
 
