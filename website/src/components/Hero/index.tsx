@@ -1,42 +1,52 @@
 import Link from "@docusaurus/Link";
+import useBaseUrl from "@docusaurus/useBaseUrl";
+import ThemedImage from "@theme/ThemedImage";
+import Community from "../Community";
 import styles from "./styles.module.css";
 
 const highlights = [
-  { to: "/concepts/connector", title: "Connect your data", text: "Connect your own data backends." },
-  { to: "/concepts/dashboard", title: "Build dashboards", text: "Arrange widgets on dashboards." },
-  { to: "/concepts/app", title: "Save apps", text: "Save a dashboard as an app that other people open." },
-  { to: "/concepts/agent", title: "Ask the Agent", text: "The Agent reads your dashboards and answers questions about them." },
-  { to: "/concepts/mcp-companion", title: "Use your AI tools", text: "The MCP Companion lets AI tools work with your dashboards." },
+  { to: "/concepts/connector", title: "Connect your data", text: "Connect any web server that lists its widgets in a widgets.json file. The examples are in Python and TypeScript." },
+  { to: "/concepts/dashboard", title: "Build dashboards", text: "Put reports, news feeds, PDFs and web pages side by side. Link widgets so that one change updates all of them." },
+  { to: "/concepts/app", title: "Save apps", text: "Save a dashboard as a template. Each user who opens the app gets a separate dashboard." },
+  { to: "/concepts/agent", title: "Ask the Agent", text: "Ask a question about a dashboard. The Agent reads the data behind the widgets and the files you attach." },
+  { to: "/concepts/mcp-companion", title: "Use your AI tools", text: "Let an AI tool such as Claude Code build and change dashboards in your open tab, with your permissions." },
   { to: "/concepts/plugin", title: "Add widget types", text: "Plugins add new kinds of widgets, such as charts." },
 ];
 
 const sections = [
-  { to: "/quick-start", title: "Quick Start", text: "Run FINOS Workspace, write a backend and put its widget on a dashboard." },
-  { to: "/features", title: "Features", text: "What FINOS Workspace does, and how to use each feature." },
-  { to: "/concepts", title: "Concepts", text: "What the things you work with are." },
-  { to: "/tutorials", title: "Tutorials", text: "Step-by-step guides: build a backend or a plugin, deploy, contribute." },
-  { to: "/reference", title: "Reference", text: "Every setting, API, schema and protocol, generated from the code." },
+  { to: "/features", title: "Features", text: "Use dashboards, widgets, apps, the Agent and sharing." },
+  { to: "/concepts", title: "Concepts", text: "Read what widgets, connectors, apps and plugins are." },
+  { to: "/tutorials", title: "Tutorials", text: "Build a backend, an agent or a plugin, and deploy with Docker Compose or Kubernetes." },
+  { to: "/reference", title: "Reference", text: "Find every setting, API, schema and protocol." },
 ];
 
 export default function Hero() {
+  const dark = useBaseUrl("/img/home-dashboard-dark.png");
+  const light = useBaseUrl("/img/home-dashboard-light.png");
   return (
     <>
       <section className={styles.hero}>
-        <h1 className={styles.title}>FINOS Workspace</h1>
-        <p className={styles.tagline}>
-          An open, self-hosted analytics workspace for financial institutions. Connect your data, arrange it in dashboards, and work with it through an AI Agent and your own AI tools.
-        </p>
-        <div className={styles.buttons}>
-          <Link className="button button--primary button--lg" to="/quick-start">
-            Quick Start
-          </Link>
-          <Link className="button button--secondary button--lg" to="/features">
-            Features
-          </Link>
-          <Link className="button button--secondary button--lg" href="https://github.com/finos-labs/finos-workspace">
-            GitHub
-          </Link>
+        <div>
+          <h1 className={styles.title}>FINOS Workspace</h1>
+          <p className={styles.tagline}>
+            An open, self-hosted analytics workspace for financial institutions. Connect your data, arrange it in dashboards, and work with it through an AI Agent and your own AI tools.
+          </p>
+          <div className={styles.actions}>
+            <Link className="button button--primary button--lg" to="/quick-start">
+              Quick Start
+            </Link>
+            <Link className={styles.textLink} href="https://github.com/finos-labs/finos-workspace">
+              View on GitHub
+            </Link>
+          </div>
         </div>
+        <ThemedImage
+          className={styles.screenshot}
+          alt="A FINOS Workspace dashboard with sample portfolio, company and news widgets"
+          sources={{ dark, light }}
+          width={2560}
+          height={1280}
+        />
       </section>
       <section className={styles.grid}>
         {highlights.map((item) => (
@@ -46,15 +56,16 @@ export default function Hero() {
           </Link>
         ))}
       </section>
+      <Community />
       <h2 className={styles.heading}>Documentation</h2>
-      <section className={styles.grid}>
+      <ul className={styles.list}>
         {sections.map((item) => (
-          <Link key={item.to} to={item.to} className={styles.card}>
-            <span className={styles.cardTitle}>{item.title}</span>
+          <li key={item.to}>
+            <Link to={item.to}>{item.title}</Link>
             <span>{item.text}</span>
-          </Link>
+          </li>
         ))}
-      </section>
+      </ul>
     </>
   );
 }

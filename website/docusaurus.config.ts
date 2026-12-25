@@ -1,10 +1,30 @@
 import type { UserThemeConfig } from "@docusaurus/theme-common";
 import type { Config } from "@docusaurus/types";
+import { themes } from "prism-react-renderer";
 import llms from "./plugins/llms.ts";
+import { community, communityMenuItem } from "./src/data/community.ts";
 
 const title = "FINOS Workspace";
 const tagline =
   "An open, self-hosted analytics workspace for financial institutions to connect data, tools, and AI agents.";
+
+const lightCode = {
+  plain: { ...themes.vsLight.plain, backgroundColor: "#e7f2f8" },
+  styles: [
+    ...themes.vsLight.styles,
+    { types: ["number", "variable", "inserted"], style: { color: "#065592" } },
+    { types: ["attr-name"], style: { color: "#b91c1c" } },
+    { types: ["class-name"], style: { color: "#005e8a" } },
+  ],
+};
+
+const darkCode = {
+  plain: { ...themes.oceanicNext.plain, backgroundColor: "#123244" },
+  styles: [
+    ...themes.oceanicNext.styles,
+    { types: ["property", "number", "function-name", "constant", "symbol", "deleted"], style: { color: "#00b5e2" } },
+  ],
+};
 
 const config: Config = {
   title,
@@ -61,11 +81,12 @@ const config: Config = {
       defaultMode: "dark",
       respectPrefersColorScheme: true,
     },
+    image: "img/home-dashboard-dark.png",
     metadata: [
       { name: "description", content: tagline },
       { property: "og:title", content: title },
       { property: "og:description", content: tagline },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: tagline },
     ],
@@ -82,6 +103,7 @@ const config: Config = {
         { type: "docSidebar", sidebarId: "concepts", label: "Concepts", position: "left" },
         { type: "docSidebar", sidebarId: "tutorials", label: "Tutorials", position: "left" },
         { type: "docSidebar", sidebarId: "reference", label: "Reference", position: "left" },
+        { type: "dropdown", label: "Community", position: "right", items: community.map(communityMenuItem) },
         { href: "https://github.com/finos-labs/finos-workspace", label: "GitHub", position: "right" },
       ],
     },
@@ -97,6 +119,8 @@ const config: Config = {
       ],
     },
     prism: {
+      theme: lightCode,
+      darkTheme: darkCode,
       additionalLanguages: ["bash", "json", "yaml", "docker"],
     },
   } satisfies UserThemeConfig,
