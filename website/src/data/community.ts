@@ -8,12 +8,12 @@ export interface CommunityLink {
 export const newsletter: CommunityLink = {
   name: "Newsletter",
   action: "Get the newsletter",
-  text: "Get releases, new features and meeting dates by email.",
+  text: "Get news about releases, features and meeting dates by email.",
   url: null,
 };
 
 export const channels: CommunityLink[] = [
-  { name: "Email group", action: "Join the email group", text: "Ask questions and talk to the maintainers.", url: null },
+  { name: "Email group", action: "Join the email group", text: "Ask questions and discuss the project with the maintainers.", url: null },
   { name: "Monthly meeting", action: "Join the monthly meeting", text: "An open meeting. Anyone can attend.", url: null },
   { name: "Social", action: "Follow us", text: "News and discussion on social media.", url: null },
 ];

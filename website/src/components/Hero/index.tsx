@@ -6,8 +6,8 @@ import styles from "./styles.module.css";
 
 const highlights = [
   { to: "/concepts/connector", title: "Connect your data", text: "Connect any web server that lists its widgets in a widgets.json file. The examples are in Python and TypeScript." },
-  { to: "/concepts/dashboard", title: "Build dashboards", text: "Put reports, news feeds, PDFs and web pages side by side. Link widgets, and one change updates them all." },
-  { to: "/concepts/app", title: "Save apps", text: "Turn a dashboard into a template. Each person who opens it gets a dashboard of their own." },
+  { to: "/concepts/dashboard", title: "Build dashboards", text: "Put reports, news feeds, PDFs and web pages side by side. Link widgets so that one change updates all of them." },
+  { to: "/concepts/app", title: "Save apps", text: "Save a dashboard as a template. Each user who opens the app gets a separate dashboard." },
   { to: "/concepts/agent", title: "Ask the Agent", text: "Ask a question about a dashboard. The Agent reads the data behind the widgets and the files you attach." },
   { to: "/concepts/mcp-companion", title: "Use your AI tools", text: "Let an AI tool such as Claude Code build and change dashboards in your open tab, with your permissions." },
   { to: "/concepts/plugin", title: "Add widget types", text: "Plugins add new kinds of widgets, such as charts." },
@@ -15,9 +15,9 @@ const highlights = [
 
 const sections = [
   { to: "/features", title: "Features", text: "Use dashboards, widgets, apps, the Agent and sharing." },
-  { to: "/concepts", title: "Concepts", text: "See how widgets, connectors, apps and plugins fit together." },
+  { to: "/concepts", title: "Concepts", text: "Read what widgets, connectors, apps and plugins are." },
   { to: "/tutorials", title: "Tutorials", text: "Build a backend, an agent or a plugin, and deploy with Docker Compose or Kubernetes." },
-  { to: "/reference", title: "Reference", text: "Look up every setting, API, schema and protocol, generated from the code." },
+  { to: "/reference", title: "Reference", text: "Find every setting, API, schema and protocol." },
 ];
 
 export default function Hero() {
