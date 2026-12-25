@@ -36,7 +36,7 @@ A widget goes through four stages.
 
 Every frame runs its own `initialize`, and that includes a fullscreen view of the same widget. A module therefore must not rely on state that is shared between views. The module sizes itself with a `ResizeObserver` on `el`, because the host sizes the frame.
 
-The `render` function can run before the frame has a size. A dashboard places its cards after their frames start, so `el` may measure 0×0 at first, and text measures zero width in a frame that has no size. A library that measures text when it draws, such as a chart that lays out its legend or its axis labels, and that keeps the measurement, would draw wrongly from then on. The module should therefore draw once `el` has a size and draw again whenever it gets a new one.
+The `render` function can run before the frame has a size. A dashboard places its cards after their frames start, so `el` may measure 0×0 at first. Text measures zero width in a frame that has no size. Some libraries measure text when they draw and keep the measurement, such as a chart that lays out its legend or its axis labels. Such a library would then draw incorrectly from that time on. The module should therefore draw once `el` has a size and draw again whenever it gets a new one.
 
 ## The model
 
@@ -48,8 +48,8 @@ The model holds the widget's traits. A trait is a named value that is bound to s
 | `model.set(name, value)` | It sets the local value and fires `change:<name>`. |
 | `model.save_changes()` | It sends the changed traits that are bound and writable. The host echoes back what it accepted. A refused write is echoed with the previous value, which fires `change:` again. |
 | `model.on(event, callback)` and `model.off(event?, callback?)` | They add and remove listeners. The callbacks of `change:<name>` receive no arguments. Calling `off()` removes every listener, and `off(event)` removes the listeners of that event. |
-| `model.send(content, callbacks, buffers)` | It sends a message to the host. The host answers only anywidget's own `invoke` message, which has `kind: "anywidget-command"`, and it answers with a `msg:custom` event that has the same `id`. The host drops every other message. |
-| `model.on("msg:custom", (content, buffers) => ...)` | It receives host events. The host sends `{ kind: "workspace-event", name: "refresh" }` when the user refreshes the widget, `{ kind: "workspace-event", name: "visibility", visible }` when the widget becomes visible or hidden, and `{ kind: "workspace-event", name: "action", id }` when the user picks one of the widget's [actions](package-and-manifest.mdx#actions), with `pressed` when the action toggles a setting. |
+| `model.send(content, callbacks, buffers)` | It sends a message to the host. The host answers only anywidget's own `invoke` message, which has `kind: "anywidget-command"`. It answers with a `msg:custom` event that has the same `id`. The host drops every other message. |
+| `model.on("msg:custom", (content, buffers) => ...)` | It receives host events. The host sends `{ kind: "workspace-event", name: "refresh" }` when the user refreshes the widget. It sends `{ kind: "workspace-event", name: "visibility", visible }` when the widget becomes visible or hidden. It sends `{ kind: "workspace-event", name: "action", id }` when the user picks one of the widget's [actions](package-and-manifest.mdx#actions), with `pressed` when the action toggles a setting. |
 
 When the manifest has no `model.traits` entry, the model offers these traits: <PluginList of="traits" />.
 
@@ -63,7 +63,7 @@ A module that already uses other trait names can keep them by binding them in th
 
 A binding names one of the traits above, or it has the form `param:<name>`, `config:<key>` or `adminSettings:<key>`. Only `params`, `param:<name>`, `state`, `config` and `config:<key>` can be `readwrite`. A trait without a binding exists only inside the frame.
 
-A write to `config` or `config:<key>` needs the permission `core:config:write`. The host takes only settings that the widget declares, with values that satisfy the setting, and it saves them with the dashboard. The AI agent reads the same settings with `read_widget`, as `ui_args.config`, and sets them with `update_widget`, so a setting that the module writes is one value that the user, the module and the agent share.
+A write to `config` or `config:<key>` needs the permission `core:config:write`. The host accepts only settings that the widget declares, with values that satisfy the setting, and it saves them with the dashboard. The AI agent reads the same settings with `read_widget`, as `ui_args.config`, and sets them with `update_widget`. A setting that the module writes is therefore one value that the user, the module and the agent share.
 
 ### Rows
 
@@ -71,7 +71,7 @@ A backend widget that sets `raw` has a button that shows its rows instead of its
 
 ### File answers
 
-A handle whose `response` has `accepts: "file"` gets its endpoint's answer as a file instead of JSON, for a widget that shows a CSV, a workbook or a Parquet file. The host reads the answer's bytes and sets the `data` trait to `{ file: { name, mime, base64 } }`. The name comes from the answer's `Content-Disposition` header, or else from the last segment of the URL, and the host replaces every character other than letters, digits, spaces and `_ . - ( )`. The media type comes from `Content-Type`, and the bytes are encoded in base64. The widget's `dataKey` does not apply to a file. The AI agent sees the file's name and media type, never its bytes, so a module that reads the file into rows hands them to the agent with `copilotRows`.
+A handle whose `response` has `accepts: "file"` gets its endpoint's answer as a file instead of JSON. This is for a widget that shows a CSV, a workbook or a Parquet file. The host reads the answer's bytes and sets the `data` trait to `{ file: { name, mime, base64 } }`. The name comes from the answer's `Content-Disposition` header, or else from the last segment of the URL. The host replaces every character other than letters, digits, spaces and `_ . - ( )`. The media type comes from `Content-Type`, and the bytes are encoded in base64. The widget's `dataKey` does not apply to a file. The AI agent sees the file's name and media type, never its bytes. A module that reads the file into rows therefore gives them to the agent with `copilotRows`.
 
 ## Exports
 
@@ -96,27 +96,27 @@ async initialize({ model }) {
 }
 ```
 
-The function `exportOptions` returns the exports that the widget offers right now, or an empty list when it offers none. The function `exportData` returns the content of one export as a string, an `ArrayBuffer`, a typed array or a `Blob`, or it returns `null` when there is nothing to export. The card's Export entry appears when the widget has the permission `core:export:provide` and the module provides both functions.
+The function `exportOptions` returns the exports that the widget offers right now, or an empty list when it offers none. The function `exportData` returns the content of one export as a string, an `ArrayBuffer`, a typed array or a `Blob`. It returns `null` when there is nothing to export. The card's Export entry appears when the widget has the permission `core:export:provide` and the module provides both functions.
 
 A widget may offer at most <PluginValue of="limits.MAX_EXPORT_OPTIONS" /> options, and the fields of an option are on [Plugin permissions and commands](commands-and-permissions.mdx#exports). The exported file may be at most <PluginValue of="limits.maxExportBytes" unit="bytes" />. The function `exportOptions` has <PluginValue of="limits.EXPORT_TIMEOUTS_MS.exportOptions" unit="ms" /> and `exportData` has <PluginValue of="limits.EXPORT_TIMEOUTS_MS.exportData" unit="ms" />.
 
 The host calls `copilotContext` each time the AI agent reads the widget, with `get_widget_data` or `read_widget`, provided that the widget has the permission `core:copilot:context`. The host gives the result to the agent together with the data, as `widget_context`, and does not keep it. Thus the agent knows what the widget shows at that time, for example a filter that the user set in the widget. The host does not call the function when the agent reads the data with parameters that are different from the parameters of the widget. The result may be at most <PluginValue of="limits.MAX_COPILOT_CONTEXT_BYTES" unit="bytes" />, and the function has <PluginValue of="limits.EXPORT_TIMEOUTS_MS.copilotContext" unit="ms" /> to produce it. If the function fails, the agent gets the data without the result.
 
-The host calls `copilotRows`, with the same permission, when the AI agent reads the widget's data. It returns every row of the widget, as an array of objects, and the agent loads them as a table that it queries with SQL. A module whose `data` holds something other than its rows, such as a [file](#file-answers) that it reads, provides `copilotRows` so that the agent gets the table instead. The rows may be at most <PluginValue of="limits.maxExportBytes" unit="bytes" />, and the function has <PluginValue of="limits.EXPORT_TIMEOUTS_MS.copilotRows" unit="ms" /> to produce them. A widget with `raw` gives the agent its backend's rows instead.
+The host calls `copilotRows`, with the same permission, when the AI agent reads the widget's data. It returns every row of the widget, as an array of objects, and the agent loads them as a table that it queries with SQL. The `data` of some modules holds something other than the rows, such as a [file](#file-answers) that the module reads. Such a module provides `copilotRows` so that the agent gets the table instead. The rows may be at most <PluginValue of="limits.maxExportBytes" unit="bytes" />, and the function has <PluginValue of="limits.EXPORT_TIMEOUTS_MS.copilotRows" unit="ms" /> to produce them. A widget with `raw` gives the agent its backend's rows instead.
 
 A module that returns exports from `initialize` cannot return a cleanup function as well, so it performs its cleanup through `signal`.
 
 ## Presets
 
-A preset is a named combination of a widget's settings, which the module sees as `config`, and its own state, which it sees as `state`. The user saves presets of a plugin widget in the card's Settings and applies them to any card of the same widget on any of their dashboards. An organization admin publishes presets for the whole organization, which its users apply but cannot change. A preset's settings must satisfy the widget's `settings`, and its state may hold at most <PluginValue of="limits.maxStateBytes" unit="bytes" /> of JSON.
+A preset is a named combination of a widget's settings, which the module sees as `config`, and its own state, which it sees as `state`. The user saves presets of a plugin widget in the card's Settings. The user applies them to any card of the same widget on any of their dashboards. An organization admin publishes presets for the whole organization, which its users apply but cannot change. A preset's settings must satisfy the widget's `settings`, and its state may hold at most <PluginValue of="limits.maxStateBytes" unit="bytes" /> of JSON.
 
-Each user can mark one of their presets as their default for a widget, and an admin can mark one organization preset as the organization's default. A new card of the widget starts from the user's default, or else from the organization's default.
+Each user can mark one of their presets as their default for a widget. An admin can mark one organization preset as the organization's default. A new card of the widget starts from the user's default, or else from the organization's default.
 
 A module with the permission `core:presets` can use presets itself, with the commands `core:presets:list`, `core:presets:apply` and `core:presets:save` that [Plugin permissions and commands](commands-and-permissions.mdx#commands) describes. Applying a preset changes `config` and `state`, so the module receives the new values of the traits bound to them, as when the user saves the Settings. The Settings presets work for every plugin widget without the permission.
 
 ## Errors and budgets
 
-The host logs uncaught errors and unhandled rejections, and it does not treat them as fatal. The frame does have a message budget of about <PluginValue of="limits.GUEST_MESSAGE_RATE.perSecond" /> messages per second, with bursts of up to <PluginValue of="limits.GUEST_MESSAGE_RATE.burst" />, and each message may be at most <PluginValue of="limits.maxGuestMessageBytes" unit="bytes" />. The host ends the frame when the module breaks the budget, when it sends a message that the protocol does not define, or when it fails <PluginValue of="limits.VIOLATION_LIMIT.count" /> times within <PluginValue of="limits.VIOLATION_LIMIT.windowMs" unit="ms" />. The card then shows the reason. The host also pings the frame, and it ends a frame that stops answering as unresponsive.
+The host logs uncaught errors and unhandled rejections, and it does not treat them as fatal. However, the frame has a message budget of about <PluginValue of="limits.GUEST_MESSAGE_RATE.perSecond" /> messages per second, with bursts of up to <PluginValue of="limits.GUEST_MESSAGE_RATE.burst" />. Each message may be at most <PluginValue of="limits.maxGuestMessageBytes" unit="bytes" />. The host ends the frame when the module exceeds the budget or sends a message that the protocol does not define. The host also ends the frame when the module fails <PluginValue of="limits.VIOLATION_LIMIT.count" /> times within <PluginValue of="limits.VIOLATION_LIMIT.windowMs" unit="ms" />. The card then shows the reason. The host also pings the frame, and it ends a frame that stops answering as unresponsive.
 
 ## Differences from anywidget in Jupyter
 
@@ -127,4 +127,4 @@ The host logs uncaught errors and unhandled rejections, and it does not treat th
 | The calls `host.getWidget` and `host.getModel` and the property `model.widget_manager` reach other widgets. | They reject with `not_available`, because a widget cannot reach any other widget. |
 | The views of one model share its `initialize`. | Every frame runs its own `initialize`, and that includes a fullscreen view. |
 | `experimental.invoke` calls Python. | It calls a host command, which [Plugin permissions and commands](commands-and-permissions.mdx) lists. |
-| The widget can use the page's storage, cookies, popups and network. | The widget has none of these. The opaque origin of the frame makes storage and cookies unavailable, the host blocks popups, alerts and navigation, and the network is limited to what the frame's [policy](frame-policy.mdx) allows. |
+| The widget can use the page's storage, cookies, popups and network. | The widget has none of these. The opaque origin of the frame makes storage and cookies unavailable. The host blocks popups, alerts and navigation. The network is limited to what the frame's [policy](frame-policy.mdx) allows. |

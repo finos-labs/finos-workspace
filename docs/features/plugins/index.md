@@ -7,11 +7,11 @@ sidebar_label: Plugins
 
 # Plugins
 
-A widget plugin teaches FINOS Workspace to draw a new type of widget. This section shows how to build, try, deploy and administer plugins.
+A widget plugin lets FINOS Workspace draw a new type of widget. This section shows how to build, try, deploy and administer plugins.
 
 ## Start here
 
-[Build your first widget plugin](../../tutorials/plugins/build-your-first-widget-plugin.md) walks you through a plugin that draws rows as a table, from the first file to a widget on a dashboard.
+[Build your first widget plugin](../../tutorials/plugins/build-your-first-widget-plugin.md) shows how to build a plugin that draws rows as a table. It starts with the first file and ends with a widget on a dashboard.
 
 ## Guides
 

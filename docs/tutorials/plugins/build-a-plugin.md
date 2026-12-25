@@ -5,11 +5,11 @@ sidebar_position: 4
 
 # Build and try a widget plugin
 
-Run your own FINOS Workspace as its administrator, put your plugin through the same review that a deployment applies, and change it in place while you develop.
+Run your own FINOS Workspace as its administrator, and put your plugin through the same review that a deployment applies. Change the plugin in place while you develop.
 
 ## Before you start
 
-You need a FINOS Workspace stack of your own. The local development stack of `local/` and the root `docker-compose.yml` are the simplest; both run with `MODE=local`, which steps 6 to 8 need.
+You need a FINOS Workspace stack of your own. The local development stack of `local/` and the root `docker-compose.yml` are the simplest. Both run with `MODE=local`, which steps 6 to 8 need.
 
 :::warning
 
@@ -17,7 +17,7 @@ Deployments run with `MODE=production`, including those built from the `develop`
 
 :::
 
-On either stack, the plugins directory is `widget-plugins/` at the root of the repository: the Widget plugins section of `local/LOCAL_SETUP.md` shows how the local stack mounts it, and the root compose file mounts the same directory. On any other stack, the API needs the same two things, as [Deploy a widget plugin](deploy-a-plugin.md) describes.
+On either stack, the plugins directory is `widget-plugins/` at the root of the repository. The Widget plugins section of `local/LOCAL_SETUP.md` shows how the local stack mounts it, and the root compose file mounts the same directory. On any other stack, provide what the API needs, as [Deploy a widget plugin](deploy-a-plugin.md) describes.
 
 ## 1. Build the package
 
@@ -96,7 +96,7 @@ An approved version is never edited, because changing its files blocks it. Only 
 
 ## Read data from a backend
 
-A widget of a type that you handle can read a data backend. Add it under Connections with the address you use in your browser, for example `http://localhost:9000`, with your own key, read-only where the backend has such keys. This stack runs with `MODE=local`, so the API accepts a private or plain `http` address for any user's connection, and for `localhost`, `127.0.0.1` and `[::1]` it calls your machine through `host.docker.internal`. The backend needs no CORS settings, the key is stored encrypted in this stack's database and added by the API, and the browser never holds it. On Linux the backend has to listen on `0.0.0.0`, not only on `127.0.0.1`.
+A widget of a type that you handle can read a data backend. Add it under Connections with the address that you use in your browser, for example `http://localhost:9000`. Use your own key, and a read-only key where the backend has such keys. This stack runs with `MODE=local`, so the API accepts a private or plain `http` address for any user's connection. For `localhost`, `127.0.0.1` and `[::1]`, the API calls your machine through `host.docker.internal`. The backend needs no CORS settings. The key is stored encrypted in this stack's database, the API adds it, and the browser never holds it. On Linux the backend has to listen on `0.0.0.0`, not only on `127.0.0.1`.
 
 A deployment's data backend works the same way as long as it has a public `https` address. The key is stored in this stack's database, so nothing is written to the deployment's FINOS Workspace. The reverse does not work: a deployed Workspace cannot call a backend on your machine, so develop against a local backend on this stack.
 
@@ -107,7 +107,7 @@ The agent and the plugin backends of a deployment accept only that deployment's 
 
 ## Before you publish
 
-Check these before you hand the plugin to a deployer:
+Check these before you give the plugin to a deployer:
 
 - Every permission, policy source, server host and secret in the manifest is one that a widget uses, and each policy directive has a line in `cspNotes`.
 - The module still works when an admin removes a permission that it asks for.

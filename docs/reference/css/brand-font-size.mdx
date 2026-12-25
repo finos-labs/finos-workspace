@@ -7,7 +7,7 @@ import { TokenGroup } from "@site/src/components/Reference/theme";
 
 # Brand color, font and text size
 
-The brand color, the font and the text size are custom properties like all the others. The base stylesheets declare them. The theme stylesheet that `WL_STYLESHEET` names loads after the base stylesheets and overrides them, as [Create a theme for the web app](../../features/white-label/create-a-theme.md) describes, and so does the preset that an admin applies ([Theme presets](theme-presets.mdx)).
+The brand color, the font and the text size are custom properties like all the others. The base stylesheets declare them. The theme stylesheet that `WL_STYLESHEET` names loads after the base stylesheets and overrides them, as [Create a theme for the web app](../../features/white-label/create-a-theme.md) describes. The preset that an admin applies does the same ([Theme presets](theme-presets.mdx)).
 
 | Property | Declared in | Value |
 |---|---|---|
@@ -55,7 +55,7 @@ The class `rounded-lg` is `var(--radius)`, `rounded-md` is that value minus 2px,
 
 ## The theme editor
 
-Users of type Admin change these properties on Admin → Theme → Presets, where the Brand group lists the brand colors, the contrast color, the font and the radius. The button "Derive from brand color" sets the two shades and the contrast color from the brand color. The shades are the `color-mix` declarations above, and the contrast value depends on the relative luminance of the color: it is `var(--color-light-700)` above 0.22 and `var(--color-light-100)` otherwise. [Theme presets](theme-presets.mdx) describes the editor.
+Users of type Admin change these properties on Admin → Theme → Presets. There, the Brand group lists the brand colors, the contrast color, the font and the radius. The button "Derive from brand color" sets the two shades and the contrast color from the brand color. The shades are the `color-mix` declarations above, and the contrast value depends on the relative luminance of the color: it is `var(--color-light-700)` above 0.22 and `var(--color-light-100)` otherwise. [Theme presets](theme-presets.mdx) describes the editor.
 
 ## Properties of index.css
 

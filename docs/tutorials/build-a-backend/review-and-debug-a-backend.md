@@ -5,7 +5,7 @@ sidebar_position: 12
 
 # Review and debug a backend
 
-This guide finds out why a backend does not show what you expect: no widgets, a missing app, a widget that fails or a connection that stays inactive. FINOS Workspace checks a backend every time it connects or refreshes it, and it reports what it finds. You read those reports, fix the backend and test again.
+This guide shows how to find why a backend does not show what you expect. Examples are no widgets, a missing app, a widget that fails or a connection that stays inactive. FINOS Workspace checks a backend every time it connects or refreshes it, and it reports what it finds. You read those reports, fix the backend and test again.
 
 ## Test the backend
 
@@ -14,9 +14,16 @@ This guide finds out why a backend does not show what you expect: no widgets, a 
 3. Set Validate widgets to Yes when you also want FINOS Workspace to check the routes, as [Check the routes](#check-the-routes) describes.
 4. Select Test.
 
-The result has up to four notices. A green notice titled Test successful counts what FINOS Workspace found, for example "2 Widgets found, 0 Apps found, 0 Prompts found", and it adds the number of failed widgets and of MCP servers when there are any. A yellow notice titled Warning lists things that FINOS Workspace skipped without failing the test. A second yellow notice, titled Not every route was checked, lists the routes that the route check could not test. A red notice titled Error lists what made the test fail, and for a new connection Add stays disabled until a test succeeds. Fix the backend and select Test again, as often as you need. FINOS Workspace requests each file of the backend with a timeout of one minute.
+The result has up to four notices:
 
-This is what the notices of a backend with several problems look like. The first widget has a key that the contract does not know and a parameter without a name, the second one has a type that no plugin renders, and the second app has no name:
+- A green notice titled Test successful counts what FINOS Workspace found, for example "2 Widgets found, 0 Apps found, 0 Prompts found". It adds the number of failed widgets and of MCP servers when there are any.
+- A yellow notice titled Warning lists items that FINOS Workspace skipped without failing the test.
+- A second yellow notice, titled Not every route was checked, lists the routes that the route check could not test.
+- A red notice titled Error lists what made the test fail. For a new connection, Add stays disabled until a test succeeds.
+
+Fix the backend and select Test again, as often as you need. FINOS Workspace requests each file of the backend with a timeout of one minute.
+
+This is what the notices of a backend with several problems look like. The first widget has a key that the contract does not define and a parameter without a name. The second widget has a type that no plugin renders. The second app has no name:
 
 ```text
 Warning
@@ -51,19 +58,22 @@ A backend on `localhost` or `127.0.0.1` gets a section Troubleshooting localhost
 
 ## A widget does not appear
 
-The web app checks every widget definition against the contract that [widgets.json](../../reference/schemas/widgets-json.mdx) describes. The Error notice reports a widget that breaks it, with the widget's name and key and then each problem on a line of its own: the path inside the definition in square brackets, and a sentence that says what is wrong. Read the path first, because it points at the key that you need to change. A key that the contract does not define is not a problem of this kind, because the web app ignores it, as the next section describes. A file that is not an object of widgets is reported with the text "Invalid format", followed by what the web app expected and what it received.
+The web app checks every widget definition against the contract that [widgets.json](../../reference/schemas/widgets-json.mdx) describes. The Error notice reports a widget that breaks the contract. It gives the widget's name and key, and then each problem on a separate line. The line has the path inside the definition in square brackets, and a sentence that says what is wrong. Read the path first, because it shows the key that you need to change. A key that the contract does not define is not a problem of this kind, because the web app ignores it. The next section describes such keys. The notice reports a file that is not an object of widgets with the text "Invalid format". It then says what the web app expected and what it received.
 
-A widget that breaks the contract makes the test fail. Once the backend is connected, a refresh keeps the valid widgets and apps and leaves the invalid ones out, and it shows a warning toast titled "Invalid items in" and the backend's name. The button Inspect of the toast opens each invalid item with its JSON and its problems.
+A widget that breaks the contract makes the test fail. Once the backend is connected, a refresh keeps the valid widgets and apps and leaves the invalid ones out. It also shows a warning toast titled "Invalid items in" and the backend's name. The button Inspect of the toast opens each invalid item with its JSON and its problems.
 
-Two more causes make a valid widget disappear, and the Warning notice names both. A widget whose `type` no widget plugin of your organization handles is not shown, and the notice lists the types that you can use. A widget whose type a plugin handles but that no plugin available to you renders is not shown either.
+Two more causes make a valid widget disappear, and the Warning notice names both:
+
+- No widget plugin of your organization handles the widget's `type`. The notice lists the types that you can use.
+- A plugin handles the type, but no plugin that is available to you renders the widget.
 
 ## Fields that FINOS Workspace does not recognize
 
-A key that the web app does not know, in a widget of `widgets.json` or in `apps.json`, is not an error in the test: the web app loads the widget or the app without the key. When the backend loads, FINOS Workspace shows a warning toast titled "Unrecognized fields" and the backend's name, which lists the keys and where they sit. The toast has a Copy button for the list, and a link to the reference when the deployment sets a documentation address.
+A key that the web app does not know, in a widget of `widgets.json` or in `apps.json`, is not an error in the test. The web app loads the widget or the app without the key. When the backend loads, FINOS Workspace shows a warning toast titled "Unrecognized fields" and the backend's name. The toast lists the keys and their locations. It has a Copy button for the list, and a link to the reference when the deployment sets a documentation address.
 
 ## An app does not appear
 
-FINOS Workspace reads `apps.json`, and when the backend has no such file, it reads `templates.json` instead. An `apps.json` that holds a single object instead of an array counts as an array with that one object. Each element has to satisfy the schema of [apps.json](../../reference/schemas/apps-json.mdx). The Error notice lists the elements that do not under the heading "App errors", with the path of each problem, and the app does not appear. The notice also reports these problems:
+FINOS Workspace reads `apps.json`, and when the backend has no such file, it reads `templates.json` instead. An `apps.json` that holds a single object instead of an array counts as an array with that one object. Each element has to satisfy the schema of [apps.json](../../reference/schemas/apps-json.mdx). The Error notice lists the elements that do not satisfy it under the heading "App errors", with the path of each problem. Those apps do not appear. The notice also reports these problems:
 
 - A plugin widget whose configuration in `state.storage.plugin.config` the plugin's settings refuse, or a built-in widget that sets such a configuration.
 - An MCP server whose name another app of the backend uses for a different address.
@@ -73,15 +83,15 @@ The Warning notice reports a layout item whose widget `widgets.json` does not de
 
 ## Check the routes
 
-Setting Validate widgets to Yes makes the API send an `OPTIONS` request to every route that the widgets use: the endpoint of each widget, the option lookups of its parameters and the endpoint of each form. FINOS Workspace checks the routes only when the widgets themselves are valid, so fix the problems above first.
+When you set Validate widgets to Yes, the API sends an `OPTIONS` request to every route that the widgets use. These routes are the endpoint of each widget, the option lookups of its parameters and the endpoint of each form. FINOS Workspace checks the routes only when the widgets themselves are valid, so fix the problems above first.
 
-First FINOS Workspace asks for a path that cannot exist. The check goes on only when the backend answers that request with 404, because a backend that answers every `OPTIONS` request would pass every route. Otherwise the notice Not every route was checked says "Routes not checked" and gives the reason, which is either that the backend did not answer `OPTIONS` at all or that it answers for paths that do not exist, with the status that it gave.
+First FINOS Workspace asks for a path that cannot exist. The check goes on only when the backend answers that request with 404, because a backend that answers every `OPTIONS` request would pass every route. Otherwise the notice Not every route was checked says "Routes not checked" and gives the reason. Either the backend did not answer `OPTIONS` at all, or it answers for paths that do not exist. For the second reason, the notice also gives the status of the answer.
 
-After that, each route that answers 404 is listed as "no such route (404)", and each route that gives no response is listed as "no response". Both make the test fail, with the widget and the path of the route. Routes that the widgets do not use, such as the one that serves a picture, are not checked.
+After that, each route that answers 404 is listed as "no such route (404)". Each route that gives no response is listed as "no response". Both results make the test fail, and the Error notice gives the widget and the path of the route. Routes that the widgets do not use, such as the one that serves a picture, are not checked.
 
 ## A widget loads but shows an error
 
-The routes can be right while a request still fails. A widget that cannot build its request shows the problem in its place, and it names the parameter, for example that `team` needs a value. A request that the backend rejects shows the backend's answer. Open the network tab of your browser to see the exact request, and compare it with [Widget requests](../../reference/protocols/widget-requests.mdx), which lists how FINOS Workspace builds the URL, the headers and the body.
+A request can fail although the routes are correct. A widget that cannot build its request shows the problem in its place, and it names the parameter, for example that `team` needs a value. A request that the backend rejects shows the backend's answer. Open the network tab of your browser to see the exact request. Compare it with [Widget requests](../../reference/protocols/widget-requests.mdx), which lists how FINOS Workspace builds the URL, the headers and the body.
 
 ## The connection is inactive
 

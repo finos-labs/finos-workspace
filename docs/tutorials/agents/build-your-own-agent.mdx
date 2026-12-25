@@ -10,7 +10,7 @@ import TabItem from "@theme/TabItem";
 
 In about 15 minutes you write an agent, add it to FINOS Workspace, and ask it a question. The agent has no model: it repeats your question. [Let your agent read the dashboard](let-your-agent-read-the-dashboard.mdx) gives it the dashboard.
 
-An agent is a web server with two routes. `GET /agents.json` tells FINOS Workspace who the agent is and where to send questions, in the format that [agents.json](../../reference/schemas/agents-json.mdx) lists. `POST /v1/query` receives a question and answers with a stream of events, as [Agent query protocol](../../reference/protocols/agent-query.mdx) describes. You add the agent under AI Library, and the FINOS Workspace API makes every call to it, so the agent needs no CORS settings for the web app.
+An agent is a web server with two routes. `GET /agents.json` tells FINOS Workspace who the agent is and where to send questions, in the format that [agents.json](../../reference/schemas/agents-json.mdx) lists. `POST /v1/query` receives a question and answers with a stream of events, as [Agent query protocol](../../reference/protocols/agent-query.mdx) describes. You add the agent under AI Library, and the FINOS Workspace API makes every call to it. The agent therefore needs no CORS settings for the web app.
 
 You need:
 
@@ -127,7 +127,7 @@ The program has three parts:
 
 - **The descriptor.** `AGENTS` is the answer to `GET /agents.json`. The key of the object, `echo_agent`, is the id of the agent. `endpoints.query` is the address that receives the questions. A relative address is resolved against the address of `agents.json`. `features.streaming` tells the web app that the agent answers with a stream of events.
 - **The answer.** The web app posts the conversation as `messages`, and the last message is the question. A message has a `role`: `human` for the user, `ai` for an earlier answer of the agent, and `tool` for a result that the browser fetched for the agent. [Messages](../../reference/protocols/agent-query.mdx#messages) describes them. The agent answers with `Content-Type: text/event-stream`. Each event is two lines and an empty line: the name of the event, and its data as JSON. The event `copilotMessageChunk` carries a piece of the answer in `delta`, and the web app appends the pieces in the order that they arrive.
-- **Who calls the agent.** The FINOS Workspace API reads `agents.json` and makes every call to the agent, queries and tool round trips included, so the agent needs no CORS settings for the web app. [Sending a question](../../reference/protocols/agent-query.mdx#sending-a-question) lists every header of the request.
+- **Who calls the agent.** The FINOS Workspace API reads `agents.json` and makes every call to the agent, including queries and tool round trips. The agent therefore needs no CORS settings for the web app. [Sending a question](../../reference/protocols/agent-query.mdx#sending-a-question) lists every header of the request.
 
 An agent can send six events. This one sends only `copilotMessageChunk`, and the next guide uses the others. [The response](../../reference/protocols/agent-query.mdx#the-response) lists the fields of each event.
 
@@ -224,8 +224,8 @@ If the test fails, the dialog says why:
 
 The answer appears in the panel: `You asked: "Hello".`
 
-If the panel shows an error instead, check that the agent is still running and that the API can reach it: on this stack, an address on `localhost` reaches your machine through `host.docker.internal`, and on Linux the agent has to listen on `0.0.0.0`.
+If the panel shows an error instead, check that the agent is still running and that the API can reach it. On this stack, an address on `localhost` reaches your machine through `host.docker.internal`. On Linux, the agent has to listen on `0.0.0.0`.
 
 ## Next
 
-The agent so far knows nothing about your dashboard. [Let your agent read the dashboard](let-your-agent-read-the-dashboard.mdx) changes that. For every field that the web app sends with a question, and every event that an agent can answer with, read [Agent query protocol](../../reference/protocols/agent-query.mdx).
+The agent does not read your dashboard yet. [Let your agent read the dashboard](let-your-agent-read-the-dashboard.mdx) adds this. For every field that the web app sends with a question, and every event that an agent can answer with, read [Agent query protocol](../../reference/protocols/agent-query.mdx).

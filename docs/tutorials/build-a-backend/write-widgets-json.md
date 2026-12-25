@@ -5,7 +5,7 @@ sidebar_position: 2
 
 # Write the widgets.json of a backend
 
-A backend tells FINOS Workspace which widgets it offers in a file named `widgets.json`. This guide builds that file step by step: one widget, then its type, its parameters, its size and its refresh, and then it shows how to turn an endpoint that you already have into a widget. It assumes that your backend is a web server that FINOS Workspace can reach, as [Connect a backend and build a dashboard](connect-a-backend-and-build-a-dashboard.mdx) shows. [widgets.json](../../reference/schemas/widgets-json.mdx) lists every key that a definition may contain, and [Widget requests](../../reference/protocols/widget-requests.mdx) describes the request that FINOS Workspace sends for each definition.
+A backend tells FINOS Workspace which widgets it offers in a file named `widgets.json`. This guide builds that file step by step: one widget, then its type, its parameters, its size and its refresh. Then it shows how to turn an endpoint that you already have into a widget. It assumes that your backend is a web server that FINOS Workspace can reach, as [Connect a backend and build a dashboard](connect-a-backend-and-build-a-dashboard.mdx) shows. [widgets.json](../../reference/schemas/widgets-json.mdx) lists every key that a definition may contain, and [Widget requests](../../reference/protocols/widget-requests.mdx) describes the request that FINOS Workspace sends for each definition.
 
 ## Describe one widget
 
@@ -23,11 +23,11 @@ The file is a JSON object. Each key is the id of a widget, and each value is its
 ```
 
 - **`name`** is the title that the widget shows.
-- **`description`** says what the widget shows. The catalog displays it, and the Agent finds widgets by it, so write it for a person who has not seen the widget. [Make a widget readable by the Agent](make-a-widget-readable-by-the-agent.md) goes further.
+- **`description`** says what the widget shows. The catalog shows it, and the Agent finds widgets by it, so write it for a person who has not seen the widget. [Make a widget readable by the Agent](make-a-widget-readable-by-the-agent.md) gives more detail.
 - **`type`** decides how the widget is drawn.
 - **`endpoint`** is a path on your backend, or an absolute URL, that returns the widget's data. It contains neither `?` nor `#`. A value for the query is a parameter, as the next sections show.
 
-The contract defines every key. A key that it does not define is ignored: FINOS Workspace loads the widget without it, so a misspelled key has no effect, and the warning "Unrecognized fields" lists the key with its path when you test the backend. Any other problem leaves the widget out.
+The contract defines every key. FINOS Workspace ignores a key that the contract does not define. It loads the widget without the key, so a misspelled key has no effect. The warning "Unrecognized fields" lists the key with its path when you test the backend. Any other problem leaves the widget out.
 
 ## Choose the type
 
@@ -67,7 +67,7 @@ A parameter is a control in the widget's header whose value goes into the reques
 }
 ```
 
-Each parameter needs a `paramName` and a `type`. The types are `text`, `tabs`, `date`, `number`, `boolean`, `button`, `endpoint` and `form`. A `text` parameter takes free text, `tabs` and `endpoint` offer a choice, `date` takes a date, `number` a number and `boolean` a box to tick. `button` is a button whose value goes into the request, and `form` is a set of inputs that FINOS Workspace sends to its own endpoint. The other keys of a parameter set `label`, `description` for the help that appears on hover, `placeholder`, `options` for a fixed choice, `multiSelect` for a choice of several values and `value` for the default.
+Each parameter needs a `paramName` and a `type`. The types are `text`, `tabs`, `date`, `number`, `boolean`, `button`, `endpoint` and `form`. A `text` parameter takes free text, `tabs` and `endpoint` offer a choice, `date` takes a date, `number` takes a number and `boolean` is a check box. `button` is a button whose value goes into the request, and `form` is a set of inputs that FINOS Workspace sends to its own endpoint. The other keys of a parameter set `label`, `description` for the help that appears on hover, `placeholder` and `options` for a fixed choice. They also set `multiSelect` for a choice of several values and `value` for the default.
 
 Where the value goes depends on the key `in`. With the widget above, and `team` set to `platform`, FINOS Workspace sends this request:
 
@@ -84,11 +84,11 @@ Content-Type: application/json
 - **`"in": "header"`** sends `paramName: value` as a header. Some header names are reserved, as [Widget requests](../../reference/protocols/widget-requests.mdx#rules-for-definitions) lists, and credentials never belong in a parameter.
 - **`"in": "body"`** puts the value into a JSON body and needs `"method": "POST"`.
 
-Three more things about parameters matter in practice.
+Three more points about parameters are important.
 
-- **The theme.** For `markdown`, `html`, `iframe` and plugin types, FINOS Workspace adds `theme=dark` or `theme=light` to every request, as you see above, so a backend that draws its own colors can follow the site. You cannot use `theme` as the name of a parameter.
-- **Choices from your backend.** An `endpoint` parameter loads its choices from its `optionsEndpoint`, which answers with a list of strings or of objects with `label` and `value`. With `optionsMethod` set to `POST`, the values of `optionsParams` go into a JSON body, and a value that starts with `$`, such as `"$team"`, stands for the current value of the parameter of that name.
-- **Defaults.** A date default may be a date written `YYYY-MM-DD` or `$currentDate` with a modifier, such as `$currentDate-1M` for one month ago. A default of `false` or `0` is a value like any other, and FINOS Workspace sends it. An empty default means that the parameter has no value, and FINOS Workspace leaves it out of the request. A static value for the query, such as a fixed `format=compact`, is a parameter with a default and `"show": false`, which hides the control and still sends the value.
+- **The theme.** For `markdown`, `html`, `iframe` and plugin types, FINOS Workspace adds `theme=dark` or `theme=light` to every request, as the request above shows. A backend that draws its own colors can therefore follow the site. You cannot use `theme` as the name of a parameter.
+- **Choices from your backend.** An `endpoint` parameter loads its choices from its `optionsEndpoint`, which answers with a list of strings or of objects with `label` and `value`. With `optionsMethod` set to `POST`, the values of `optionsParams` go into a JSON body. A value that starts with `$`, such as `"$team"`, stands for the current value of the parameter of that name.
+- **Defaults.** A date default may be a date written `YYYY-MM-DD` or `$currentDate` with a modifier, such as `$currentDate-1M` for one month ago. A default of `false` or `0` is a value like any other, and FINOS Workspace sends it. An empty default means that the parameter has no value, and FINOS Workspace leaves it out of the request. A static value for the query, such as a fixed `format=compact`, is a parameter with a default and `"show": false`. This key hides the control, and FINOS Workspace still sends the value.
 
 ### Arrange the parameters
 
@@ -108,7 +108,7 @@ A parameter is a control in the header, and a list of parameters in the `params`
 ]
 ```
 
-The widget shows its first control in the header and the other controls in the parameter bar below it, and a `tabs` parameter gets a row of its own, so a widget with many parameters stays readable on a narrow card. A user can change a value at any time, and FINOS Workspace remembers it with the dashboard. When the parameters of several widgets should move together, a user links them, as [Link the parameters of widgets](../../features/widgets/link-the-parameters-of-widgets.md) describes.
+The widget shows its first control in the header and the other controls in the parameter bar below it. A `tabs` parameter gets a row of its own. A widget with many parameters therefore stays readable on a narrow card. A user can change a value at any time, and FINOS Workspace saves it with the dashboard. When the parameters of several widgets should change together, a user links them, as [Link the parameters of widgets](../../features/widgets/link-the-parameters-of-widgets.md) describes.
 
 ## Size, refresh and the catalog
 
@@ -116,10 +116,10 @@ These keys of a definition are all optional:
 
 - **`gridData`** is the default size on a dashboard, in grid units: `w` of at most 40 columns and `h` rows. `{ "w": 20, "h": 12 }` makes the widget half as wide as the dashboard.
 - **`staleTime`** is the number of milliseconds for which FINOS Workspace reuses a response before it asks again. The value `false` asks every time.
-- **`refetchInterval`** makes the widget ask again every so many milliseconds, or on a five-field cron schedule. A widget with `"refetchInterval": 30000` fetches every thirty seconds.
+- **`refetchInterval`** makes the widget ask again at an interval in milliseconds, or on a five-field cron schedule. A widget with `"refetchInterval": 30000` fetches every thirty seconds.
 - **`runButton`** set to `true` makes the widget fetch only when the user selects its Run button. The widget fetches once when it is first added, and after that a change of a parameter dims the content until the user runs it. Use it for a request that is slow or costs something.
 - **`dataUpdateDisplay`** is a cron expression for the times at which the data changes, which the widget shows to the user.
-- **`showTitle`** set to `false` leaves the title off, and **`exportable`** set to `false` removes Export from the widget's menu.
+- **`showTitle`** set to `false` hides the title, and **`exportable`** set to `false` removes Export from the widget's menu.
 - **`category`**, **`subCategory`** and **`source`** place the widget in the Widget Menu. The menu groups the widgets by category and, within it, by subcategory, and it shows the source as a label beside the widget.
 
 ## Turn an endpoint you already have into a widget
@@ -128,9 +128,9 @@ Suppose that your service answers a request for `https://tickets.example.com/api
 
 1. **Pick the id and the text.** Choose a short id such as `team_tickets` and write the `name` and the `description`.
 2. **Pick the type from the response.** The response is text inside JSON, so the type is `markdown` and `"data": { "dataKey": "summary" }` names the field. A response that is a finished HTML page is `html`, and a JSON array of articles is `newsfeed`.
-3. **Make every changing part a parameter.** The segment `platform` becomes the placeholder `{team}` in the endpoint and a parameter named `team`, `period` becomes a parameter that goes into the query, and `X-Region` becomes a parameter with `"in": "header"`.
-4. **Leave the credentials out.** An API key or a bearer token belongs to the connection that the user creates for the backend, as [Connect a backend](../../features/data-backends/connect-a-backend.md) describes, and never to a parameter. The contract refuses a parameter that has the name of one of the connection's credentials.
-5. **Answer the route check.** The FINOS Workspace API calls the backend, so the service needs no CORS settings for the web app. When a connection is tested with **Validate widgets** turned on, the API sends a plain `OPTIONS` request to every route; answer 204 for a route that exists and 404 for one that does not. [Requests that a widget sends](requests-from-a-widget.md#the-route-check) describes the check.
+3. **Make every changing part a parameter.** The segment `platform` becomes the placeholder `{team}` in the endpoint and a parameter named `team`. The query value `period` becomes a parameter that goes into the query, and `X-Region` becomes a parameter with `"in": "header"`.
+4. **Leave the credentials out.** An API key or a bearer token belongs to the connection that the user creates for the backend, and never to a parameter. [Connect a backend](../../features/data-backends/connect-a-backend.md) describes the connection. The contract refuses a parameter that has the name of one of the connection's credentials.
+5. **Answer the route check.** The FINOS Workspace API calls the backend, so the service needs no CORS settings for the web app. When a connection is tested with **Validate widgets** turned on, the API sends a plain `OPTIONS` request to every route. Answer 204 for a route that exists and 404 for one that does not. [Requests that a widget sends](requests-from-a-widget.md#the-route-check) describes the check.
 
 The result is this definition:
 
@@ -151,10 +151,10 @@ The result is this definition:
 }
 ```
 
-An AI host can help with this conversion. The FINOS Workspace MCP server serves a guide for converting an endpoint into a widget among its resources, and [Connect an outside AI host to FINOS Workspace](../../quick-start/connect-your-ai-tool.mdx) shows how to connect one.
+An AI host can help with this conversion. The FINOS Workspace MCP server has, among its resources, a guide for converting an endpoint into a widget. [Connect an outside AI host to FINOS Workspace](../../quick-start/connect-your-ai-tool.mdx) shows how to connect a host.
 
 ## Test the file
 
 1. Serve the file at `/widgets.json` on your backend, and serve [`/apps.json`](../../reference/schemas/apps-json.mdx) too, with `[]` when you have no apps.
-2. In Connections, select Connect Backend, enter the name and the address, set Validate widgets to Yes and select Test. The result says how many widgets FINOS Workspace found, and it lists the problems of every definition that breaks the contract, each with the path of the key. [Review and debug a backend](review-and-debug-a-backend.md) explains the notices.
-3. Add the widgets to a dashboard and open the network tool of your browser. Check that each request has the URL, the headers and the body that you expect, and that the backend answers each with the right data.
+2. In Connections, select Connect Backend. Enter the name and the address, set Validate widgets to Yes and select Test. The result says how many widgets FINOS Workspace found. It also lists the problems of every definition that breaks the contract, each with the path of the key. [Review and debug a backend](review-and-debug-a-backend.md) explains the notices.
+3. Add the widgets to a dashboard and open the network tool of your browser. Check that each request has the URL, the headers and the body that you expect. Also check that the backend answers each request with the correct data.

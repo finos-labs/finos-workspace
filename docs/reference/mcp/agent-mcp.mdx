@@ -17,7 +17,11 @@ import {
 
 # Agent MCP server
 
-The agent keeps the work that needs no state of the agent's own in a second process, an MCP server in `agent/mcp-server`. It searches the web, reads web pages in parts, and searches the documents that a user attached to a chat. When the agent has the server's address in `AGENT_MCP_URL` and signs users in with the FINOS Workspace (`AGENT_AUTH=workspace`), the agent calls the tools itself, over MCP, once the API's answer to its `authorize` call has allowed them for the user. It keeps each result for the chat, so a later question can use it. Without `AGENT_MCP_URL`, the agent ends its response with an `execute_agent_tool` call, and the browser calls the tool through the FINOS Workspace API, as the [agent query protocol](../protocols/agent-query.mdx) describes. The browser never connects to the server itself. It sends each MCP request to the API's route `POST /app/mcp-proxy`, which checks that the user's roles allow the tool, adds the credentials that are stored for the server, and forwards the request. Both the API and the agent therefore have to reach the server, and a browser does not. The server speaks MCP with the TypeScript SDK v2: the 2026-07-28 protocol, and the 2025 protocol for older clients. A deployment lists the server in `DEFAULT_MCP_SERVERS` to make it available to every user. The server is a separate service from the [FINOS Workspace MCP server](workspace-mcp.mdx), which lets outside AI hosts work with a user's dashboards.
+The agent keeps the work that needs no state of the agent's own in a second process, an MCP server in `agent/mcp-server`. It searches the web, reads web pages in parts, and searches the documents that a user attached to a chat.
+
+The agent calls the tools itself, over MCP, when two conditions are true. It has the server's address in `AGENT_MCP_URL`, and it signs users in with the FINOS Workspace (`AGENT_AUTH=workspace`). It calls a tool only after the API's answer to its `authorize` call has allowed that tool for the user. It keeps each result for the chat, so a later question can use it. Without `AGENT_MCP_URL`, the agent ends its response with an `execute_agent_tool` call. The browser then calls the tool through the FINOS Workspace API, as the [agent query protocol](../protocols/agent-query.mdx) describes. The browser never connects to the server itself. It sends each MCP request to the API's route `POST /app/mcp-proxy`. The route checks that the user's roles allow the tool, adds the credentials that are stored for the server, and forwards the request. Both the API and the agent therefore have to reach the server, and a browser does not.
+
+The server uses the TypeScript SDK v2 for MCP. It supports the 2026-07-28 protocol, and the 2025 protocol for older clients. A deployment lists the server in `DEFAULT_MCP_SERVERS` to make it available to every user. The server is a separate service from the [FINOS Workspace MCP server](workspace-mcp.mdx), which lets outside AI hosts work with a user's dashboards.
 
 ## Transport
 
@@ -25,13 +29,13 @@ The server listens on port <EnvDefault name="MCP_PORT" />, or on `MCP_PORT`, and
 
 <AgentMcpRoutes />
 
-The server answers cross-origin requests from every origin and allows the headers <AgentMcpCorsHeaders />. It has no sign-in of its own. The tools that keep something for a chat protect it with a signed scope instead, which the next section describes. The server also serves Prometheus metrics on `MCP_METRICS_PORT`, which is <EnvDefault name="MCP_METRICS_PORT" /> by default, as [Agent HTTP API](../http-api/agent-api.mdx#metrics) lists.
+The server answers cross-origin requests from every origin and allows the headers <AgentMcpCorsHeaders />. It has no sign-in of its own. The tools that keep state for a chat protect it with a signed scope instead, which the next section describes. The server also serves Prometheus metrics on `MCP_METRICS_PORT`, which is <EnvDefault name="MCP_METRICS_PORT" /> by default, as [Agent HTTP API](../http-api/agent-api.mdx#metrics) lists.
 
 ## Chat scope
 
-A tool that keeps state for a chat, such as the pages that were fetched or the documents that were loaded, must know whose chat a call belongs to. The agent supplies two arguments for this, `x-agent-conversation-id` and `x-agent-scope-sig`, which [Tool results](../protocols/agent-tool-results.mdx#arguments-that-tool-calls-carry) describes. The signature is an HMAC of the chat key made with the secret `AGENT_SCOPE_SECRET`, which the agent and the MCP server share and which must have at least <AgentLimit name="minScopeSecretChars" /> characters.
+A tool that keeps state for a chat must know whose chat a call belongs to. Such state is, for example, the pages that were fetched or the documents that were loaded. The agent supplies two arguments for this, `x-agent-conversation-id` and `x-agent-scope-sig`, which [Tool results](../protocols/agent-tool-results.mdx#arguments-that-tool-calls-carry) describes. The signature is an HMAC of the chat key made with the secret `AGENT_SCOPE_SECRET`. The agent and the MCP server share this secret, which must have at least <AgentLimit name="minScopeSecretChars" /> characters.
 
-The tools <AgentScopedTools /> check the signature. A call whose signature is missing or wrong is refused with a typed error item, so that nobody can read another user's chat by naming it:
+The tools <AgentScopedTools /> check the signature. A call whose signature is missing or wrong is refused with a typed error item. As a result, no user can read another user's chat by naming it:
 
 ```json
 { "$agent_kind": "error", "error": { "code": "SCOPE_REJECTED", "message": "The call carries no signed chat scope. Tools that keep state for a chat only act on calls made through the agent.", "retryable": false } }
@@ -41,13 +45,13 @@ The server refuses to start without the secret, unless `AGENT_AUTH` is `none`.
 
 ## Tools
 
-The server registers <AgentCount what="backendTools" /> tools that it always has, and <AgentCount what="documentTools" /> more when document search is set up. This section lists them as the server serves them. The description of a tool is the text that the model reads, and the arguments come from the tool's schema. The tools that keep something for the chat also accept arguments whose names start with `x-agent-`, which the agent fills in and which are hidden from the model, so they are left out of the tables.
+The server registers <AgentCount what="backendTools" /> tools that it always has, and <AgentCount what="documentTools" /> more when document search is set up. This section lists them as the server serves them. The description of a tool is the text that the model reads, and the arguments come from the tool's schema. The tools that keep state for a chat also accept arguments whose names start with `x-agent-`. The agent supplies these arguments. They are hidden from the model, so the tables do not show them.
 
 <AgentMcpTools group="backend" />
 
 ### What the tools return
 
-**`web_search`** searches the web with the service that `WEB_SEARCH_PROVIDER` names: `tinyfish`, `brave`, `tavily`, `exa`, `serper` or `searxng`, each with its own key or address. Without one, the server does not offer it (see [the configuration reference](../configuration/agent.mdx)). With shared retrieval models configured, a query-bound signature and opaque chat scope allow the server to rank titles and snippets before applying the requested result count. It returns one text item that lists the results, each as a title, an address and a snippet, separated by lines of dashes, followed by one `citation` item for each result, which the agent turns into a source under the answer. This is the result of a search with one result:
+**`web_search`** searches the web with the service that `WEB_SEARCH_PROVIDER` names: `tinyfish`, `brave`, `tavily`, `exa`, `serper` or `searxng`, each with its own key or address. Without such a service, the server does not offer the tool (see [the configuration reference](../configuration/agent.mdx)). When shared retrieval models are configured, the server can rank titles and snippets before it applies the requested result count. A query-bound signature and an opaque chat scope allow this. The tool returns one text item that lists the results. Each result is a title, an address and a snippet, and lines of dashes separate the results. One `citation` item for each result follows. The agent shows it as a source under the answer. This is the result of a search with one result:
 
 ```json
 [
@@ -56,29 +60,29 @@ The server registers <AgentCount what="backendTools" /> tools that it always has
 ]
 ```
 
-**`fetch_webpage`** fetches a page and keeps it for the chat. It fetches the page itself, or, when `WEB_FETCH_PROVIDER` names `tinyfish`, `tavily`, `exa` or `firecrawl`, sends the address to that service, which fetches the page, so the server never connects to it. It returns an overview, which has the title, an outline of the page, a description of what the page contains and the start of its text, together with a `page_id`. It does not return the whole page. It adds a `citation` item for the page. The server keeps the page only for a call with a valid chat scope, and without one the overview says that the rest of the page cannot be read. The agent signs an address with `x-agent-url-sig` only when the address was in what the model was given, such as the user's message or an earlier search result. When the server has a scope secret, it refuses to fetch an address that is not signed and answers with a text that tells the model to fetch only addresses that appeared in the conversation. Setting `AGENT_FETCH_ANY_URL` to `true` turns that check off.
+**`fetch_webpage`** fetches a page and keeps it for the chat. It fetches the page itself, unless `WEB_FETCH_PROVIDER` names `tinyfish`, `tavily`, `exa` or `firecrawl`. In that case it sends the address to that service, which fetches the page, so the server never connects to the page. The tool returns an overview together with a `page_id`. The overview has the title, an outline of the page, a description of what the page contains and the start of its text. The tool does not return the whole page. It adds a `citation` item for the page. The server keeps the page only for a call with a valid chat scope. Without one, the overview says that the rest of the page cannot be read. The agent signs an address with `x-agent-url-sig` only when the model was given that address, for example in the user's message or an earlier search result. When the server has a scope secret, it refuses to fetch an address that is not signed. It answers with a text that tells the model to fetch only addresses that appeared in the conversation. Setting `AGENT_FETCH_ANY_URL` to `true` disables that check.
 
-**`inspect_webpage`** reads parts of a page that `fetch_webpage` kept, so the page is neither fetched again nor handed over whole. The `view` says what to read, and its description in the table above says what each view returns.
+**`inspect_webpage`** reads parts of a page that `fetch_webpage` kept, so the server neither fetches the page again nor returns the whole page. The `view` says what to read, and its description in the table above says what each view returns.
 
 The `search` view returns relevant passages with text offsets. The `visual` view returns evidence from inline images and figures, or from an authorized image URL fetched into the chat. Each result cites its web source. Use `offset` to continue through the matches.
 
-**`query_documents`** searches the documents that are loaded into the chat by meaning. It returns the most relevant passages with their sources, and it can be restricted to some documents with `doc_ids`. The server accepts uploads or file references loaded through `get_widget_data`. Subsequent searches use the file ID from the chat index. **`list_documents`** lists the documents of the chat with each one's id, name and format. Indexed files also show their number of passages.
+**`query_documents`** searches the documents that are loaded into the chat by meaning. It returns the most relevant passages with their sources, and it can be restricted to some documents with `doc_ids`. The server accepts uploads or file references loaded through `get_widget_data`. Later searches use the file ID from the chat index. **`list_documents`** lists the documents of the chat with each one's id, name and format. Indexed files also show their number of passages.
 
 ## Document search
 
-Listing documents reads attachment metadata. A configured text encoder, image encoder, vision model or reranker enables search. These use deployment-level settings independent of each chat’s model selection. [Configure search and vision models](../../features/agent/enable-document-search.mdx)
+Listing documents reads attachment metadata. A configured text encoder, image encoder, vision model or reranker enables search. These use deployment-level settings independent of each chat's model selection. See [Configure search and vision models](../../features/agent/enable-document-search.mdx).
 
 <AgentMcpTools group="documents" />
 
 ## Translation and classification
 
-`translate_text` and `classify_text` each run a model of their own, which `AGENT_TRANSLATE_MODEL` and `AGENT_CLASSIFY_MODEL` name. The server registers a tool only when its variable names a model of a provider that it has the key or address of. `translate_text` returns the translation as one text item. `classify_text` returns one text item with JSON, `{"labels": [...], "results": [{"item": 1, "label": "..."}]}`, with one result for each item in the order given, and the label `unclassified` for an item whose answer names none of the labels. A model that fails returns an `error` item. [Enable translation and classification](../../features/agent/enable-translation-and-classification.mdx)
+`translate_text` and `classify_text` each run a model of their own, which `AGENT_TRANSLATE_MODEL` and `AGENT_CLASSIFY_MODEL` name. The server registers a tool only when its variable names a model of a provider that it has the key or address of. `translate_text` returns the translation as one text item. `classify_text` returns one text item with JSON, `{"labels": [...], "results": [{"item": 1, "label": "..."}]}`, with one result for each item in the order given. An item whose answer names none of the labels gets the label `unclassified`. A model that fails returns an `error` item. See [Enable translation and classification](../../features/agent/enable-translation-and-classification.mdx).
 
 <AgentMcpTools group="language" />
 
 ## Companion mode
 
-When `COMPANION_TOOLS_ENABLED` is `true`, the server also registers <AgentCount what="workspaceTools" /> tools for working with dashboards, <AgentCount what="prompts" /> prompts and <AgentCount what="resources" /> resources, and it serves a bridge of its own at `/bridge/session/start`, `/bridge/ws` and `/bridge/health`. The tools, prompts and resources have the same names as those of the [FINOS Workspace MCP server](workspace-mcp.mdx), but the two servers implement them separately. The setting is off by default, and a deployment that uses the FINOS Workspace MCP server does not need it. The agent leaves a tool of this server out of the model's tool list when its name is one that the agent already handles itself, so the model sees each capability once.
+When `COMPANION_TOOLS_ENABLED` is `true`, the server also registers <AgentCount what="workspaceTools" /> tools for working with dashboards, <AgentCount what="prompts" /> prompts and <AgentCount what="resources" /> resources. It also serves a bridge of its own at `/bridge/session/start`, `/bridge/ws` and `/bridge/health`. The tools, prompts and resources have the same names as those of the [FINOS Workspace MCP server](workspace-mcp.mdx), but the two servers implement them separately. The setting is off by default, and a deployment that uses the FINOS Workspace MCP server does not need it. The agent leaves a tool of this server out of the model's tool list when the agent already handles that tool name itself. The model therefore sees each capability once.
 
 ### Companion tools
 

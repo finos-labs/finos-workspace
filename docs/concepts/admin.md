@@ -5,11 +5,11 @@ sidebar_position: 9
 
 # Admin
 
-Admins manage an organization: its users, roles, connectors and look.
+Admins manage an organization: its users, roles, connectors and appearance.
 
 - An **organization** has its own users, roles, connectors and settings. A user belongs to exactly one organization.
 - A user has a **type**: Admin, Developer or User. The type says what kind of user the person is.
-- A **role** is a named set of grants: access to [connectors](connector.md), widgets and [apps](app.md), the models and tools of the [Agent](agent.md), widget [plugins](plugin.md), a daily allowance, and a sharing level.
+- A **role** is a named set of grants. The grants cover access to [connectors](connector.md), widgets and [apps](app.md), the models and tools of the [Agent](agent.md), widget [plugins](plugin.md), a daily allowance, and a sharing level.
 - Nothing is allowed unless a role grants it.
 - A **superuser** runs the deployment, adds organizations and approves plugins.
 

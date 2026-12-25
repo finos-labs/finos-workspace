@@ -7,7 +7,7 @@ import { EnvDefault } from "@site/src/components/Reference/config";
 
 # Choose the Agent's model and provider
 
-The built-in agent, the service behind the Agent, has no model of its own. You choose the models in the environment of the agent, you give the agent the key of each provider, and the roles in the admin area decide which people may use which model. This guide sets that up and checks it. [Agent and MCP server](../../reference/configuration/agent.mdx) lists every setting with its description.
+The built-in agent, the service behind the Agent, has no model of its own. You choose the models in the environment of the agent, and you give the agent the key of each provider. The roles in the admin area decide which users may use which model. This guide sets up the models and checks them. [Agent and MCP server](../../reference/configuration/agent.mdx) lists every setting with its description.
 
 ## Pick the providers
 
@@ -21,30 +21,30 @@ The agent can use models from five providers. A provider is available when the a
 | `nvidia` | NVIDIA's hosted models at integrate.api.nvidia.com | `NVIDIA_API_KEY` |
 | `ollama` | An Ollama server that you run | `OLLAMA_BASE_URL`, which is <EnvDefault name="OLLAMA_BASE_URL" /> by default |
 
-A provider without its key is left out, and a model that names it fails with "No provider for model". Inside a container, `localhost` is the container itself, so point `OLLAMA_BASE_URL` at the address of the machine or service that runs Ollama.
+The agent leaves out a provider without its key, and a model that names it fails with "No provider for model". Inside a container, `localhost` is the container itself, so set `OLLAMA_BASE_URL` to the address of the machine or service that runs Ollama.
 
 ## Name the models
 
-A model is written `<provider>:<model>`, where the second part is the name that the provider gives the model, for example `openai:` followed by one of OpenAI's model names.
+Write a model as `<provider>:<model>`. The second part is the name that the provider gives the model, for example `openai:` followed by one of OpenAI's model names.
 
-- **`DEFAULT_MODEL`** is the model that every call of the agent uses unless a user picks another one: the chat, the titles, the improvement of prompts and the extraction of tables. A chat's title comes from the model that the chat uses. It is required, because no model is built into the agent. A request that names no model fails while it is unset. Changing it needs a restart.
-- **`AGENT_MODELS`** adds the models that users may choose, as a comma-separated list written in the same way. The agent offers `DEFAULT_MODEL` and these models, and it refuses any other one, so a user cannot spend your keys on a model that you did not choose.
+- **`DEFAULT_MODEL`** is the model that every call of the agent uses unless a user picks another one. The calls are the chat, the titles, the improvement of prompts and the extraction of tables. A chat's title comes from the model that the chat uses. `DEFAULT_MODEL` is required, because no model is built into the agent. A request that names no model fails while `DEFAULT_MODEL` is unset. A change to it needs a restart.
+- **`AGENT_MODELS`** adds the models that users may choose, as a comma-separated list written in the same way. The agent offers `DEFAULT_MODEL` and these models, and it refuses any other one. A user therefore cannot use your keys for a model that you did not choose.
 
-Choose models that call tools well, because the Agent works through tools. A model without native tool calling writes its calls into its text, and the agent reads them as calls unless you set `AGENT_INLINE_TOOL_CALLS` to `off`. The agent reads a call only when the marker is followed by the call itself, and never inside a code block, inline code or a quote, so a model that explains the format is not taken at its word. Each call in the text is a call of its own: one that the agent cannot read, or that names a tool the model was not given, goes back to the model as an error that it can correct, while the other calls run. The marker never appears in the answer.
+Choose models that call tools well, because the Agent works through tools. A model without native tool calling writes its calls into its text, and the agent reads them as calls unless you set `AGENT_INLINE_TOOL_CALLS` to `off`. The agent reads a call only when the marker is followed by the call itself, and never inside a code block, inline code or a quote. A model can therefore explain the format, and the agent does not read the explanation as a call. Each call in the text is separate. A call that the agent cannot read, or that names a tool the model was not given, goes back to the model as an error. The model can correct that call, and the other calls still run. The marker never appears in the answer.
 
 ## Decide who may use which model
 
-The Agent works for a person only with the models that one of their roles grants, so a model that you list in `AGENT_MODELS` is not available to anyone until a role grants it. A new organization has a role that grants all models of the default agent, as [Choose the models and tools of a role](../administration/choose-the-models-and-tools-of-a-role.md) describes.
+A user can use the Agent only with the models that one of their roles grants. A model that you list in `AGENT_MODELS` is therefore not available to any user until a role grants it. A new organization has a role that grants all models of the default agent, as [Choose the models and tools of a role](../administration/choose-the-models-and-tools-of-a-role.md) describes.
 
 ## Choose a model for a chat
 
 Open the chat, select the gear in the Agent panel, and choose **Model**. Your next question uses that model. A question already running, including any tool calls it makes, finishes on its original model.
 
-Workspace remembers the selection for that agent in that chat after a reload. You can open another chat in the same browser tab, choose a different model, and ask a question there while the first chat is still running.
+FINOS Workspace remembers the selection for that agent in that chat after a reload. While the first chat is still running, you can open another chat in the same browser tab. You can choose a different model there and ask a question.
 
 ## Set a model's parameters
 
-The settings of the Agent panel also show **Model settings**, the parameters of the model that the chat uses. Each provider takes its own:
+The settings of the Agent panel also show **Model settings**, the parameters of the model that the chat uses. Each provider accepts its own parameters:
 
 | Provider | Parameters |
 |---|---|
@@ -54,25 +54,25 @@ The settings of the Agent panel also show **Model settings**, the parameters of 
 | NVIDIA | Temperature, Top P, Max output tokens, Reasoning effort, Thinking |
 | Ollama | Temperature, Top P, Top K, Min P, Max output tokens, Context length, Thinking, Repeat penalty, Repeat window, Presence penalty, Frequency penalty, Seed |
 
-For an Ollama model, the agent asks Ollama what the model takes. **Thinking** appears only for a model that thinks, with the values the model accepts: **On** and **Off**, or levels such as **Low**, **Medium** and **High**. **Context length** goes up to the model's own, and the hint of a field names the model's own default when the model sets one. When Ollama cannot describe the model, for example because it is not pulled, the settings offer the options that every Ollama model takes, without Thinking. A change of Context length makes Ollama load the model again, which takes a moment and more memory. Thinking set to **Model default** keeps the model's own choice, so a model that thinks unless told not to, such as Qwen 3, thinks before every answer. Choose **Off** for faster answers.
+For an Ollama model, the agent asks Ollama which parameters the model accepts. **Thinking** appears only for a model that thinks, with the values the model accepts: **On** and **Off**, or levels such as **Low**, **Medium** and **High**. The maximum of **Context length** is the model's own context length. The hint of a field names the model's own default when the model sets one. When Ollama cannot describe the model, for example because it is not pulled, the settings offer the options that every Ollama model accepts. They do not offer Thinking. A change of Context length makes Ollama load the model again, which takes a moment and more memory. Thinking set to **Model default** keeps the model's own choice. A model that thinks by default, such as Qwen 3, therefore thinks before every answer. Choose **Off** for faster answers.
 
-The Agent also names the chat with the chat's model and its settings, so a title costs no second load of the model. When the agent no longer offers that model, or the user's roles do not allow it, the title comes from `DEFAULT_MODEL` with that model's own defaults.
+The Agent also names the chat with the chat's model and its settings. A title therefore does not make the provider load the model a second time. When the agent no longer offers that model, or the user's roles do not allow it, the title comes from `DEFAULT_MODEL` with that model's own defaults.
 
-A field that you leave empty, or set to **Model default**, keeps the model's own default, and **Reset** sets them all back. The values belong to the model, not to the chat: every chat that uses the model in this browser sends them with its questions. Each field shows the values it accepts, and the agent checks them again: a question with a value out of bounds gets an answer that names the parameter and its bounds, and the model is not called.
+A field that you leave empty, or set to **Model default**, keeps the model's own default, and **Reset** sets them all back. The values belong to the model, not to the chat: every chat that uses the model in this browser sends them with its questions. Each field shows the values it accepts, and the agent checks them again. When a question has a value out of bounds, the answer names the parameter and its bounds, and the agent does not call the model.
 
-Not every model takes every parameter of its provider: a model without reasoning may refuse a reasoning effort, and Thinking only works on an NVIDIA model whose chat template reads it. Set `AGENT_MODEL_PARAMETERS` to offer fewer parameters for a model. It is JSON, an object of model ids to lists of parameter names, from `temperature`, `top_p`, `max_output_tokens`, `reasoning_effort`, `thinking` and `thinking_budget`, and for Ollama models also `top_k`, `min_p`, `num_ctx`, `repeat_penalty`, `repeat_last_n`, `presence_penalty`, `frequency_penalty` and `seed`:
+Not every model accepts every parameter of its provider. A model without reasoning may refuse a reasoning effort. On NVIDIA, Thinking works only on a model whose chat template reads it. Set `AGENT_MODEL_PARAMETERS` to offer fewer parameters for a model. Its value is a JSON object that maps model ids to lists of parameter names. The names are `temperature`, `top_p`, `max_output_tokens`, `reasoning_effort`, `thinking` and `thinking_budget`, and for Ollama models also `top_k`, `min_p`, `num_ctx`, `repeat_penalty`, `repeat_last_n`, `presence_penalty`, `frequency_penalty` and `seed`:
 
 ```dotenv
 AGENT_MODEL_PARAMETERS={"ollama:qwen3:0.6b":["temperature","num_ctx","thinking"]}
 ```
 
-A model that the setting does not list offers every parameter of its provider. The agent does not start when the setting is not such an object, or names a parameter that the model's provider does not take.
+A model that the setting does not list offers every parameter of its provider. The agent does not start when the setting is not such an object, or names a parameter that the model's provider does not accept.
 
 ## Check it
 
-1. Restart the agent. Its log says which providers it found, with a line "Providers available", and it warns "DEFAULT_MODEL is not set" when the variable is missing. When it finds no provider at all, it logs an error that names the keys to set.
-2. Open the Agent in the web app and ask a short question. When the agent answers that no model is configured, or that there is no provider for the model, check the prefix of `DEFAULT_MODEL` and the key that goes with it.
-3. Open the settings of the Agent panel and check that the field Model lists the models that you expect. A model that the field lacks is not in `AGENT_MODELS`, or the user's roles do not grant it.
+1. Restart the agent. Its log says which providers it found, with a line "Providers available". The log warns "DEFAULT_MODEL is not set" when the variable is missing. When the agent finds no provider, it logs an error that names the keys to set.
+2. Open the Agent in the web app and ask a short question. The agent may answer that no model is configured, or that there is no provider for the model. In that case, check the prefix of `DEFAULT_MODEL` and the key of that provider.
+3. Open the settings of the Agent panel and check that the field Model lists the models that you expect. When a model is missing, it is not in `AGENT_MODELS`, or the user's roles do not grant it.
 4. Check that **Model settings** lists the parameters that you expect for the model. The agent's `/agents.json` lists them under `model_settings`, with their bounds.
 
-The keys are secrets, so give them to the agent the way your platform gives secrets to a container, and never write them into an image.
+The keys are secrets. Give them to the agent in the way that your platform gives secrets to a container, and never write them into an image.

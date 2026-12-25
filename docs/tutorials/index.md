@@ -7,7 +7,7 @@ sidebar_position: 0
 
 # Tutorials
 
-Step-by-step guides. New here? Start with the [quick start](../quick-start/index.mdx).
+These pages are step-by-step guides. If you are new to FINOS Workspace, start with the [quick start](../quick-start/index.mdx).
 
 | Goal | Start with |
 |---|---|

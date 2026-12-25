@@ -29,14 +29,14 @@ At the end, you have a dashboard with two widgets. You also have an app that all
 
 ## Write the backend
 
-A backend is a web server. It describes its widgets in `widgets.json`, and it answers a request for the data of each widget. The FINOS Workspace API calls the backend for the browser, so the backend needs no CORS settings; it answers its routes, and a plain `OPTIONS` on each of them for the route check.
+A backend is a web server. It describes its widgets in `widgets.json`, and it answers a request for the data of each widget. The FINOS Workspace API calls the backend for the browser, so the backend needs no CORS settings. The backend answers its routes, and for the route check it answers a plain `OPTIONS` request on each of them.
 
 Create an empty directory, and put this program in it:
 
 <Tabs groupId="language" queryString>
 <TabItem value="python" label="Python">
 
-Create a virtual environment, and install the two packages that the program uses in it:
+Create a virtual environment. Then install in it the two packages that the program uses:
 
 ```bash
 python3 -m venv .venv
@@ -212,22 +212,22 @@ Sign in to FINOS Workspace and select Connections in the sidebar. The page says 
 
 1. In Name, type `Sales demo`.
 2. In Endpoint URL, type `http://localhost:9100`.
-3. Leave Validate widgets at No. Setting it to Yes makes the test also send an `OPTIONS` request to every route that the widgets use, to check each route without calling it.
+3. Leave Validate widgets at No. If you set it to Yes, the test also sends an `OPTIONS` request to every route that the widgets use. These requests check each route without calling it.
 4. Select Test.
 
-The dialog reports "Test successful" and says that it found 2 widgets, 0 apps and 0 prompts. If the test fails, check that the backend still runs and that the API can reach it: on this stack, an address on `localhost` reaches your machine through `host.docker.internal`, and on Linux the backend has to listen on `0.0.0.0`. Select Add. The Connections page now lists Sales demo as an active connection with two widgets.
+The dialog reports "Test successful" and says that it found 2 widgets, 0 apps and 0 prompts. If the test fails, check that the backend still runs and that the API can reach it. On this stack, an address on `localhost` reaches your machine through `host.docker.internal`. On Linux, the backend has to listen on `0.0.0.0`. Select Add. The Connections page now lists Sales demo as an active connection with two widgets.
 
 ## Create a dashboard
 
 Select Create Dashboard under My Dashboards in the sidebar, or the plus sign next to the heading. FINOS Workspace creates a dashboard with a generated name, such as "Sapphire Hairstreak", and opens it. The dashboard is empty, and it offers three ways to start: add widgets, browse apps, or add your own files.
 
-Select Add widgets. The Widget Menu opens on the Widgets Library tab. The catalog lists the built-in Iframe and Navigation Bar widgets under Others, and your two widgets under the category Sales that you named in `widgets.json`. Select the checkbox of the Sales group to choose both widgets, and then select Add widgets.
+Select Add widgets. The Widget Menu opens on the Widgets Library tab. The catalog lists the built-in Iframe and Navigation Bar widgets under Others. It lists your two widgets under Sales, the category that you named in `widgets.json`. Select the checkbox of the Sales group to choose both widgets, and then select Add widgets.
 
-The dashboard now shows two widgets. Revenue by region is a table of the regions with their revenue for 2025, and it has a box in its header that holds the year. Sales notes shows the notes as formatted text.
+The dashboard now shows two widgets. Revenue by region is a table of the regions with their revenue for 2025. It has a box in its header that holds the year. Sales notes shows the notes as formatted text.
 
 ## Change a parameter
 
-The box in the header of Revenue by region is the parameter that you declared, and FINOS Workspace labels it Year when it is empty. Change it to `2024` and press Enter. The widget asks for its data again, this time with `year=2024`, and the table shows 110, 90 and 70. The request goes to the FINOS Workspace API, which calls the backend; you can follow it in the network tab of your browser.
+The box in the header of Revenue by region is the parameter that you declared, and FINOS Workspace labels it Year when it is empty. Change it to `2024` and press Enter. The widget asks for its data again, this time with `year=2024`, and the table shows 110, 90 and 70. The request goes to the FINOS Workspace API, which calls the backend. You can see the request in the network tab of your browser.
 
 ## Name the dashboard
 
@@ -235,10 +235,10 @@ Right-click the dashboard in the sidebar, or select the three dots that appear n
 
 ## Save the dashboard as an app
 
-An app is a dashboard that you can reuse: it remembers which widgets are on it, how they are arranged and the values of their parameters. Open the dashboard's menu again and choose Save App. The dialog proposes the dashboard's name. Type a description, such as `Revenue by region and the sales team's notes.`, and select Save. A message says that the app was created, and the Apps page now shows a card for it with the number of widgets that it holds.
+An app is a dashboard that you can reuse. It records which widgets are on it, how they are arranged and the values of their parameters. Open the dashboard's menu again and choose Save App. The dialog proposes the dashboard's name. Type a description, such as `Revenue by region and the sales team's notes.`, and select Save. A message says that the app was created. The Apps page now shows a card for the app, with the number of widgets that it has.
 
 Select the card. FINOS Workspace creates a new dashboard from the app, with the widgets in the same places and the year at 2024, and opens it.
 
 ## Where to go next
 
-You connected a backend, built a dashboard from its widgets and saved it as an app. To let other people see the dashboard, read [Share a dashboard](../../features/sharing/share-a-dashboard.md). To control who may use the backend's widgets, read [Give a role access to data](../../features/administration/give-a-role-access-to-data.md). To ask the AI agent about your dashboard, continue with [Ask the Agent about a dashboard](../../features/agent/ask-the-agent-about-a-dashboard.md).
+You connected a backend, built a dashboard from its widgets and saved it as an app. To let other users see the dashboard, read [Share a dashboard](../../features/sharing/share-a-dashboard.md). To control who may use the backend's widgets, read [Give a role access to data](../../features/administration/give-a-role-access-to-data.md). To ask the AI agent about your dashboard, continue with [Ask the Agent about a dashboard](../../features/agent/ask-the-agent-about-a-dashboard.md).

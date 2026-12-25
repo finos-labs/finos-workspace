@@ -7,11 +7,11 @@ import { BridgeValue } from "@site/src/components/Reference/bridge";
 
 # Security and troubleshooting
 
-This page says what the MCP Companion lets an AI tool do in your tab and what it does not, how the access is protected, how to stop an AI tool from using it, and what to do when a call fails. [MCP Companion](index.mdx) explains how the connection works, and [Connect your AI tool](../../quick-start/connect-your-ai-tool.mdx) connects one.
+This page says what the MCP Companion lets an AI tool do in your tab, and what it does not. It also explains how the access is protected, how to stop an AI tool from using the MCP Companion, and what to do when a call fails. [MCP Companion](index.mdx) explains how the connection works, and [Connect your AI tool](../../quick-start/connect-your-ai-tool.mdx) connects one.
 
 ## What the AI tool can do
 
-The AI tool works through your open tab, with your session and your catalog of widgets. It can do these things, which the tools of the [FINOS Workspace MCP server](../../reference/mcp/workspace-mcp.mdx) provide:
+The AI tool works through your open tab, with your session and your catalog of widgets. It can do these tasks, which the tools of the [FINOS Workspace MCP server](../../reference/mcp/workspace-mcp.mdx) provide:
 
 - Read a snapshot of the workspace, a dashboard and a widget.
 - Create a dashboard and rename it.
@@ -31,7 +31,7 @@ The AI tool works through your open tab, with your session and your catalog of w
 
 ## How the access is protected
 
-- The AI tool holds a personal access token and never your session. FINOS Workspace keeps only a hash of the token, so nobody can show the token to you again.
+- The AI tool holds a personal access token and never your session. FINOS Workspace keeps only a hash of the token, so no one can show the token to you again.
 - A token does not expire. It works until you revoke it. A person who has the token gets the same access to your dashboards as you, so keep it secret, as you keep a password.
 - The API accepts a request only when its `Origin` header holds an allowed address, and it answers 403 otherwise.
 - You can connect only one tab at a time. A second tab replaces the first.

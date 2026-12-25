@@ -27,7 +27,7 @@ Four parties take part in deciding a frame's policy.
 | The plugin author | Declares `csp` and gives a reason for each directive in `cspNotes`. A declaration has no effect until a superuser approves the version. |
 | A superuser | Approves the declared policy, or overrides it for each directive, making it wider or narrower within the rules below. |
 | An organization admin | Removes sources for the organization. An organization admin can never add a source. |
-| FINOS Workspace | Owns the floor, adds the hash of the shell, validates every policy and composes the final policy. |
+| FINOS Workspace | Sets the floor, adds the hash of the shell, validates every policy and composes the final policy. |
 
 ## Directives
 
@@ -35,7 +35,7 @@ A policy is an object that maps directives to lists of sources, and FINOS Worksp
 
 ## Sources
 
-The same validator exists in TypeScript and in Python, and both run the same test cases. A test keeps the two in step: the directives, the floor, the limits, the confirmations and the private suffixes that this page lists are the ones that both implementations hold. The validator runs at discovery and again at every override and every narrowing.
+The same validator exists in TypeScript and in Python, and both run the same test cases. A test makes sure that the two agree. The directives, the floor, the limits, the confirmations and the private suffixes that this page lists are the same in both implementations. The validator runs at discovery and again at every override and every narrowing.
 
 | Source | Allowed for an author | Allowed in a superuser override |
 |---|---|---|
@@ -51,11 +51,11 @@ The confirmations are <PluginValue of="csp.confirmations" />. A confirmation is 
 
 Remote `import` and `import()` fail unless `script-src` allows the origin, so a module should bundle everything that it imports.
 
-A module should start workers from a `blob:` URL, because `worker-src` contains `blob:`. A `data:` URL works only when `worker-src` also contains `data:`. It should use classic workers. A module worker that starts from a `blob:` URL does not start in Chromium inside an opaque-origin frame, although Firefox and WebKit do start one. The host reports what a worker's policy blocks to the admin in the same way as for the frame, in Chromium and in Firefox. WebKit refuses the same requests but raises no events in workers, so it reports nothing from them. A module may revoke the worker's URL right after it calls `new Worker(url)`.
+A module should start workers from a `blob:` URL, because `worker-src` contains `blob:`. A `data:` URL works only when `worker-src` also contains `data:`. The module should use classic workers. A module worker that starts from a `blob:` URL does not start in Chromium inside an opaque-origin frame, although Firefox and WebKit do start one. The host reports what a worker's policy blocks to the admin in the same way as for the frame, in Chromium and in Firefox. WebKit refuses the same requests but raises no events in workers, so it reports nothing from them. A module may revoke the worker's URL right after it calls `new Worker(url)`.
 
 ## Risk ratings
 
-The review of a version begins with every host that the frame can send its data to, in any directive, and it rates each directive:
+The review of a version starts with every host that the frame can send its data to, in any directive. It also rates each directive:
 
 | Content of the directive | Risk |
 |---|---|
@@ -85,9 +85,9 @@ The API composes the policy for the user's organization and returns it in the pl
 
 The host builds the frame's document as a string and sets it as the frame's `srcdoc`. The first element of the document is `<meta http-equiv="Content-Security-Policy">`. The meta element is followed by settings that turn `x-dns-prefetch-control` off and set the `referrer` to `no-referrer`. The document contains exactly one script, which is the shell, and the policy allows that script by its hash. A `srcdoc` frame needs no URL, no server route and no change to nginx, and the policy can differ for each plugin and each organization.
 
-Three details:
+Three details apply:
 
-- A `srcdoc` frame also inherits the policy of the FINOS Workspace page itself, which the web container sends as described in [Web app configuration](../configuration/web-app.mdx#content-security-policy). That policy allows the shell by the same hash, `blob:` and `data:`, and `https:` for images, fonts, media, frames and connections. A plugin source that it does not allow, such as a remote script host or an `http:` host, has to be added to `CSP_EXTRA_SOURCES` as well as approved for the plugin.
+- A `srcdoc` frame also inherits the policy of the FINOS Workspace page itself, which the web container sends as described in [Web app configuration](../configuration/web-app.mdx#content-security-policy). That policy allows the shell by the same hash, `blob:` and `data:`, and `https:` for images, fonts, media, frames and connections. Some plugin sources are not in that policy, such as a remote script host or an `http:` host. Such a source has to be added to `CSP_EXTRA_SOURCES` as well as approved for the plugin.
 - A policy in a meta element cannot carry `report-uri` or `frame-ancestors`. Reports therefore come from violation events instead.
 - Removing the meta element at run time does not lift the policy. This was checked in Chromium, Firefox and WebKit.
 
@@ -95,8 +95,8 @@ Three details:
 
 The shell listens for the `securitypolicyviolation` events that the browser raises. It accepts only events whose `isTrusted` property is true, because plugin code can dispatch events of its own and the shell ignores those. The shell reduces each event to a directive and an origin and sends it over the port, where it counts against the message budget. Every worker that the plugin starts from a `blob:` or `data:` URL reports in the same way, and so does every worker that those workers start. WebKit raises no violation events in workers.
 
-The host sends at most <PluginValue of="limits.MAX_REPORTS_PER_FLUSH" /> reports every <PluginValue of="limits.REPORT_INTERVAL_MS" unit="ms" /> to `POST /app/widget-plugins/report`, and the API accepts at most <PluginValue of="reports.perRequest" /> in a request. The API keeps counts for each plugin, organization, directive and origin for <PluginValue of="reports.retentionDays" /> days, and it keeps at most <PluginValue of="reports.maxOrigins" /> origins of at most <PluginValue of="reports.maxOriginLength" /> characters for each plugin. It drops everything that is neither an origin nor one of the keywords <PluginValue of="reports.keywords" or />, and it shows the remaining values as plain text. The superuser's Blocked requests list offers an Allow action, which opens the override with that source already filled in.
+The host sends at most <PluginValue of="limits.MAX_REPORTS_PER_FLUSH" /> reports every <PluginValue of="limits.REPORT_INTERVAL_MS" unit="ms" /> to `POST /app/widget-plugins/report`. The API accepts at most <PluginValue of="reports.perRequest" /> in a request. The API keeps counts for each plugin, organization, directive and origin for <PluginValue of="reports.retentionDays" /> days. For each plugin, it keeps at most <PluginValue of="reports.maxOrigins" /> origins of at most <PluginValue of="reports.maxOriginLength" /> characters. It drops everything that is neither an origin nor one of the keywords <PluginValue of="reports.keywords" or />, and it shows the remaining values as plain text. The superuser's Blocked requests list offers an Allow action, which opens the override with that source already filled in.
 
 ## Updates
 
-A policy belongs to a version. When a new version appears, FINOS Workspace compares its policy with the active version's policy for each directive, and every added source needs its own acknowledgement. The active version keeps serving until a superuser approves the new one. An override, in contrast, belongs to the plugin and applies to every version.
+A policy belongs to a version. When a new version appears, FINOS Workspace compares its policy with the active version's policy for each directive. Every added source needs its own acknowledgement. The active version stays in use until a superuser approves the new one. An override, in contrast, belongs to the plugin and applies to every version.

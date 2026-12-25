@@ -17,7 +17,7 @@ You need:
 
 :::note
 
-A plugin never arrives through the app. The person who runs a deployment places its files on the server, a superuser approves them, and an organization admin enables the plugin and says who may use it. Because you run your own FINOS Workspace, you do all three, in that order.
+You cannot add a plugin through the app. The person who runs a deployment places its files on the server. A superuser then approves them, and an organization admin enables the plugin and says who may use it. Because you run your own FINOS Workspace, you do all three tasks, in that order.
 
 :::
 
@@ -29,7 +29,7 @@ Make a folder for the lesson, outside the repository, and a folder for the packa
 mkdir -p ~/workspace-plugin-tutorial/packages/row-table/1.0.0
 ```
 
-A package lives in `<plugin id>/<version>`. In that folder, create `entry.js`. It is the code that draws the widget:
+A package is in `<plugin id>/<version>`. In that folder, create `entry.js`. It is the code that draws the widget:
 
 ```js
 export default {
@@ -65,10 +65,10 @@ export default {
 };
 ```
 
-FINOS Workspace calls `render` with two things:
+FINOS Workspace calls `render` with two values:
 
 - `el` is the element that the widget fills.
-- `model` holds the values that FINOS Workspace hands to the widget. `data` is what the widget's backend endpoint returned, so a list of objects with the same keys arrives as an array.
+- `model` holds the values that FINOS Workspace gives to the widget. `data` is what the widget's backend endpoint returned, so a list of objects with the same keys arrives as an array.
 
 The function draws the table, draws it again whenever `data` changes, and returns a function that stops listening when FINOS Workspace removes the widget.
 
@@ -160,7 +160,7 @@ row-table@1.0.0
 blocked: the server would not offer this version for approval
 ```
 
-A manifest has to carry the checksum of its files, so that nobody can change them after the review. To fix it:
+A manifest has to carry the checksum of its files, so that no one can change them after the review. To fix it:
 
 1. Copy the value printed after `checksum`.
 2. Add it to `plugin.json`, as a new line below `host`:
@@ -194,7 +194,7 @@ A message says "Row table 1.0.0 approved", and the plugin is enabled at the depl
 
 ## 6. Enable the plugin and give it to a role
 
-An approved plugin is available to nobody until an organization enables it and a role grants it.
+An approved plugin is not available to any user until an organization enables it and a role grants it.
 
 1. On the same page, under **Enabled for**, turn on the switch of your organization.
 2. In the admin sidebar, select **Roles and Access**.
@@ -205,7 +205,7 @@ A message says "Role permissions updated".
 
 :::note
 
-Nobody has access to a plugin except through a role, so you cannot skip step 6.
+No user has access to a plugin except through a role, so you cannot skip step 6.
 
 :::
 
@@ -248,7 +248,7 @@ The card first shows nothing, because the plugin loads in a frame of its own. A 
 ## Next steps
 
 - [Style a plugin widget for both themes](style-a-plugin-widget.md): your table is plain because the module draws no styles.
-- [Add an export to a plugin widget](add-an-export-to-a-plugin.mdx): let people export the rows.
+- [Add an export to a plugin widget](add-an-export-to-a-plugin.mdx): let users export the rows.
 - [Plugin module contract](../../reference/plugins/module-contract.mdx): everything that a module can do.
 - [Plugin](../../concepts/plugin.md): what a plugin is.
 - The folder `docs/examples` of the repository holds three complete plugins, two of which draw charts and tables with libraries.

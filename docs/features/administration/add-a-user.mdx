@@ -7,7 +7,7 @@ import { SettingConstant, WebAppValue } from "@site/src/components/Reference/con
 
 # Add a user
 
-You add people to your organization from the admin area. This guide creates an account that the person can use at once, invites a person who signs in with a single sign-on provider, imports a list of people from a file, and changes what kind of user someone is. You need an account of type Admin.
+You add users to your organization from the admin area. This guide creates an account that the person can use at once, and invites a person who signs in with a single sign-on provider. It also imports a list of users from a file, and changes the type of a user. You need an account of type Admin.
 
 ## Create an account
 
@@ -22,18 +22,18 @@ A new account has the type User. A User works with what the organization provide
 
 ## Invite a person who signs in with single sign-on
 
-If your deployment lets people sign in with a provider such as Google, Microsoft or Okta, you can invite them instead of creating an account. Clear Bypass invitation. The button then reads Invite. FINOS Workspace records an invitation for the email address, and the account is created when the person first signs in through the provider. The role that you choose in the dialog is not recorded for an invitation, so give the person their role after they have signed in.
+If your deployment lets users sign in with a provider such as Google, Microsoft or Okta, you can invite them instead of creating an account. Clear Bypass invitation. The button then reads Invite. FINOS Workspace records an invitation for the email address, and the account is created when the person first signs in through the provider. The role that you choose in the dialog is not recorded for an invitation, so give the person their role after they have signed in.
 
 A deployment that turned registration off with `DISABLE_REGISTRATION` refuses invitations with "Registration is disabled".
 
 ## Import many people from a file
 
-Select Add users and open the tab Import users. Drop a CSV file on the box or choose one, up to <WebAppValue of="userImportMaxBytes" unit="bytes" />. The file needs a header row with the columns `first_name`, `last_name` and `email`, and FINOS Workspace skips every row whose email address has no `@`. Select Download sample file to get a file of the right shape. Importing sends an invitation to each address, the same as the Invite button, so it suits deployments with single sign-on. When some addresses cannot be invited, a message names the ones that were skipped.
+Select Add users and open the tab Import users. Drop a CSV file on the box or choose one, up to <WebAppValue of="userImportMaxBytes" unit="bytes" />. The file needs a header row with the columns `first_name`, `last_name` and `email`, and FINOS Workspace skips every row whose email address has no `@`. Select Download sample file to get a file in the correct format. Importing sends an invitation to each address, the same as the Invite button, so it suits deployments with single sign-on. When some addresses cannot be invited, a message names the ones that were skipped.
 
 ## Change a person's type
 
-Select the Edit user button at the end of the person's row, which opens the User Profile. Choose another value in Type, which offers Admin, Developer and User, and select Save. An admin changes Users and Developers; only a superuser changes an admin or a superuser, so for one of those an admin's row offers View user, which opens a User Profile that cannot be changed. Nobody changes their own type. A Developer can add their own connections and has no usage limits, and a Developer's shares wait for an admin's approval, as [Approve share requests](../sharing/approve-share-requests.md) describes.
+Select the Edit user button at the end of the person's row, which opens the User Profile. Choose another value in Type, which offers Admin, Developer and User, and select Save. An admin changes Users and Developers. Only a superuser changes an admin or a superuser. For one of those accounts, the row that an admin sees offers View user, which opens a User Profile that cannot be changed. No user can change their own type. A Developer can add their own connections and has no usage limits. A Developer's shares wait for an admin's approval, as [Approve share requests](../sharing/approve-share-requests.md) describes.
 
 ## Where to go next
 
-To give the person access to data and to the Agent, put them in a role: [Create a role](create-a-role.md) and [Give a role access to data](give-a-role-access-to-data.md). To help someone who has forgotten a password, read [Reset a password or two-factor sign-in](reset-a-password-or-two-factor.mdx).
+To give the person access to data and to the Agent, give them a role. Read [Create a role](create-a-role.md) and [Give a role access to data](give-a-role-access-to-data.md). To help a person who has forgotten a password, read [Reset a password or two-factor sign-in](reset-a-password-or-two-factor.mdx).

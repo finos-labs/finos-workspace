@@ -5,15 +5,15 @@ sidebar_position: 6
 
 # Widgets, reports and exports
 
-Some parts of the page draw in frames of their own, and some things the app creates outside the page. Your theme reaches each of them in a different way.
+Some parts of the page draw in frames of their own, and the app creates some content outside the page. Your theme reaches each of them in a different way.
 
 ## HTML and iframe widgets
 
-An HTML widget or an iframe widget shows a page that a backend serves. The page inherits nothing from the app, so its author styles it. FINOS Workspace sends `theme=dark` or `theme=light` with each request, and the page can choose its colors from it. Your brand reaches these widgets when their authors use your colors: [Style an HTML widget for both themes](../../tutorials/build-a-backend/style-an-html-widget.mdx) shows how, and [HTML documents](../../reference/css/html-documents.mdx) lists what the frame adds.
+An HTML widget or an iframe widget shows a page that a backend serves. The page inherits nothing from the app, so its author styles it. FINOS Workspace sends `theme=dark` or `theme=light` with each request, and the page can choose its colors from it. Your brand reaches these widgets when their authors use your colors. [Style an HTML widget for both themes](../../tutorials/build-a-backend/style-an-html-widget.mdx) shows how, and [HTML documents](../../reference/css/html-documents.mdx) lists what the frame adds.
 
 ## Plugin widgets
 
-A plugin widget receives the app's current theme as its `theme` trait: the brand color, the background and text colors, and the font, read from the page at that moment. A plugin that uses the trait follows your theme stylesheet and your presets with no work on your side. [Style a plugin widget](../../tutorials/plugins/style-a-plugin-widget.md) and [Plugin theme](../../reference/plugins/plugin-theme.mdx) describe it.
+A plugin widget receives the app's current theme as its `theme` trait. The trait holds the brand color, the background and text colors, and the font, read from the page at that moment. A plugin that uses the trait follows your theme stylesheet and your presets with no work on your side. [Style a plugin widget](../../tutorials/plugins/style-a-plugin-widget.md) and [Plugin theme](../../reference/plugins/plugin-theme.mdx) describe it.
 
 ## Reports, charts and tables from the Agent
 
@@ -25,6 +25,6 @@ When a user exports a dashboard or a widget as an image, the image carries "Expo
 
 ## Messages from FINOS Workspace
 
-FINOS Workspace sends no email. Notifications for admins, such as the creation of a new organization, go to a webhook that `ADMIN_NOTIFY_WEBHOOK_URL` names, with the sender and recipient in `ADMIN_NOTIFY_SENDER` and `ADMIN_NOTIFY_RECIPIENT`; the service behind the webhook decides how a message looks. The confirmation link of email signup, which is off unless `SIGNUP_ENABLED` is true, goes the same way, to `SIGNUP_WEBHOOK_URL` or to the class that `SIGNUP_MAILER` names. [Backend settings](../../reference/configuration/backend.mdx) lists them.
+FINOS Workspace sends no email. Notifications for admins, such as the creation of a new organization, go to a webhook that `ADMIN_NOTIFY_WEBHOOK_URL` names. `ADMIN_NOTIFY_SENDER` and `ADMIN_NOTIFY_RECIPIENT` hold the sender and the recipient. The service behind the webhook decides how a message looks. Email signup is off unless `SIGNUP_ENABLED` is true. Its confirmation link goes the same way, to `SIGNUP_WEBHOOK_URL` or to the class that `SIGNUP_MAILER` names. [Backend settings](../../reference/configuration/backend.mdx) lists them.
 
 Authenticator apps show the account of a user's two-factor sign-in under the issuer name "FINOS Workspace", which is in the code.

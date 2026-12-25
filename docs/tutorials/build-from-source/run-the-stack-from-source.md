@@ -7,7 +7,7 @@ sidebar_position: 1
 
 Build FINOS Workspace from a clone of the repository, start it on your own computer, set a password for the first administrator, and sign in. This stack is for trying code that is not released yet and for development. To run the released images without a clone, follow the [Quick Start](../../quick-start/index.mdx) with the tab **From Docker Hub**. A deployment runs the same images on your own platform and sets the same variables through that platform's configuration.
 
-At the end, the web app, the API, the background worker, the database and the AI agent are running, and you are signed in as an administrator.
+At the end, the web app, the API, the background worker, the database and the AI agent are running. You are signed in as an administrator.
 
 ## What you need
 
@@ -20,7 +20,7 @@ At the end, the web app, the API, the background worker, the database and the AI
 
 ## Clone the repository
 
-You set up, build and start the stack from a clone of the [FINOS Workspace repository](https://github.com/finos-labs/finos-workspace). It holds the source of the images, `docker-compose.yml`, which describes how the containers run together, and the script that writes the configuration. Clone it and go to its root folder, where the commands on this page run:
+You set up, build and start the stack from a clone of the [FINOS Workspace repository](https://github.com/finos-labs/finos-workspace). It holds the source of the images and the script that writes the configuration. It also holds `docker-compose.yml`, which describes how the containers run together. Clone it and go to its root folder, where the commands on this page run:
 
 ```bash
 git clone https://github.com/finos-labs/finos-workspace.git
@@ -65,9 +65,9 @@ The script takes these options:
 | `--config-only` | Writes only `config.toml`. |
 | `--sqlite` | Writes `envs/.env.sqlite` from `envs/.env.sqlite.example` in place of `envs/.env`, and no `agent/.env`. This stack does not read that file. |
 
-Unless you pass `--no-extra-admins`, `config.toml` names three administrators next to you: `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`. This stack runs with `MODE=local`, so the first start gives them the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`, for AI tools that sign in next to you. The stack publishes its ports on every network interface of your computer, so anyone who reaches port 3000 can sign in with them.
+Unless you pass `--no-extra-admins`, `config.toml` names three administrators in addition to you: `workspace-dev1@example.com`, `workspace-dev2@example.com` and `workspace-dev3@example.com`. This stack runs with `MODE=local`, so the first start gives them the known passwords `WorkspaceDev!1`, `WorkspaceDev!2` and `WorkspaceDev!3`. These accounts are for AI tools that sign in at the same time as you. The stack publishes its ports on every network interface of your computer, so anyone who reaches port 3000 can sign in with these accounts.
 
-The AI agent also needs a model. Open `agent/.env`, set `DEFAULT_MODEL` to a model in the form `<provider>:<model>` and set the key of that model's provider, such as `OPENAI_API_KEY`, and save the file. [Pick the providers](../../features/agent/choose-the-agent-model.mdx#pick-the-providers) lists the providers and their keys. The stack starts without them, but the Agent then answers "No model is configured" and tells you to set `DEFAULT_MODEL`.
+The AI agent also needs a model. Open `agent/.env` and set `DEFAULT_MODEL` to a model in the form `<provider>:<model>`. Set the key of that model's provider, such as `OPENAI_API_KEY`, and save the file. [Pick the providers](../../features/agent/choose-the-agent-model.mdx#pick-the-providers) lists the providers and their keys. The stack starts without them, but the Agent then answers "No model is configured" and tells you to set `DEFAULT_MODEL`.
 
 ## Start the stack
 
@@ -77,9 +77,9 @@ From the root of the clone, build and start everything:
 docker compose up --build
 ```
 
-The web app, the agent and its tools server are built for `linux/amd64`, because the Node base that they build on is released for that platform only. On a computer with Apple silicon the same command builds and runs them through emulation, which is slower but works. A native arm64 build of them needs a Node base released for arm64.
+The web app, the agent and its MCP server are built for `linux/amd64`, because their Node base is released for that platform only. On a computer with Apple silicon the same command builds and runs them through emulation, which is slower but works. A native arm64 build of them needs a Node base released for arm64.
 
-Compose builds the four images `workspace-api:local`, `workspace-web:local`, `workspace-agent:local` and `workspace-agent-mcp:local` from the clone, and starts MySQL, Valkey, the API, the worker, the web app, the agent and its tools server. The first build takes several minutes. The command keeps running and shows the logs of every container. The stack is ready when `docker compose ps`, run in a second terminal in the root of the clone, shows the API as healthy. The first start also creates the organization and the administrator that `config.toml` names. The administrator has no password yet.
+Compose builds the four images `workspace-api:local`, `workspace-web:local`, `workspace-agent:local` and `workspace-agent-mcp:local` from the clone. Then it starts MySQL, Valkey, the API, the worker, the web app, the agent and its MCP server. The first build takes several minutes. The command keeps running and shows the logs of every container. The stack is ready when `docker compose ps`, run in a second terminal in the root of the clone, shows the API as healthy. The first start also creates the organization and the administrator that `config.toml` names. The administrator has no password yet.
 
 You can now reach three addresses. The web app is on [http://localhost:3000](http://localhost:3000), the API is on [http://localhost:8000](http://localhost:8000) and the agent is on [http://localhost:7777](http://localhost:7777).
 
@@ -91,13 +91,13 @@ Open a second terminal in the root of the clone and run this command. It asks yo
 docker compose run --rm init python -m scripts.init_users --new-password <your-email>
 ```
 
-Use the same email address that you gave to the script. The password needs at least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character other than the underscore, and no spaces. Nothing prints, logs or stores the password in a file: it is in the database. You can run the command again at any time to set a new password, which ends every session of the account.
+Use the same email address that you gave to the script. The password needs at least 8 characters and cannot contain spaces. It also needs an uppercase letter, a lowercase letter, a number and a special character other than the underscore. The password is in the database. Nothing prints or logs it, or stores it in a file. You can run the command again at any time to set a new password, which ends every session of the account.
 
 ## Sign in
 
-Open [http://localhost:3000](http://localhost:3000). Enter your email address and the password, and select Login. You arrive on the Apps page, which is empty because no backend is connected yet.
+Open [http://localhost:3000](http://localhost:3000). Enter your email address and the password, and select Login. The Apps page opens. It is empty because no backend is connected yet.
 
-Look around before you continue. The sidebar on the left holds Apps, Connections, the Widgets and AI libraries, and your dashboards. Because you are an administrator, the main menu also offers Admin Portal, which opens the admin area at [http://localhost:3000/admin](http://localhost:3000/admin) on the Users page. Its sidebar offers Users, Roles and Access, Entities, Widgets, Apps, Theme and Account.
+The sidebar on the left holds Apps, Connections, the Widgets and AI libraries, and your dashboards. Because you are an administrator, the main menu also offers Admin Portal, which opens the admin area at [http://localhost:3000/admin](http://localhost:3000/admin) on the Users page. Its sidebar offers Users, Roles and Access, Entities, Widgets, Apps, Theme and Account.
 
 ## What you can set
 
@@ -111,7 +111,11 @@ The stack reads its settings from these places:
 | `.env` in the root of the clone, or your shell | The variables of `docker-compose.yml` in the next table |
 | `docker-compose.yml` | The images, the ports, the volumes, and the variables that it sets itself |
 
-`docker-compose.yml` sets these variables itself, and its values win over the files: for the API, the worker and the init step, `MODE` is `local`, `DB_HOST` is `mysql`, `REDIS_HOST` is `valkey`, `FOLDER_STORAGE_PATH` is `/opt/code/local_storage`, `WIDGET_PLUGINS_DIR` is `/opt/widget-plugins` and `DEFAULT_MCP_SERVERS` names the agent's MCP server. For the agent and its MCP server, it sets `WORKSPACE_API_URL`, `WORKSPACE_ORIGIN`, `WORKSPACE_PUBLIC_URL` and `REDIS_URL`, and for the agent also `AGENT_CORS_ORIGINS` and `AGENT_MCP_URL`.
+`docker-compose.yml` sets these variables itself, and its values override the values in the files:
+
+- For the API, the worker and the init step, `MODE` is `local`, `DB_HOST` is `mysql`, `REDIS_HOST` is `valkey`, `FOLDER_STORAGE_PATH` is `/opt/code/local_storage`, `WIDGET_PLUGINS_DIR` is `/opt/widget-plugins` and `DEFAULT_MCP_SERVERS` names the agent's MCP server.
+- For the agent and its MCP server, it sets `WORKSPACE_API_URL`, `WORKSPACE_ORIGIN`, `WORKSPACE_PUBLIC_URL` and `REDIS_URL`.
+- For the agent, it also sets `AGENT_CORS_ORIGINS` and `AGENT_MCP_URL`.
 
 `docker-compose.yml` reads these variables from `.env` in the root of the clone or from your shell:
 

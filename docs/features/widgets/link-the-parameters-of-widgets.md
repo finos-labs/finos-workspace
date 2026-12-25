@@ -5,13 +5,13 @@ sidebar_position: 5
 
 # Link the parameters of widgets
 
-This guide makes widgets on one dashboard share a parameter, so that a change of the value in one widget changes it in all of them. You link widgets with a group. A group has a name, a color and a value, and every widget that you add to it follows the value.
+This guide makes widgets on one dashboard share a parameter. A change of the value in one widget then changes it in all of them. You link widgets with a group. A group has a name, a color and a value, and every widget that you add to it follows the value.
 
 ## What you need
 
-You need a dashboard with at least two widgets that declare a parameter of the same name, for example two widgets that both have a `year` parameter. A parameter shows the link icon in its widget's header only when the dashboard offers something to link it to: another widget on the dashboard that declares a parameter of that name, or a group that already exists. When the parameters have lists of choices, more than half of the choices of the shorter list have to appear in the other list too. A dashboard of widgets whose parameters have different names has nothing to link.
+You need a dashboard with at least two widgets that declare a parameter of the same name. An example is two widgets that both have a `year` parameter. A parameter shows the link icon in its widget's header only when the dashboard has a link target for it. A link target is another widget on the dashboard that declares a parameter of that name, or a group that already exists. When the parameters have lists of choices, more than half of the choices of the shorter list have to appear in the other list too. A dashboard of widgets whose parameters have different names has nothing to link.
 
-You can change the value in a widget of a shared dashboard, but you cannot add or remove its widgets, so duplicate the dashboard first when you want to build groups on it, as [Share a dashboard](../sharing/share-a-dashboard.md#what-the-recipient-sees) describes.
+You can change the value in a widget of a shared dashboard, but you cannot add or remove its widgets. When you want to build groups on it, duplicate the dashboard first, as [Share a dashboard](../sharing/share-a-dashboard.md#what-the-recipient-sees) describes.
 
 ## Create a group
 
@@ -35,11 +35,11 @@ In the menu Groups, select the colored square in front of a group and pick a col
 
 ## See and hide the groups
 
-At the bottom right of a dashboard is a small toolbar. Point at it and it opens up. Its first button shows or hides the group labels and indicators in the dashboard, and the shortcut Ctrl+G, or Cmd+G on a Mac, does the same. The menu of the dashboard in the sidebar has the matching item Hide grouping or Show grouping. While the labels are hidden, a parameter that belongs to a group has no menu. It shows a tooltip that says that the parameter is associated with a group and that changing it changes the group, and the border of the parameter takes the group's color when you point at it.
+At the bottom right of a dashboard is a small toolbar. It opens when you point at it. Its first button shows or hides the group labels and indicators in the dashboard. The shortcut Ctrl+G, or Cmd+G on a Mac, does the same. The menu of the dashboard in the sidebar has the matching item Hide grouping or Show grouping. While the labels are hidden, a parameter that belongs to a group has no menu. It shows a tooltip that says that the parameter is associated with a group and that changing it changes the group. The border of the parameter takes the group's color when you point at it.
 
-The arrow next to the first button opens Manage groups, a list of every group of the dashboard and its kind, with a button to delete each of them. If no group exists, the list says "No groups available".
+The arrow next to the first button opens Manage groups. This list shows every group of the dashboard and its kind, with a button to delete each group. If no group exists, the list says "No groups available".
 
-The toolbar shows only while the setting Quick add toolbar is ticked, as [Change your settings](../account/change-your-settings.md) describes. When you have unticked it, the toolbar and its Manage groups list are gone, and the shortcut and the menu item of the dashboard still show and hide the group labels.
+The toolbar shows only while the setting Quick add toolbar is ticked, as [Change your settings](../account/change-your-settings.md) describes. When the setting is not ticked, the toolbar and its Manage groups list do not show. The shortcut and the menu item of the dashboard still show and hide the group labels.
 
 ## Delete a group
 
@@ -47,4 +47,4 @@ Point at a group in either menu and select the trash icon. FINOS Workspace delet
 
 ## Keep the groups in an app
 
-A dashboard that you save as an app keeps its groups, so a dashboard that someone creates from the app starts with the same links. A backend can also ship an app whose layout names groups, as [the schema of `apps.json`](../../reference/schemas/apps-json.mdx) describes.
+A dashboard that you save as an app keeps its groups. A dashboard that a user creates from the app therefore starts with the same links. A backend can also ship an app whose layout names groups, as [the schema of `apps.json`](../../reference/schemas/apps-json.mdx) describes.

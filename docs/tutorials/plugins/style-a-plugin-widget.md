@@ -5,9 +5,9 @@ sidebar_position: 6
 
 # Style a plugin widget for both themes
 
-Make a plugin look right in the light and the dark theme. The module marks its root element with the mode, and the stylesheet does the rest.
+Make a plugin look right in the light and the dark theme. The module marks its root element with the mode, and the stylesheet sets the colors for that mode.
 
-A plugin draws in a sandboxed frame with its own stylesheets. The host tells the module which theme is active through the `theme` trait, and it pushes a `change:theme` event whenever the theme changes.
+A plugin draws in a sandboxed frame with its own stylesheets. The host tells the module which theme is active through the `theme` trait, and it sends a `change:theme` event whenever the theme changes.
 
 ## 1. List the stylesheet
 

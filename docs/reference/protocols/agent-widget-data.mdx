@@ -8,14 +8,14 @@ import { SettingConstant, WebAppValue } from "@site/src/components/Reference/con
 
 # Widget data for the agent
 
-A language model can only read a widget's data after somebody has fetched it, and the agent does not fetch it from the widget's backend. The browser asks the FINOS Workspace API, which calls the backend with the connection's credentials, and the agent turns what comes back into something the model can read: a table that it queries with SQL, a piece of text, an image, or a document that it searches. This page follows one read from the model's tool call to the events that the user sees, and it states the shape of every message on the way. The [agent query protocol](agent-query.mdx) describes the request and the events that surround it. The code is `agent/src/agent/loop.ts`, `agent/src/agent/round-trip.ts`, `agent/src/widgets/parse.ts` and `frontend/src/components/AI/hooks/useFunctionCall.tsx`.
+A language model can read a widget's data only after it is fetched, and the agent does not fetch it from the widget's backend. The browser asks the FINOS Workspace API, which calls the backend with the connection's credentials. The agent turns the response into something that the model can read: a table that it queries with SQL, a piece of text, an image, or a document that it searches. This page follows one read from the model's tool call to the events that the user sees. It states the shape of every message on the way. The [agent query protocol](agent-query.mdx) describes the request and the events that surround it. The code is `agent/src/agent/loop.ts`, `agent/src/agent/round-trip.ts`, `agent/src/widgets/parse.ts` and `frontend/src/components/AI/hooks/useFunctionCall.tsx`.
 
 ## The sequence
 
 Fetching widget data takes two requests to the agent. A search of the fetched source makes a further MCP round trip.
 
-1. The browser posts the question. The model calls its tool `get_widget_data`. The agent checks its cache, and for every widget that is not in it, the agent ends the response with a `copilotFunctionCall` event named `get_widget_data`.
-2. The browser fetches the data of each widget through the API and posts the conversation again, with an `ai` message that records the call and a `tool` message that holds the data. The agent reads the data, gives it to the model, and the model can answer or query a table or indexed source.
+1. The browser posts the question. The model calls its tool `get_widget_data`. The agent checks its cache. For the widgets that are not in the cache, the agent ends the response with a `copilotFunctionCall` event named `get_widget_data`.
+2. The browser fetches the data of each widget through the API and posts the conversation again. The new request has an `ai` message that records the call and a `tool` message that holds the data. The agent reads the data and gives it to the model. The model can then answer, or query a table or indexed source.
 
 One call can name several widgets. The agent asks for all the widgets that are not cached in a single function call, and the browser answers with one entry for each, in the same order.
 
@@ -25,24 +25,24 @@ The model sees one tool for widget data, `get_widget_data`, with two arguments.
 
 | Argument | Meaning |
 |---|---|
-| `widgets` | A list of the widgets to load. Each item has a `widget_uuid`, which is the widget's `uuid` as the widget list in the prompt or the result of `search_widgets` shows it, and optionally `input_args`, an object of parameter values that override the widget's current ones. |
+| `widgets` | A list of the widgets to load. Each item has a `widget_uuid`, which is the widget's `uuid` as the widget list in the prompt or the result of `search_widgets` shows it. An item can also have `input_args`, an object of parameter values that override the widget's current ones. |
 | `display_summary` | An optional short progress line that every tool of the agent accepts. For this tool the agent does not show it, because the status update names the widgets instead. |
 
-Before it makes a request, the agent applies the overrides. A name in `input_args` that the widget declares as a parameter replaces that parameter's current value. A name that the widget does not declare is kept as it is. The call that the agent emits then carries a value for every parameter of the widget, which is the current value or else the default, together with the extra names.
+Before it makes a request, the agent applies the overrides. A name in `input_args` that the widget declares as a parameter replaces that parameter's current value. A name that the widget does not declare is kept as it is. The call that the agent emits then carries a value for every parameter of the widget, together with the extra names. The value of a parameter is the current value or else the default.
 
-Three things can go wrong before the call is emitted.
+Three problems can occur before the call is emitted.
 
 | Situation | What the agent does |
 |---|---|
-| The arguments do not fit the schema. | The agent sends a `WARNING` status update with the message `Input rejected` and the problem in `details`, for example `widgets.0.widget_uuid: Invalid input: expected string, received number`. It then ends the answer with a text that names the problem and the shape that the tool expects: `get_widget_data arguments invalid at widgets.0.widget_uuid: ... Expected shape: { widgets: [{ widget_uuid: string, input_args?: object }] }.` |
+| The arguments do not fit the schema. | The agent sends a `WARNING` status update with the message `Input rejected` and the problem in `details`, for example `widgets.0.widget_uuid: Invalid input: expected string, received number`. It then ends the answer with a text. The text names the problem and the shape that the tool expects: `get_widget_data arguments invalid at widgets.0.widget_uuid: ... Expected shape: { widgets: [{ widget_uuid: string, input_args?: object }] }.` |
 | No `widget_uuid` names a widget of the request. | The answer is `I couldn't find the requested widgets.` |
 | Some `widget_uuid` values name a widget and others do not. | The agent loads the widgets that it found and does not mention the others. |
 
-A widget that is on the user's dashboard has a `uuid` of its own. A widget of the catalog that is not on the dashboard has none, and the agent uses its `widget_id` in place of the `uuid`, so two backends that use the same widget id can collide. The first widget with that identifier is the one that is loaded.
+A widget that is on the user's dashboard has a `uuid` of its own. A widget of the catalog that is not on the dashboard has none. The agent uses its `widget_id` in place of the `uuid`, so two backends that use the same widget id can collide. The first widget with that identifier is the one that is loaded.
 
 ## The kept data
 
-The agent keeps the data that it has read, so that a question which needs the same widget again does not make the browser fetch it a second time. Widget data is kept for <AgentLimit name="widgetDataCacheSeconds" unit="min" /> under the user, the chat and the pair of the widget's `uuid` and its parameter values. The rows of every table that was loaded are kept for <AgentLimit name="rowsCacheSeconds" unit="min" />, so that a later question in the chat can query them. A cached read produces the status update `Using cached "<name>" data.` in place of `Loaded "<name>" data.`, and when every requested widget was cached, the agent tells the model that the data is already loaded and withdraws the tool for that step.
+The agent keeps the data that it has read. A question that needs the same widget again therefore does not make the browser fetch it a second time. Widget data is kept for <AgentLimit name="widgetDataCacheSeconds" unit="min" /> under the user, the chat and the pair of the widget's `uuid` and its parameter values. The rows of every table that was loaded are kept for <AgentLimit name="rowsCacheSeconds" unit="min" />, so that a later question in the chat can query them. A cached read produces the status update `Using cached "<name>" data.` in place of `Loaded "<name>" data.`. When every requested widget was cached, the agent tells the model that the data is already loaded and withdraws the tool for that step.
 
 The widget cache and SQL rows use the shared Valkey or Redis store. Indexed sources follow the MCP server’s separate retention policy. Without `REDIS_URL`, the agent fetches widget data again when it needs it. The MCP server can still reuse indexes in its bounded process cache. A request without an `X-Trace-Id` header has no chat to file the data under, so it does not use the cache either.
 
@@ -73,9 +73,14 @@ The [extra state](agent-query.mdx#extra-state) comes back unchanged in the `tool
 
 The browser answers each data source in turn, and it never fails the whole call because one source failed. It first tries to answer from what the dashboard already holds. If that does not apply, it fetches the data according to the source's `origin`.
 
-**Data that a widget already holds.** Every widget card on the open dashboard reports the data that it has loaded. When the request names a widget of that dashboard with the same backend, widget id and parameter values, and the card holds data, the browser returns that data as the card holds it and makes no request to the backend. This applies to every origin except `the backend`. A widget that has not loaded yet, whose parameters differ, or that is not on the dashboard is fetched instead.
+**Data that a widget already holds.** Every widget card on the open dashboard reports the data that it has loaded. The browser returns that data as the card holds it, and makes no request to the backend, when both of these conditions are true:
 
-**A widget of a connected backend.** For any origin other than `the backend` and `Workspace`, the browser looks up the widget's definition, builds the same request that the widget itself would make from its endpoint, method and parameters, and sends it to the FINOS Workspace API, which calls the backend and adds the credentials of the user's own connection to that backend, or of a backend that one of the user's roles shares. The request does not carry the host parameter `theme` that [Widget requests](widget-requests.mdx) describes. It also refuses to send a parameter that the widget does not declare, and it applies the widget's `data.dataKey` to a JSON response. A widget that sets `raw` is asked for its rows, as [Widget rows](raw-rows.md) describes. The response is read as follows.
+- The request names a widget of that dashboard with the same backend, widget id and parameter values.
+- The card holds data.
+
+This applies to every origin except `the backend`. A widget that has not loaded yet, whose parameters differ, or that is not on the dashboard is fetched instead.
+
+**A widget of a connected backend.** For any origin other than `the backend` and `Workspace`, the browser finds the widget's definition. It builds the same request that the widget itself would make from its endpoint, method and parameters, and sends it to the FINOS Workspace API. The API calls the backend. It adds the credentials of the user's own connection to that backend, or of a backend that one of the user's roles shares. The request does not carry the host parameter `theme` that [Widget requests](widget-requests.mdx) describes. The browser also refuses to send a parameter that the widget does not declare, and it applies the widget's `data.dataKey` to a JSON response. A widget that sets `raw` is asked for its rows, as [Widget rows](raw-rows.md) describes. The response is read as follows.
 
 | The response | What the browser returns |
 |---|---|
@@ -84,9 +89,9 @@ The browser answers each data source in turn, and it never fails the whole call 
 | HTML, or other text returned by a widget whose type is `html` | The text, marked `parse_as: html`. |
 | Anything else that is not JSON | The text, marked `parse_as: text`. |
 
-**A file that the user uploaded.** The origin of an uploaded file is `the backend`. The browser asks the FINOS Workspace API for a link to the file that is valid for at most <SettingConstant name="presignedUrlMaxSeconds" unit="min" /> and returns the link with the file's extension and name. The reader downloads the file when its contents are needed. A searchable source sends the signed link directly to the MCP server.
+**A file that the user uploaded.** The origin of an uploaded file is `the backend`. The browser asks the FINOS Workspace API for a link to the file. The link is valid for at most <SettingConstant name="presignedUrlMaxSeconds" unit="min" />. The browser returns the link with the file's extension and name. The reader downloads the file when its contents are needed. A searchable source sends the signed link directly to the MCP server.
 
-**A widget that the FINOS Workspace provides.** The origin `Workspace` covers the widgets that the app provides itself, such as the iframe widget and the notes, tables and pages that the Agent adds to a dashboard, and the sub-widgets of an iframe widget, whose identifier has the form `<parent uuid>::iframe::<sub-widget id>`. The browser returns what the dashboard holds for the widget, or the rows or HTML that the widget stored, or, for an iframe sub-widget, the answer of the page through the [iframe widget protocol](iframe-widget.mdx).
+**A widget that the FINOS Workspace provides.** The origin `Workspace` covers the widgets that the app provides itself, such as the iframe widget. It covers the notes, tables and pages that the Agent adds to a dashboard. It also covers the sub-widgets of an iframe widget, whose identifier has the form `<parent uuid>::iframe::<sub-widget id>`. The browser returns what the dashboard holds for the widget, or the rows or HTML that the widget stored. For an iframe sub-widget, it returns the answer of the page through the [iframe widget protocol](iframe-widget.mdx).
 
 **A chat artifact.** An agent that advertises `artifact_retrieval` receives references for the chat’s text, HTML and plugin artifacts. Each reference has origin `Workspace` and widget ID `chat-artifact:<encoded chat UUID>:<encoded artifact UUID>`. The browser resolves a read in the originating chat, including when that chat is in the background. HTML and Markdown keep their original UTF-8 markup. A plugin artifact may supply rows, typed media or a structured specification and configuration. Older agents continue receiving their inline text and HTML context.
 
@@ -133,10 +138,10 @@ An item has either a `content` string or a `url`, and it may have a `data_format
 | `{"content": "<JSON text>"}` | A JSON response. A list of objects, an object or a single value is written as JSON text and has no `data_format`. |
 | `{"content": "<text>", "data_format": {"data_type": "object", "parse_as": "text"}}` | A response that is not JSON. |
 | `{"content": "<HTML>", "data_format": {"data_type": "object", "parse_as": "html"}}` | An HTML response or a widget of type `html`. |
-| `{"content": "<text>", "data_format": {"data_type": "object", "parse_as": "text"}}` | A JSON object whose only field holds a string, with that string as the text, and a JSON list in which every element is such an object, with one item for each element. |
+| `{"content": "<text>", "data_format": {"data_type": "object", "parse_as": "text"}}` | A JSON object whose only field holds a string, with that string as the text. Also a JSON list in which every element is such an object, with one item for each element. |
 | `{"url": "<link>", "data_format": {"data_type": "pdf", "filename": "report.pdf"}, "expiration": 1793054000000}` | A file that the user uploaded. `data_type` is the file's extension, one of `pdf`, `jpg`, `jpeg`, `png`, `webp`, `gif`, `svg`, `csv`, `md`, `txt`, `xlsx`, `docx` and `html`. `expiration` is the time at which the link expires, in milliseconds since 1970, taken from the link's `Expires` parameter. |
 
-A JSON object whose fields are one string and a list named `extra_citations` becomes a text item, and the list moves to the entry's `extra_citations`, which are the sources that the widget names for itself. An entry that the browser built from text or HTML carries `extra_citations`, normally an empty list, and an entry that holds only JSON text carries none.
+A JSON object whose fields are one string and a list named `extra_citations` becomes a text item. The list moves to the entry's `extra_citations`, which are the sources that the widget names for itself. An entry that the browser built from text or HTML carries `extra_citations`, normally an empty list. An entry that holds only JSON text carries none.
 
 A backend may return a typed `content` or `url` item, or an `items` array in the same envelope. The browser preserves valid items and their `data_format`. A plugin file carries `file.name`, `file.mime` and `file.base64`. The browser converts supported binary media into typed content items. Direct text and HTML responses carry a `parse_as` value chosen from the response and widget type.
 
@@ -151,7 +156,7 @@ When the browser cannot read a data source, the entry for that source is an erro
 | `error_type` | Cause |
 |---|---|
 | `gateway_error` | The backend, or the API when it refuses the request, answered with a status other than 2xx. An unavailable file service or an incomplete signed-link response also produces a gateway error. The `content` names the endpoint path and the status, and it holds the first <WebAppValue of="gatewayErrorBodyChars" /> characters of the response body. |
-| `not_found` | The widget is not in the catalog and the dashboard holds nothing for it, the widget is a navigation tab, a parameter in `input_args` is not declared by the widget. A message for an undeclared parameter is `input_args names no param of this widget: quarter. Its params are: year.` |
+| `not_found` | The widget is not in the catalog and the dashboard holds nothing for it. Or the widget is a navigation tab, or a parameter in `input_args` is not declared by the widget. A message for an undeclared parameter is `input_args names no param of this widget: quarter. Its params are: year.` |
 | `unexpected_error` | Anything else, including a network failure. The `content` is the error's message. |
 
 ## How the agent reads the reply
@@ -173,7 +178,7 @@ A query sends each new source in the hidden `x-agent-documents` argument. Parame
 
 ### A table
 
-A non-empty list of objects becomes a table that the model queries with `execute_sql`, `peek_table` and `create_artifact`. The table is named after the widget: the name in lowercase with every character other than a letter, a digit and an underscore replaced by an underscore, and `col_` in front of a name that starts with a digit. When one call loads the same widget with different parameter values, each table's name also carries the values. A column gets the same treatment as a name, and a repeated column name gets a number. Columns can appear in any row. Columns with numeric values use `INTEGER` or `REAL`. A column with both numbers and text uses `ANY` to preserve each value’s type, including identifiers with leading zeros. SQL tools send at most <AgentLimit name="sqlPreviewChars" /> characters of JSON rows or values per preview. A truncated query result reports both the total row count and the number of complete rows shown. A table with up to <AgentLimit name="maxSqlRows" /> rows can be queried in full. For larger tables, the agent reports the source row count and offers a labeled preview. To aggregate or join those tables, first filter or aggregate at the data source. The agent keeps at most <AgentLimit name="maxCachedRows" /> rows per table for the chat.
+A non-empty list of objects becomes a table that the model queries with `execute_sql`, `peek_table` and `create_artifact`. The table is named after the widget. The name is in lowercase, and an underscore replaces every character other than a letter, a digit and an underscore. A name that starts with a digit gets `col_` in front of it. When one call loads the same widget with different parameter values, each table's name also carries the values. A column gets the same treatment as a name, and a repeated column name gets a number. Columns can appear in any row. Columns with numeric values use `INTEGER` or `REAL`. A column with both numbers and text uses `ANY` to preserve each value’s type, including identifiers with leading zeros. SQL tools send at most <AgentLimit name="sqlPreviewChars" /> characters of JSON rows or values per preview. A truncated query result reports both the total row count and the number of complete rows shown. A table with up to <AgentLimit name="maxSqlRows" /> rows can be queried in full. For larger tables, the agent reports the source row count and offers a labeled preview. To aggregate or join those tables, first filter or aggregate at the data source. The agent keeps at most <AgentLimit name="maxCachedRows" /> rows per table for the chat.
 
 The model is told the table's name, its columns with their types and the first five rows, in a message like this one:
 
@@ -205,13 +210,13 @@ The user sees the table as well. The status update `Loaded "<name>" data.` carri
 
 ### Text and media
 
-Text, which includes HTML, goes to the model under the heading `--- <name> (uuid: <uuid>) ---`, after the line of parameter values when there are any, and the agent does not strip the markup. The agent cuts a text at <AgentLimit name="maxInlineTextChars" /> characters and appends `[… N more characters are not shown]`. A text is never shown in the chat as an artifact. Its status update carries only details of the read: the backend, the widget's name and parameters, its `uuid`, the number of characters and the number of media parts.
+Text, which includes HTML, goes to the model under the heading `--- <name> (uuid: <uuid>) ---`, after the line of parameter values when there are any. The agent does not remove the markup. The agent cuts a text at <AgentLimit name="maxInlineTextChars" /> characters and appends `[… N more characters are not shown]`. A text is never shown in the chat as an artifact. Its status update carries only details of the read. These are the backend, the widget's name and parameters, its `uuid`, the number of characters and the number of media parts.
 
-A direct raster image goes to the model after the heading `--- <name> [media] ---`. A widget that sets `raw` answers with its rows in place of its HTML or chart, as [Widget rows](raw-rows.md) describes, so that the model reads numbers and not markup.
+A direct raster image goes to the model after the heading `--- <name> [media] ---`. A widget that sets `raw` answers with its rows in place of its HTML or chart, as [Widget rows](raw-rows.md) describes. The model therefore reads numbers and not markup.
 
 ### When nothing usable comes back
 
-An entry that has no items, or only items without content, adds nothing. When some entries add something, the agent goes on with them and does not tell the model about the others. When none of them does, the agent does not call the model again. It sends a status update of type `WARNING` with the message `get_widget_data: no usable data returned` and the text of the first error, and it ends the answer with a fixed sentence:
+An entry that has no items, or only items without content, adds nothing. When some entries add something, the agent goes on with them and does not tell the model about the others. When none of them does, the agent does not call the model again. It sends a status update of type `WARNING` with the message `get_widget_data: no usable data returned` and the text of the first error. It then ends the answer with a fixed sentence:
 
 ```
 event: copilotStatusUpdate
@@ -221,11 +226,11 @@ event: copilotMessageChunk
 data: {"delta":"The widget data request returned no usable data: Fetching data for widget 'orders_missing' ..."}
 ```
 
-When there is no error text, the sentence is `No values were returned for the requested widget data.` the agent also forgets the kept table of every widget that was requested, so that a later question in the chat does not query rows from before the failed read.
+When there is no error text, the sentence is `No values were returned for the requested widget data.` The agent also discards the kept table of every widget that was requested, so that a later question in the chat does not query rows from before the failed read.
 
 ### The events that the reply produces
 
-After the model has read the data it answers, and the response carries, in this order, a status update for each widget, the answer, the citations and, when the feature is on, the suggestions. A table read produces this:
+After the model has read the data, it answers. The response carries, in this order, a status update for each widget, the answer, the citations and, when the feature is on, the suggestions. A table read produces this:
 
 ```
 event: copilotStatusUpdate
@@ -238,10 +243,10 @@ event: copilotCitationCollection
 data: {"citations":[{"id":"786fc173-fc5d-5d88-b518-1b9a6aba36d8","source_info":{"type":"widget","uuid":"786fc173-fc5d-5d88-b518-1b9a6aba36d8","origin":"Sales demo","widget_id":"orders","name":"Orders as rows","description":"JSON array of objects","metadata":{"input_args":{},"widget_uuid":"891acdc9-d893-47b8-82ce-4ff573db84a2"},"citable":true},"details":[{"Source type":"widget","Origin":"Sales demo","Data source":"Orders as rows"}],"signature":""}]}
 ```
 
-The citation of a widget is added when its data is read, whether or not the model's answer names it. Its `id` and `source_info.uuid` are derived from the widget's `uuid` and the parameter values, so the same read always has the same id, and `metadata` holds the widget's own `uuid` and the parameters that fetched the data, which is what lets the web app scroll to the widget and show the values. Parameters whose value is null or empty are left out. Each distinct set of parameter values is a citation of its own, and every parameter that is kept appears in `details`. The citation of an uploaded file has the file's name, and its extension when known, in `details` in place of the widget's origin and name.
+The citation of a widget is added when its data is read, whether or not the model's answer names it. Its `id` and `source_info.uuid` are derived from the widget's `uuid` and the parameter values, so the same read always has the same id. `metadata` holds the widget's own `uuid` and the parameters that fetched the data. These let the web app scroll to the widget and show the values. Parameters whose value is null or empty are left out. Each distinct set of parameter values is a citation of its own, and every parameter that is kept appears in `details`. The citation of an uploaded file has the file's name, and its extension when known, in `details` in place of the widget's origin and name.
 
 ## When the FINOS Workspace's tools are offered
 
-When the request carries the tools of the FINOS Workspace's MCP server, the model does not get the tool described above. It gets the FINOS Workspace's own tool `get_widget_data`, which takes an `origin`, a `widget_id`, the parameter values in `data_args` and optionally a `widget_uuid`. Calling it is an `execute_agent_tool` function call like any other, and the browser runs it through the [FINOS Workspace bridge](workspace-bridge.mdx), which fetches the data in the way described above. The browser's answer is the JSON text of a bridge result, `{"ok": true, "command": "get_widget_data", "request_id": null, "message": "Widget data fetched.", "data": [...]}`, where `data` holds the same entries as a reply to `get_widget_data`, with one difference. The bridge parses an item's `content` when it is JSON text, so a list of rows arrives as a list and not as a string.
+When the request carries the tools of the FINOS Workspace's MCP server, the model does not get the tool described above. It gets the FINOS Workspace's own tool `get_widget_data`, which takes an `origin`, a `widget_id`, the parameter values in `data_args` and optionally a `widget_uuid`. Calling it is an `execute_agent_tool` function call like any other. The browser runs it through the [FINOS Workspace bridge](workspace-bridge.mdx), which fetches the data in the way described above. The browser's answer is the JSON text of a bridge result, `{"ok": true, "command": "get_widget_data", "request_id": null, "message": "Widget data fetched.", "data": [...]}`. Its `data` holds the same entries as a reply to `get_widget_data`, with one difference. The bridge parses an item's `content` when it is JSON text, so a list of rows arrives as a list and not as a string.
 
-The agent recognizes the result by the tool's name. A tool whose name is `get_widget_data` or ends in `_get_widget_data` is the widget-data tool, and the one of the server `workspace` is preferred. The agent rewrites a result with `ok` set to `true` and a list in `data` into a `get_widget_data` message, writing any `content` that is not a string back as JSON text and looking the widget up by `widget_uuid` or else by `origin` and `widget_id`. From there it reads the message exactly as it reads the reply to its own call: the same tables, the same status updates and the same citations. A result with any other form is read as the result of an ordinary tool, as [Tool results](agent-tool-results.mdx) describes.
+The agent recognizes the result by the tool's name. A tool whose name is `get_widget_data` or ends in `_get_widget_data` is the widget-data tool, and the one of the server `workspace` is preferred. The agent rewrites a result with `ok` set to `true` and a list in `data` into a `get_widget_data` message. It writes any `content` that is not a string back as JSON text. It finds the widget by `widget_uuid` or else by `origin` and `widget_id`. From there it reads the message exactly as it reads the reply to its own call. The tables, the status updates and the citations are the same. A result with any other form is read as the result of an ordinary tool, as [Tool results](agent-tool-results.mdx) describes.

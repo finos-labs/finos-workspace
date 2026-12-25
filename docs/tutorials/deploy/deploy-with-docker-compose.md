@@ -5,7 +5,7 @@ sidebar_position: 1
 
 # Deploy with Docker Compose
 
-Docker Compose runs FINOS Workspace on a single server. That suits a pilot, a test environment or a small team. Everything runs on that one machine, so when it goes down, Workspace goes down with it. If Workspace has to keep running when a machine fails, use [Kubernetes](deploy-on-kubernetes.mdx) instead.
+Docker Compose runs FINOS Workspace on a single server. That suits a pilot, a test environment or a small team. Everything runs on that one machine, so when the machine stops, FINOS Workspace stops too. If FINOS Workspace has to keep running when a machine fails, use [Kubernetes](deploy-on-kubernetes.mdx) instead.
 
 This guide follows [Production setup](production-setup.mdx), so read that page first.
 
@@ -33,7 +33,7 @@ workspace/
 
 ### .env
 
-`.env` holds the image names, the three addresses and the MySQL passwords. `compose.yaml` hands them to every service that needs them, so you set each one in one place:
+`.env` holds the image names, the three addresses and the MySQL passwords. `compose.yaml` passes them to every service that needs them, so you set each one in one place:
 
 ```bash
 BACKEND_IMAGE=finos/workspace-backend:<version>
@@ -49,7 +49,7 @@ MYSQL_ROOT_PASSWORD=<a random password>
 MYSQL_PASSWORD=<another random password>
 ```
 
-Set `<version>` to the tag of a [release](https://github.com/finos-labs/finos-workspace/releases), including its leading `v`. The four images of a release share that tag. Pin it: the tag `latest` moves to every new release, pre-releases included, so `docker compose pull` could upgrade you without your choosing to. If you build your own images, put your registry in front of the names, as in `<registry>/workspace-backend:<version>`.
+Set `<version>` to the tag of a [release](https://github.com/finos-labs/finos-workspace/releases), including its leading `v`. The four images of a release share that tag. Pin it: the tag `latest` moves to every new release, pre-releases included, so `docker compose pull` could upgrade your deployment when you did not intend it. If you build your own images, put your registry in front of the names, as in `<registry>/workspace-backend:<version>`.
 
 MySQL reads the two passwords once, on its very first start, when it creates the database. Changing them in `.env` after that does not change them in MySQL, and the init step then fails with `Access denied`. [Change a database password](#change-a-database-password) shows how to change one.
 
@@ -330,15 +330,15 @@ volumes:
   storage:
 ```
 
-A few things about this file:
+Notes on this file:
 
 - The project is called `finos-workspace`. That keeps its containers and volumes apart from the repository's local stack, which is called `workspace`, if both ever run on one machine.
 - The web app, the API and the agent listen on `127.0.0.1` for your reverse proxy. The other services cannot be reached from outside the server.
 - The addresses and the database passwords come from `.env`, so the services always agree on them.
 - `user_create.json` and `config.toml` are mounted with `create_host_path: false`. When one of them is missing, `docker compose up` stops with `bind source path does not exist` and names the file, instead of putting an empty folder in its place.
-- The init step runs as `root` because it writes `user_create.json` on the server. The API and the worker read that file to know which role to give new people. The backend image has no shell, so the init step starts a short Python program that runs its three actions, instead of a shell command.
+- The init step runs as `root` because it writes `user_create.json` on the server. The API and the worker read that file to know which role to give new users. The backend image has no shell, so the init step starts a short Python program that runs its three actions, instead of a shell command.
 - Every container except the init step drops all Linux capabilities and turns off privilege escalation.
-- The agent gets 30 seconds to stop (`stop_grace_period`). When it is told to stop, it waits up to 25 seconds for the answers in progress to finish, as `AGENT_SHUTDOWN_GRACE_SECONDS` sets, while Compose stops a container after 10 seconds unless told otherwise. Without this line, an upgrade would cut off an answer in progress.
+- The agent gets 30 seconds to stop (`stop_grace_period`). When it is told to stop, it waits up to 25 seconds for the answers in progress to finish, as `AGENT_SHUTDOWN_GRACE_SECONDS` sets. Compose stops a container after 10 seconds unless you set another time. Without this line, an upgrade would therefore interrupt an answer in progress.
 - The agent and its MCP server run with the [limits for the containers](production-setup.mdx#lock-down-the-containers) from Production setup.
 
 ## Start it
@@ -358,7 +358,7 @@ A few things about this file:
    docker compose ps
    ```
 
-   On the first start, the init step creates the database tables, the organization and its administrator, and then exits. Next the API and the worker start, and then the agent and the web app. Workspace is ready when `docker compose ps` shows the API and the agent as `healthy`.
+   On the first start, the init step creates the database tables, the organization and its administrator, and then exits. Next the API and the worker start, and then the agent and the web app. FINOS Workspace is ready when `docker compose ps` shows the API and the agent as `healthy`.
 
 3. Give the administrator a password:
 
@@ -370,7 +370,7 @@ A few things about this file:
 
 Running `docker compose up -d` again later is safe. The init step runs again, finds everything in place and changes nothing.
 
-Every service except the init step has `restart: unless-stopped`, so the stack comes back by itself after the server reboots, as long as Docker starts with the server.
+Every service except the init step has `restart: unless-stopped`. The stack therefore starts again automatically after the server reboots, as long as Docker starts with the server.
 
 ### When the init step fails
 
@@ -399,13 +399,13 @@ A line with `AGENT_METERING_TOKEN is required` means that `agent.env` has no met
 
 ### When every question fails
 
-If every question to the agent fails with status 503 and the message "The FINOS Workspace API is not available", while `docker compose ps` shows the agent as healthy, the API has refused the agent's metering token. The agent's log names the reason:
+Every question to the agent can fail with status 503 and the message "The FINOS Workspace API is not available", while `docker compose ps` shows the agent as healthy. In this case, the API has refused the agent's metering token. The agent's log names the reason:
 
 ```bash
 docker compose logs agent
 ```
 
-Look for the line "The FINOS Workspace API refused this agent's metering token". After it comes the reason: "The metering token has expired", or "Invalid metering token", which is what a token shows after `JWT_SECRET` has changed. Create a new token as the first step of [Start it](#start-it) shows, put it into `agent.env` and run `docker compose up -d` again.
+Find the line "The FINOS Workspace API refused this agent's metering token". The reason comes after it: "The metering token has expired" or "Invalid metering token". The second reason appears after `JWT_SECRET` has changed. Create a new token as the first step of [Start it](#start-it) shows, put it into `agent.env` and run `docker compose up -d` again.
 
 ## Put TLS in front
 
@@ -419,7 +419,7 @@ Point your reverse proxy at the three ports on `127.0.0.1`:
 
 Make the proxy pass on the address of each client in `X-Forwarded-For` and the scheme of the request in `X-Forwarded-Proto`. The API counts its rate limits per client address and reads that address from `X-Forwarded-For`. Without the header, every user shares the address of the proxy, and its limits.
 
-The agent streams its answers, so the proxy must keep an idle connection to the agent open while a model call runs. [What the load balancer and the platform allow](run-the-agent-on-several-replicas.mdx#what-the-load-balancer-and-the-platform-allow) gives the timeout. Check the size limit of the proxy too: the agent accepts a request of up to 64 MB by default, as `AGENT_MAX_BODY_MB` sets, and nginx refuses anything over 1 MiB unless you raise `client_max_body_size` for the agent's name. Then go through the checks in [Production setup](production-setup.mdx#check-that-it-works).
+The agent streams its answers, so the proxy must keep an idle connection to the agent open while a model call runs. [What the load balancer and the platform allow](run-the-agent-on-several-replicas.mdx#what-the-load-balancer-and-the-platform-allow) gives the timeout. Check the size limit of the proxy too. The agent accepts a request of up to 64 MB by default, as `AGENT_MAX_BODY_MB` sets. nginx refuses anything over 1 MiB unless you raise `client_max_body_size` for the agent's name. Then go through the checks in [Production setup](production-setup.mdx#check-that-it-works).
 
 ## Upgrade
 
@@ -429,7 +429,7 @@ The agent streams its answers, so the proxy must keep an idle connection to the 
    docker compose exec -T mysql sh -c 'exec mysqldump --single-transaction -u root -p"$MYSQL_ROOT_PASSWORD" workspace' > workspace.sql
    ```
 
-   MySQL warns that a password on the command line can be insecure. The password stays inside the container, and the warning does not end up in the file.
+   MySQL warns that a password on the command line can be insecure. The password stays inside the container, and the warning is not written to the file.
 
 2. Change the version in the four image names in `.env`.
 3. Pull the new images and start them:
@@ -439,7 +439,7 @@ The agent streams its answers, so the proxy must keep an idle connection to the 
    docker compose up -d
    ```
 
-   The init step runs first and updates the database tables, as [Run database migrations](run-database-migrations.mdx#upgrade-a-deployment) asks. Then Compose replaces the API and the worker, and the other services that have a new image.
+   The init step runs first and updates the database tables, as [Run database migrations](run-database-migrations.mdx#upgrade-a-deployment) describes. Then Compose replaces the API and the worker, and the other services that have a new image.
 
 ## Back up
 
@@ -456,7 +456,7 @@ Back up these on a schedule:
 
 ## Restore
 
-To bring back a backup, on a new server or after removing the volumes with `docker compose down -v`, use the same files as before. Create the containers and volumes without starting them, unpack the files, load the database into MySQL, then start the rest:
+To restore a backup, on a new server or after removing the volumes with `docker compose down -v`, use the same files as before. Create the containers and volumes without starting them, unpack the files, load the database into MySQL, then start the rest:
 
 ```bash
 docker compose create

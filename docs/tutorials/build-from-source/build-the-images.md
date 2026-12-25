@@ -16,7 +16,13 @@ FINOS Workspace runs from four images. Each release publishes them on Docker Hub
 
 The four images of a release carry the release's tag, including its leading `v`, and `latest`. They are built for `linux/amd64` only. An arm64 machine runs them through emulation, which is slower. [Deploy with Docker Compose](../deploy/deploy-with-docker-compose.md) and [Deploy on Kubernetes](../deploy/deploy-on-kubernetes.mdx) pull them from Docker Hub, so deploying a release does not need this page.
 
-Build the images yourself when you change the code, when you use a [white label](../../features/white-label/index.md) setting that is read when the web app is built, or when your servers cannot reach Docker Hub. This page builds all four from a clone of the repository and pushes them to your own registry.
+Build the images yourself in any of these cases:
+
+- You change the code.
+- You use a [white label](../../features/white-label/index.md) setting that is read when the web app is built.
+- Your servers cannot reach Docker Hub.
+
+This page builds all four from a clone of the repository and pushes them to your own registry.
 
 ## What you need
 
@@ -27,7 +33,7 @@ Build the images yourself when you change the code, when you use a [white label]
 
 ## The Node base
 
-The agent and its MCP server run on `finos-node`, a build of Node that the repository compiles and releases itself, and the web app is built with it. The web app's Dockerfile has no other way to get Node, so it does not build without the base. The agent's Dockerfile compiles Node from source when it does not get the base. The agent's README puts that at about 20 minutes on a fast machine that builds for its own architecture, and it takes hours under emulation. The release run of `finos-node` 26.12.1-1 took over four hours on a GitHub-hosted runner.
+The agent and its MCP server run on `finos-node`, a build of Node that the repository compiles and releases itself. The web app is built with it. The web app's Dockerfile has no other way to get Node, so it does not build without the base. The agent's Dockerfile compiles Node from source when it does not get the base. The agent's README says that this takes about 20 minutes on a fast machine that builds for its own architecture. It takes hours under emulation. The release run of `finos-node` 26.12.1-1 took over four hours on a GitHub-hosted runner.
 
 So use the released base. `docker-compose.yml` names the release that the repository builds with, and this command reads it from there:
 
@@ -59,7 +65,7 @@ The backend image is built for the machine you build on. If you build on Apple s
 
 The worker is the backend image with the command `python base_workers.py`, and the init step is the backend image with the commands that [Production setup](../deploy/production-setup.mdx#the-order-in-which-things-start) lists. `GIT_SHA` puts the commit into the traces of the agent as its version.
 
-The builds download packages from npm and from other registries along the way. If a network error stops one halfway, run the same command again: Docker reuses the steps that already finished.
+The builds download packages from npm and from other registries. If a network error stops a build, run the same command again. Docker reuses the steps that already finished.
 
 ## Push the images
 

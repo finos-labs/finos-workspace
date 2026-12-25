@@ -24,16 +24,16 @@ To connect an AI tool now, go to [Connect your AI tool](../../quick-start/connec
 
 ## Why the tab does the work
 
-- **The live dashboard is in the browser.** The browser holds the widgets, their parameters, the layout and the data of the widgets. It saves a copy to the API from time to time. A server that changed the saved copy would lose the change: the open tab would overwrite it at its next save, or never show it.
+- **The live dashboard is in the browser.** The browser holds the widgets, their parameters, the layout and the data of the widgets. It saves a copy to the API at intervals. A server that changed the saved copy would lose the change: the open tab would overwrite it at its next save, or never show it.
 - **The web app already has the dashboard logic.** For example, it gets the data of a widget from a backend with the credentials of the connection. It also validates parameters and applies layouts. The tab uses this same code, so the result is the same as when you make the change yourself.
-- **The Agent works in the same way.** It uses the same tools. The Agent already talks to your browser. An AI tool outside the app needs the bridge to find your browser.
+- **The Agent works in the same way.** It uses the same tools. The Agent already communicates with your browser. An AI tool outside the app needs the bridge to find your browser.
 
 ## How the API finds your tab
 
 - The API keeps one bridge session for each user. When you connect a second tab, the second tab replaces the first.
 - The API identifies you from the token of the AI tool. Then it sends the command to your connected tab and waits for the result.
 - The API can run as more than one process. The process that gets a call does not always hold the connection to your tab. In that case, the processes send the call to each other through Valkey.
-- The tab answers each command with a result. The result tells if the command worked, and it contains a message and the data.
+- The tab answers each command with a result. The result says whether the command worked, and it contains a message and the data.
 - The API waits <BridgeValue of="constants.commandTimeoutSeconds" unit="s" /> for a result. If no result comes, the call fails with a timeout, and the AI tool can try the call again.
 - If no tab is connected, the call fails immediately with a message that tells you this.
 - The API keeps the recent results. If the AI tool sends a command again with the same identifier, the command does not run a second time.

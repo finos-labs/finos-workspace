@@ -5,11 +5,11 @@ sidebar_position: 2
 
 # Run the tests
 
-Each part of the repository has its own tests, and a pull request runs them in CI. This guide shows the command for each part, so that you can run the same checks before you push. The backend, the web app, the agent and the example plugins are separate projects, and a change to one of them needs only that project's checks. The workflows in `.github/workflows` are the authority: `backend-checks.yml`, `frontend-checks.yml`, `agent-checks.yml`, `examples.yml` and `e2e.yml` each run the commands below.
+Each part of the repository has its own tests, and a pull request runs them in CI. This guide shows the command for each part, so that you can run the same checks before you push. The backend, the web app, the agent and the example plugins are separate projects. A change to one of them needs only that project's checks. The workflows in `.github/workflows` are the authority. The files `backend-checks.yml`, `frontend-checks.yml`, `agent-checks.yml`, `examples.yml` and `e2e.yml` each run the commands below.
 
 ## The backend
 
-The backend needs Python 3.13, Poetry and a running Docker, because its tests start a MySQL and a Valkey container of their own and remove them afterwards. Run the commands in `backend-api/backend`:
+The backend needs Python 3.13, Poetry and a running Docker. Docker is necessary because the tests start a MySQL and a Valkey container of their own and remove them afterwards. Run the commands in `backend-api/backend`:
 
 ```bash
 poetry install --with dev
@@ -48,7 +48,7 @@ npm run typecheck
 npm run test:unit
 ```
 
-- **`npx biome ci .`** checks the format and the lint rules of the whole project, and it fails on anything it finds. `npm run lint` writes the fixes that Biome can make, including its unsafe ones.
+- **`npx biome ci .`** checks the format and the lint rules of the whole project, and it fails on every problem that it finds. `npm run lint` writes the fixes that Biome can make, including its unsafe ones.
 - **`npm run typecheck`** runs `tsc --noEmit`.
 - **`npm run test:unit`** runs the Vitest tests in `tests/unit`. To run a file, use `npx vitest run tests/unit/components/General/Avatar.test.tsx`, and to run tests by name, `npx vitest run -t "Avatar"`. Add `-- --coverage` to `npm run test:unit` for a coverage report. The tests mirror the structure of `src`, and the network is mocked with MSW.
 - **The spelling check** of CI uses the tool `typos` with `frontend/_typos.toml`, on `frontend/src` and the change log.
@@ -73,11 +73,11 @@ npm run typecheck
 npm test
 ```
 
-`npm test` runs the tests of the agent and of its MCP server with the test runner that Node includes, and it has to pass before a merge. `npm run test:coverage` adds a coverage report. The evaluations, `npm run evals` and its variants, call a real model with the keys in the agent's `.env` file, so they are not part of CI and cost money.
+`npm test` runs the tests of the agent and of its MCP server with the test runner that Node includes. It has to pass before a merge. `npm run test:coverage` adds a coverage report. The evaluations, `npm run evals` and its variants, call a real model with the keys in the agent's `.env` file. They therefore cost money and are not part of CI.
 
 ## The documentation site
 
-In `website`, `npm run typecheck` generates the reference data and checks the types, `npm test` runs the tests of the site's own code with the test runner that Node includes, and `npm run build` builds the site and fails when a reference is stale or a link is broken. [Write and preview documentation](write-docs.md) explains how to prepare the data that these commands read.
+In `website`, `npm run typecheck` generates the reference data and checks the types. `npm test` runs the tests of the site's own code with the test runner that Node includes. `npm run build` builds the site and fails when a reference is stale or a link is broken. [Write and preview documentation](write-docs.md) explains how to prepare the data that these commands read.
 
 ## The example plugins
 

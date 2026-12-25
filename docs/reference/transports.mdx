@@ -7,7 +7,7 @@ import { EnvDefault, SettingConstant, SettingDefault, WebPort } from "@site/src/
 
 # Transports
 
-A FINOS Workspace deployment is several processes, and they talk to each other over a small number of channels. This page lists each channel once. It says what carries the messages, how a message is framed, what authenticates the caller and where the format of the messages is described. It is meant for the person who has to open ports, place a proxy or write a network policy, and for the person who wants to know which page to read for a given connection.
+A FINOS Workspace deployment is several processes, and they communicate with each other over a small number of channels. This page lists each channel once. It says what carries the messages, how a message is framed, what authenticates the caller and where the format of the messages is described. It is meant for the person who has to open ports, place a proxy or write a network policy. It is also meant for a person who wants to know which page to read for a given connection.
 
 ## Channels that the browser uses
 
@@ -42,9 +42,9 @@ A FINOS Workspace deployment is several processes, and they talk to each other o
 
 ### What Valkey carries
 
-The API uses Valkey for background jobs and for short-lived state. Background jobs travel through an RQ queue that the worker service reads, in database <SettingDefault name="REDIS_DB_BOT" /> of the instance, under the queue name <SettingConstant name="queueName" />. The short-lived state lives in database <SettingDefault name="REDIS_DB_APP" />, and it includes the agent tokens, the password reset links and the forwarding of bridge commands between API processes. `REDIS_CLUSTER_MODE` switches both to a Redis cluster, and the `REDIS_SSL_*` settings turn on TLS, which moves the connection from the port <SettingDefault name="REDIS_PORT" unit="raw" /> to the port <SettingDefault name="REDIS_SSL_PORT" unit="raw" /> by default.
+The API uses Valkey for background jobs and for short-lived state. Background jobs travel through an RQ queue that the worker service reads, in database <SettingDefault name="REDIS_DB_BOT" /> of the instance, under the queue name <SettingConstant name="queueName" />. The short-lived state is in database <SettingDefault name="REDIS_DB_APP" />. It includes the agent tokens, the password reset links and the forwarding of bridge commands between API processes. `REDIS_CLUSTER_MODE` switches both to a Redis cluster. The `REDIS_SSL_*` settings turn on TLS, which moves the connection from the port <SettingDefault name="REDIS_PORT" unit="raw" /> to the port <SettingDefault name="REDIS_SSL_PORT" unit="raw" /> by default.
 
-The agent keeps its shared state in the instance that `REDIS_URL` names: who is signed in, how much of a user's share is left, which turn is under way and a chat's rows. Without it the agent keeps that state in its own process, so it can run only one replica. The agent MCP server uses the same setting for the documents of a chat.
+The agent keeps its shared state in the instance that `REDIS_URL` names. That state says who is signed in, how much of a user's share is left and which turn is under way. It also holds a chat's rows. Without it the agent keeps that state in its own process, so it can run only one replica. The agent MCP server uses the same setting for the documents of a chat.
 
 ## Telemetry
 

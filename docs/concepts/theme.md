@@ -9,7 +9,7 @@ A theme sets the colors and the font of the web app. The app has a light and a d
 
 - A theme is a stylesheet that you give the web app, or a preset that an admin designs in the app.
 - A theme needs to hold only the properties that you change.
-- White label goes further: your own name, logos and images.
+- White label also covers your own name, logos and images.
 
 ## Where to go
 
