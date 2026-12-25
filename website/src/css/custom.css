@@ -238,6 +238,11 @@
   word-break: break-word;
 }
 
+.markdown td:first-child strong {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 .theme-code-block pre,
 .theme-code-block pre code,
 .markdown pre,
