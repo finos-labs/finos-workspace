@@ -25,6 +25,7 @@ FINOS Workspace is under the Apache License 2.0, but a plugin can have a differe
 | Plugin | What it adds and where to find it |
 |---|---|
 | **AG Grid** | Tables with sorting, filters, pivots and charts, and a SQL editor. Uses AG Grid Enterprise.<br />[openbq-org/finos-workspace-plugins](https://github.com/openbq-org/finos-workspace-plugins/tree/main/ag-grid) |
+| **ExchangesChart** | Candlestick charts with indicators and drawing tools, and 3D surfaces such as implied volatility.<br />[exchangesdotcom/exchanges-chart](https://github.com/exchangesdotcom/exchanges-chart/tree/main/finos-workspace) |
 | **KLineChart** | Live candlestick charts with volume, and intraday lines.<br />[Adventures-OpenBQ/charting-plugins](https://github.com/Adventures-OpenBQ/charting-plugins/tree/main/kline-charts) |
 | **Maps** | Points, regions, shapes and flows on a map, drawn with MapLibre.<br />[openbq-org/finos-workspace-plugins](https://github.com/openbq-org/finos-workspace-plugins/tree/main/map-widget)<br />[Adventures-OpenBQ/charting-plugins](https://github.com/Adventures-OpenBQ/charting-plugins/tree/main/maps)<br />[Adventures-OpenBQ/finos-workspace-maplibre](https://github.com/Adventures-OpenBQ/finos-workspace-maplibre) |
 | **Marquee** | Scrolling text, headlines and prices.<br />[openbq-org/finos-workspace-plugins](https://github.com/openbq-org/finos-workspace-plugins/tree/main/marquee) |
