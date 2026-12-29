@@ -1,0 +1,63 @@
+.band {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  margin: 2.5rem 0;
+  padding: 2rem 1.5rem;
+  border-radius: 12px;
+  background: var(--ifm-code-background);
+}
+
+.heading {
+  margin: 0 0 0.5rem;
+}
+
+.text {
+  margin: 0 0 1.25rem;
+}
+
+.soonButton {
+  display: inline-block;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid var(--ifm-color-emphasis-600);
+  border-radius: var(--ifm-button-border-radius);
+  color: var(--ifm-font-color-base);
+  font-weight: 600;
+}
+
+.channels {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.channels li {
+  display: grid;
+  margin: 0;
+}
+
+.name {
+  justify-self: start;
+  color: var(--ifm-heading-color);
+  font-weight: 600;
+}
+
+a.name {
+  color: var(--ifm-color-primary);
+}
+
+.name small {
+  margin-left: 0.6rem;
+  color: var(--ifm-font-color-base);
+  font-weight: 400;
+}
+
+@media (min-width: 997px) {
+  .band {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    padding: 2.5rem 3rem;
+  }
+}

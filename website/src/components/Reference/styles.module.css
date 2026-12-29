@@ -222,7 +222,7 @@
 .required {
   border-color: color-mix(in srgb, var(--ifm-color-danger) 45%, transparent);
   background: color-mix(in srgb, var(--ifm-color-danger) 12%, transparent);
-  color: var(--ifm-color-danger);
+  color: color-mix(in srgb, var(--ifm-color-danger) 80%, var(--ifm-heading-color));
 }
 
 .warning {
